@@ -1,0 +1,82 @@
+"""Drafts the build profile from an import: what wins the fights, which weapons and armour the build uses, and which of Path of Building's
+switches are on in its fights. It is a first guess from what the character wears and has socketed. The player confirms it.
+"""
+import collections, os, re, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import character, core, engine, gear, reference  # noqa: E402
+
+# What Path of Building assumes only when it is told, and how a passive or a line says the same thing
+SWITCHES = {'conditionHitRecently': r"(?<!been )Hit(?: an Enemy)? Recently", 'conditionHitMeleeRecently': r'Melee Hit Recently|Hit .*with a Melee .*Recently', 'conditionHitProjectileRecently': r'Projectile Hit Recently|Hit .*with a Projectile .*Recently',
+            'conditionHitSpellRecently': r'Hit .*with a Spell .*Recently', 'conditionAttackedRecently': r'Attacked Recently', 'conditionCastSpellRecently': r'Cast a Spell Recently', 'conditionUsedSkillRecently': r'used a Skill Recently',
+            'conditionUsedMinionSkillRecently': r'used a Minion Skill Recently', 'minionsConditionCreatedRecently': r'Minions? .*created Recently|created .*Minion.* Recently', 'conditionBlockedRecently': r'Blocked Recently'}
+FIGHTS = {'melee': ['conditionHitRecently', 'conditionHitMeleeRecently', 'conditionAttackedRecently', 'conditionUsedSkillRecently'], 'ranged': ['conditionHitRecently', 'conditionHitProjectileRecently', 'conditionAttackedRecently', 'conditionUsedSkillRecently'],
+          'spell': ['conditionHitRecently', 'conditionHitSpellRecently', 'conditionCastSpellRecently', 'conditionUsedSkillRecently'], 'minion': ['conditionUsedMinionSkillRecently', 'minionsConditionCreatedRecently', 'conditionUsedSkillRecently']}
+STARTS = {'Warrior': ['armour'], 'Ranger': ['evasion'], 'Huntress': ['evasion'], 'Witch': ['energy shield'], 'Sorceress': ['energy shield'], 'Mercenary': ['armour', 'evasion'], 'Duelist': ['armour', 'evasion'], 'Druid': ['armour', 'energy shield'], 'Monk': ['evasion', 'energy shield'], 'Shadow': ['evasion', 'energy shield']}
+KINDS = ('armour', 'evasion', 'energy shield')
+DAMAGE = ('Physical', 'Fire', 'Cold', 'Lightning', 'Chaos')
+WORDS = {'melee': 'fights up close', 'ranged': 'fights from a distance', 'spell': 'casts spells', 'minion': 'lets minions fight'}
+
+
+def gem(name):
+    """(type, tags, weapons) of a skill gem, tags of every version of it together."""
+    rows = reference.rows("SELECT gem_type, tags, weapon FROM gems WHERE name = ? AND kind = 'skill'", name)
+    return (rows[0][0], {t.strip() for _, tags, _ in rows for t in (tags or '').split(',')}, rows[0][2] or '') if rows else ('', set(), '')
+
+
+def style_of(name):
+    kind, tags, _ = gem(name)
+    if kind == 'Minion' or 'Minion' in tags: return 'minion'
+    if kind == 'Spell': return 'spell'
+    if kind == 'Attack': return 'melee' if 'Melee' in tags else 'ranged'
+    return None
+
+
+def strongest(source, c, act):
+    """[(name, supports, damage)] of the skills that hurt, the one the build is made around first: the most supports, then the most damage."""
+    mine = [g for g in c.get('skills') or [] if g.get('inventoryId') == 'SkillSlots' and style_of(g.get('typeLine'))]
+    try: dps = {k: v[0] for k, v in engine.run(source, act, [[g['typeLine'], 'skill', g['typeLine']] for g in mine], skills=[])['gains'].items()} if mine else {}
+    except engine.Trouble: dps = {}
+    rows = [(g['typeLine'], len(g.get('socketedItems') or []), dps.get(g['typeLine'], 0)) for g in mine]
+    hurt = [r for r in rows if r[2] > 0] or rows
+    return sorted(hurt, key=lambda r: (-r[1], -r[2]))
+
+
+def armour_kinds(c, cls):
+    """What the armour is made of, by the bases that are worn. A new character has none that says anything: then what the class starts with."""
+    seen, pieces = collections.Counter(), 0
+    for it in c.get('equipment') or []:
+        base = gear.base_of(it)
+        if not base or it.get('inventoryId') not in ('BodyArmour', 'Helm', 'Gloves', 'Boots') or not base.get('subtype'): continue
+        weight = 2 if it['inventoryId'] == 'BodyArmour' else 1; pieces += weight
+        for k in base['subtype'].lower().split('/'): seen[k] += weight
+    return [k for k in KINDS if seen[k] * 2 >= pieces] if pieces >= 2 and seen else STARTS.get(cls, ['armour'])
+
+
+def draft(source, act):
+    """(the profile, [(what, why)] to show the player). Keys the player has set for this character before are not looked at here."""
+    c = character.load(source); cls = character.class_of(c); p = core.load_toml(os.devnull if core.WINDOWS else '/dev/null', core.PROFILE_SHAPE)
+    worn = {x.get('inventoryId'): gear.base_of(x) for x in c.get('equipment') or []}
+    main = strongest(source, c, act); styles = list(dict.fromkeys(s for n, *_ in main[:3] if (s := style_of(n))))[:2]
+    weapon = list(dict.fromkeys(w for x in ('Weapon', 'Weapon2') if (w := gear.weapon_type(worn.get(x)))))
+    if not weapon and main: weapon = [w.strip() for w in gem(main[0][0])[2].split(',') if w.strip() in gear.WEAPONS][:1]
+    offhand = list(dict.fromkeys(gear.weapon_type(b) or b['type'] for x in ('Offhand', 'Offhand2') if (b := worn.get(x))))
+    tags = gem(main[0][0])[1] if main else set(); damage = [d.lower() for d in DAMAGE if d in tags] or (['physical'] if styles[:1] in (['melee'], ['ranged']) else [])
+    defences = armour_kinds(c, cls)
+    p['character'].update({'name': c.get('name') or '', 'class': cls, 'ascendancy': character.ascendancy_of(c) or '', 'league': c.get('league') or ''})
+    skills = [n for n, *_ in main[:3]]
+    said = f"{character.ascendancy_of(c) or cls} that {WORDS[styles[0]]}" if styles else f'{character.ascendancy_of(c) or cls}, still finding its skills'
+    p['build'].update(summary=said + (f" with {skills[0]}" if skills else ''), style=styles, main_skills=skills, weapon=weapon, offhand=offhand, defences=defences, damage=damage)
+    p['fight']['switches'] = list(dict.fromkeys(s for x in styles[:1] for s in FIGHTS[x]))
+    why = [('Character', f"{c.get('name')}, level {c.get('level')} {character.ascendancy_of(c) or cls}, {c.get('league')}"),
+           ('Fights', ' and '.join(WORDS[s] for s in styles) or 'I cannot tell yet'),
+           ('Main skills', ', '.join(f"{n} ({k} support{'s' * (k != 1)})" for n, k, _ in main[:3]) or 'none that deals damage'),
+           ('Weapon', ', '.join(weapon + offhand) or 'none'), ('Armour', ' and '.join(defences)), ('Damage', ', '.join(damage) or 'I cannot tell yet')]
+    return p, why
+
+
+def refresh(profile, source, act):
+    """The same profile after the character changed: only what the import says for certain (level apart: class, ascendancy, league)."""
+    c = character.load(source)
+    profile['character'].update({'class': character.class_of(c), 'ascendancy': character.ascendancy_of(c) or '', 'league': c.get('league') or ''})
+    return profile

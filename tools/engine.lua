@@ -193,6 +193,12 @@ for _, t in ipairs(REQUEST.tests) do
 	local key, kind, x, y = t[1], t[2], t[3], t[4]
 	local ok, r = pcall(function()
 		if kind == "wear" then return wear(tonumber(x)) end
+		if kind == "save" then  -- the whole build as Path of Building writes it, without what it knows about the account
+			build.savers.Import = nil  build.importLink = nil
+			count()
+			answer.xml = assert(build:SaveDB("code"))
+			return
+		end
 		if kind == "skill" then local i = groupOf(x) if not i then return end local dps, _, o = base(i) return { dps, o.Minion and (o.Minion.CombinedDPS or 0) > 0 and 1 or 0 } end
 		if kind == "reads" then  -- for each line of a passive: 1 when Path of Building understands it, 0 when it counts for nothing
 			local n, r = build.spec.nodes[tonumber(x)], {}
