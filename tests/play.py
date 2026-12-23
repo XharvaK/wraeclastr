@@ -48,13 +48,15 @@ def folder(kind, where, **settings):
 
 def answers(kind, base, **more):
     """What setup needs from somebody who has this character: the answer of the game's server, a log, a filter folder and what they say. Returns the file for --answers."""
-    import characters
-    c, base = characters.made(kind), os.path.abspath(base); at = lambda name: os.path.join(base, name)
+    import characters, core
+    base = os.path.abspath(base); at = lambda name: os.path.join(base, name); name = ''
     os.makedirs(at('filters'), exist_ok=True)
-    with open(at('answer.json'), 'w', encoding='utf-8') as f: json.dump(c, f)
-    with open(at('Client.txt'), 'w', encoding='utf-8') as f: f.write(log_text(kind, c['character']['name'], 1.78e9))
+    if os.path.exists(core.DB):  # characters are made from the database, so on an empty PC the first parts of setup come before them
+        c = characters.made(kind); name = c['character']['name']
+        with open(at('answer.json'), 'w', encoding='utf-8') as f: json.dump(c, f)
+    with open(at('Client.txt'), 'w', encoding='utf-8') as f: f.write(log_text(kind, name, 1.78e9))
     said = dict(name='Sam', coach='codex', input='gamepad', clock_of_pc=False, time_zone='Europe/Paris', download_packages=True, pob_answers=at('answer.json'), log=at('Client.txt'),
-                filters=at('filters'), character=c['character']['name'], display='window', sync=False, market=False, install_filter=False); said.update(more)
+                filters=at('filters'), character=name, display='window', sync=False, market=False, install_filter=False); said.update(more)
     said.update(dict(pob_folder=os.environ['WRAECLASTR_POB']) if os.environ.get('WRAECLASTR_POB') else dict(download_pob=True))  # a PC that has nothing gets it from GitHub
     with open(at('said.json'), 'w', encoding='utf-8') as f: json.dump(said, f)
     return at('said.json')

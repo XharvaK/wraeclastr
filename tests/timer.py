@@ -9,8 +9,8 @@ import os, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 where = os.environ['WRAECLASTR_PLAYER'] = os.path.abspath(sys.argv[1])
-sys.path[:0] = [HERE, os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'display')]
-import core, hidden, play, sync  # noqa: E402
+sys.path[:0] = [HERE, os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'display'), os.path.join(ROOT, 'db')]
+import build, core, hidden, play, sync, tables  # noqa: E402
 
 LIMIT = 240  # seconds. A software driver compiles its shaders first
 
@@ -21,6 +21,8 @@ def tail(name):
     except OSError as e: return str(e)
 
 
+if not build.current(): build.build(lambda *_: None)
+if core.read_json(core.TABLES, {}).get('pob') != core.pob_version(): tables.make(lambda *_: None)
 play.folder('witch', where, pob=dict(sync='auto'))
 why = hidden.why_not()
 if why: sys.exit(f'It cannot start here: {why}')
