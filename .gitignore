@@ -1,0 +1,8 @@
+# Yours: who you are, your build, your imports, your notes. Never in the repository.
+/player/
+# Made on your own PC from your own Path of Building: database, pictures, wiki copy, prices, Path of Building itself.
+/data/
+/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

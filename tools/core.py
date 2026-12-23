@@ -1,0 +1,237 @@
+"""Where everything is, who is playing, what is being played, and what time it is. Every other tool starts here.
+
+Nothing personal stands in the code: the player and the PC are in player/settings.toml, the character and the build in player/build.toml.
+Both are plain text. Setup writes them, and everybody may edit them. Standard library only.
+"""
+import datetime, json, os, re, shutil, sys, time, tomllib
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PLAYER = os.path.abspath(os.environ.get('WRAECLASTR_PLAYER') or os.path.join(ROOT, 'player'))  # the tests bring folders of their own
+DATA = os.path.abspath(os.environ.get('WRAECLASTR_DATA') or os.path.join(ROOT, 'data'))
+AUTO = os.path.join(PLAYER, 'auto')
+IMPORTS = os.path.join(PLAYER, 'imports')
+SETTINGS = os.path.join(PLAYER, 'settings.toml')
+PROFILE = os.path.join(PLAYER, 'build.toml')
+BUILDS = os.path.join(PLAYER, 'builds')
+PLAN = os.path.join(PLAYER, 'plan.json')
+HUNT = os.path.join(PLAYER, 'hunt.json')
+NOW_MD = os.path.join(PLAYER, 'NOW.md')
+DB = os.path.join(DATA, 'reference.sqlite')
+TABLES = os.path.join(DATA, 'tables.json')
+TREE_ART = os.path.join(DATA, 'tree')
+WIKI = os.path.join(DATA, 'wiki')
+WINDOWS = os.name == 'nt'
+STEAM_ID = '2694490'
+ENDGAME = 7  # acts are 1 to 6, 7 stands for the endgame
+CMD = ('py -3' if shutil.which('py') else 'python') + ' coach.py' if WINDOWS else 'python3 coach.py'
+HIDDEN = getattr(__import__('subprocess'), 'CREATE_NO_WINDOW', 0)  # no console pops up over the game
+
+NOT_READY = f'Setup has not run here yet. Run it first: {CMD} setup'
+
+
+# ---------- files ----------
+
+def read_json(path, default):
+    try:
+        with open(path, encoding='utf-8-sig') as f: return json.load(f)
+    except (OSError, ValueError): return default
+
+
+def write_text(path, text):
+    """All or nothing, so that a reader never sees half a file."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f'{path}.{os.getpid()}.{time.monotonic_ns()}.tmp'
+    with open(tmp, 'w', encoding='utf-8', newline='\n') as f: f.write(text)
+    for i in range(12):
+        try: return os.replace(tmp, path)
+        except PermissionError:  # Windows: somebody is reading it this very moment
+            if i == 11: os.remove(tmp); raise
+            time.sleep(0.03 * (i + 1))
+
+
+def write_json(path, value, **how): write_text(path, json.dumps(value, ensure_ascii=False, **how))
+
+
+# ---------- the two TOML files ----------
+
+# section: key: (default, what it means). The order is the order in the file.
+SETTINGS_SHAPE = {
+    'you': {'name': ('', 'what the coach calls you'),
+            'coach': ('claude-code', 'the AI assistant you use: claude-code, codex, gemini, antigravity or other'),
+            'time_zone': ('', 'empty for the time of this PC, or a name like "Europe/Paris"'),
+            'input': ('keyboard', 'gamepad or keyboard: the coach words steps for it')},
+    'pob': {'folder': ('', 'the folder of Path of Building for PoE2 that holds Launch.lua'),
+            'start': ([], 'the command that opens Path of Building, when it is not simply its .exe'),
+            'answers': ('', 'where it saves an import. Empty: found by itself'),
+            'sync': ('auto', 'auto: imports every five minutes while the page is open. manual: you press Import')},
+    'game': {'log': ('', 'logs/Client.txt in the folder of the game. Empty: the coach cannot see areas, deaths and levels'),
+             'filters': ('', 'the folder where the game looks for item filters')},
+    'display': {'mode': ('window', 'full (second monitor), window (small, stays behind the game), phone or none'),
+                'port': (8763, 'the page is at http://127.0.0.1:<port>'),
+                'phone': (False, 'true lets devices on your home network open the page. Only with the secret below'),
+                'secret': ('', 'part of the link for the phone. Make a new one with setup'),
+                'sound': (True, 'a soft sound when something needs you')},
+    'market': {'on': (True, 'the market hunt uses the trade site\'s own address, which GGG\'s rules for tools do not list. false switches it off'),
+               'budget': (0, 'most you want to pay for one item, in Exalted Orbs. 0: follows your act')},
+}
+PROFILE_SHAPE = {
+    'character': {'name': ('', 'exactly as in the game'), 'class': ('', ''), 'ascendancy': ('', 'empty until you ascend'), 'league': ('', '')},
+    'build': {'summary': ('', 'one sentence about the build'),
+              'style': ([], 'melee, ranged, spell, minion: what wins your fights, most important first'),
+              'main_skills': ([], 'what you press most, first one first. Damage is measured on the first'),
+              'weapon': ([], 'weapon types the build uses'),
+              'offhand': ([], 'Shield, Buckler, Focus, Quiver, Sceptre, ...'),
+              'defences': ([], 'the kind of armour it wears: armour, evasion, energy shield'),
+              'damage': ([], 'damage types it deals: physical, fire, cold, lightning, chaos'),
+              'ignore': ([], 'words: a passive or line that is only about one of these counts for nothing')},
+    'fight': {'switches': ([], "Path of Building's switches that are on in every fight of this build"),
+              'damage_weight': (1.0, 'how much 1% damage counts against 1% survival')},
+    'worth': {},
+    'gear': {'keep': ([], 'slots the coach leaves alone, for example "belt"'),
+             'attributes': (False, 'true when Attributes on gear are welcome for their own sake')},
+    'waystones': {'watch': ([], 'words in a waystone that this build cannot stand')},
+    'filter': {'strictness': ('auto', 'auto follows your act, or a number from 0 (soft) to 6 (very strict)'),
+               'show': ([], 'base types that always show, for example "Sapphire Ring"')},
+}
+ABOUT_SETTINGS = 'You and your PC. Written by setup, yours to change. It never leaves this PC.'
+ABOUT_PROFILE = 'The build profile: what the coach has to know about this character. Drafted by setup from an import, yours to change.'
+ABOUT_WORTH = "What one point of a line is worth to you in percent, when you disagree with the coach. Example:  'movement speed' = 1.0"
+
+
+def toml_value(v):
+    if isinstance(v, bool): return 'true' if v else 'false'
+    if isinstance(v, (int, float)): return repr(v)
+    if isinstance(v, (list, tuple)): return '[' + ', '.join(map(toml_value, v)) + ']'
+    return json.dumps(str(v), ensure_ascii=False)
+
+
+def toml_text(shape, values, about):
+    """The file with every key and what it means, in the order of the shape. Keys nobody knows are kept."""
+    out = [f'# {about}']
+    for section in [*shape, *(s for s in values if s not in shape and isinstance(values[s], dict))]:
+        out += ['', f'[{section}]']
+        if section == 'worth': out.append(f'# {ABOUT_WORTH}')
+        known, mine = shape.get(section, {}), values.get(section) or {}
+        for k in [*known, *(k for k in mine if k not in known)]:
+            v, what = mine.get(k, known.get(k, ('', ''))[0]), known.get(k, ('', ''))[1]
+            key = k if re.fullmatch(r'[A-Za-z0-9_-]+', k) else json.dumps(k, ensure_ascii=False)
+            out.append(f'{key} = {toml_value(v)}' + (f'  # {what}' if what else ''))
+    return '\n'.join(out) + '\n'
+
+
+class Broken(Exception):
+    """A settings file that cannot be read, in words for the player."""
+
+
+def load_toml(path, shape):
+    try:
+        with open(path, 'rb') as f: raw = f.read()
+        mine = tomllib.loads(raw.decode('utf-8-sig'))
+    except FileNotFoundError: mine = {}
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e: raise Broken(f'{os.path.relpath(path, ROOT) if path.startswith(ROOT) else path} cannot be read: {e}') from None
+    out = {s: {k: v for k, (v, _) in keys.items()} for s, keys in shape.items()}
+    for s, keys in mine.items():
+        if isinstance(keys, dict): out.setdefault(s, {}).update(keys)
+    return out
+
+
+_kept = {}
+
+
+def _cached(path, shape):
+    try: at = os.stat(path).st_mtime_ns
+    except OSError: at = None
+    if path not in _kept or _kept[path][0] != at: _kept[path] = at, load_toml(path, shape)
+    return _kept[path][1]
+
+
+def settings(): return _cached(SETTINGS, SETTINGS_SHAPE)
+def profile(): return _cached(PROFILE, PROFILE_SHAPE)
+
+
+def save_settings(values): write_text(SETTINGS, toml_text(SETTINGS_SHAPE, values, ABOUT_SETTINGS)); _kept.pop(SETTINGS, None)
+
+
+def safe_name(name):
+    """A character name as a file name. The game allows letters of many languages in it."""
+    return re.sub(r'[^\w-]', '_', name).strip('_') or 'character'
+
+
+def save_profile(values):
+    """Keeps the profile of the character before it, so that switching back is one question."""
+    old = load_toml(PROFILE, PROFILE_SHAPE)['character']['name'] if os.path.exists(PROFILE) else ''
+    if old and old != values['character']['name']: write_text(os.path.join(BUILDS, safe_name(old) + '.toml'), open(PROFILE, encoding='utf-8').read())
+    write_text(PROFILE, toml_text(PROFILE_SHAPE, values, ABOUT_PROFILE)); _kept.pop(PROFILE, None)
+
+
+def ready(): return bool(os.path.exists(SETTINGS) and os.path.exists(PROFILE) and character())
+def character(): return profile()['character']['name']
+def name(): return settings()['you']['name'] or 'the player'
+def market_on(): return bool(settings()['market']['on'])
+
+
+# ---------- time ----------
+
+def zone():
+    want = settings()['you']['time_zone']
+    if not want: return None  # this PC's own time
+    import zoneinfo
+    try: return zoneinfo.ZoneInfo(want)
+    except (zoneinfo.ZoneInfoNotFoundError, ValueError, OSError): return None
+
+
+def local(ts): return datetime.datetime.fromtimestamp(ts, tz=zone())
+def clock(ts): return local(ts).strftime('%H:%M')
+def zone_name():
+    """What a coach puts behind a time: "Paris time", or nothing when it is simply the time of this PC."""
+    want = settings()['you']['time_zone']
+    return want.rsplit('/', 1)[-1].replace('_', ' ') + ' time' if want and zone() else ''
+
+
+def when(ts): return (clock(ts) + ' ' + zone_name()).strip()
+
+
+# ---------- Path of Building and the game ----------
+
+def pob_folder():
+    """The folder with Launch.lua, or '' when setup has not found one."""
+    f = os.environ.get('WRAECLASTR_POB') or settings()['pob']['folder']
+    return os.path.normpath(os.path.expanduser(f)) if f else ''
+
+
+def pob_file(*path): return os.path.join(pob_folder(), *path)
+
+
+def pob_lua():
+    """Path of Building's own Lua libraries: next to Launch.lua in a release, in runtime/lua in its source."""
+    f = pob_folder()
+    return next((p for p in (os.path.join(f, 'lua'), os.path.join(f, '..', 'runtime', 'lua')) if os.path.isdir(p)), os.path.join(f, 'lua'))
+
+
+def pob_version():
+    try:
+        with open(next(p for p in (pob_file('manifest.xml'), pob_file('..', 'manifest.xml')) if os.path.exists(p)), encoding='utf-8') as f:
+            return (re.search(r'<Version[^>]*\bnumber="([^"]+)"', f.read()) or [None, ''])[1]
+    except (OSError, StopIteration): return ''
+
+
+def tree_version(): return '1_0'
+
+
+def answers():
+    """The file where Path of Building writes what GGG's server said: the list of characters, or one whole character."""
+    return settings()['pob']['answers'] or (pob_file('poe_api_response.json') if pob_folder() else os.path.join(AUTO, 'no_path_of_building.json'))
+
+
+def log_file():
+    p = os.environ.get('POE2_LOG') or settings()['game']['log']
+    return os.path.expanduser(p) if p else ''
+
+
+def say(*text):
+    """Print, whatever the console thinks of the letters in it."""
+    if hasattr(sys.stdout, 'reconfigure') and (sys.stdout.encoding or '').lower().replace('-', '') != 'utf8': sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    print(*text, flush=True)
+
+
+def utf8(): sys.stdout.reconfigure(encoding='utf-8', errors='replace', line_buffering=True)
