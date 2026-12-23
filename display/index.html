@@ -405,10 +405,10 @@ let gone=null;
 function todo(){
   const now=Date.now(),all=S.jobs.slice(),map=inGame()&&!S.session.here.town;
   if(gone&&now<gone.until&&!all.some(j=>j.key===gone.job.key))all.unshift({...gone.job,kind:'away',b:'Put away for 12 hours. Click to keep it.',gain:''});
-  const row=j=>{const g=/^(\S+(?: 1%)?) (\w+)$/.exec(j.gain||''),find=j.hunt&&!map&&inGame()&&j.kind==='next';
+  const row=j=>{const g=/^(\S+(?: 1%)?) (\w+)$/.exec(j.gain||''),find=j.hunt&&S.market&&!map&&inGame()&&j.kind==='next';
     return`<li class="${j.kind}" data-key="${esc(j.key)}"${j.kind==='done'?'':' role="button" title="Not now"'}><span class="slot">${j.kind==='done'?'&#10003;':img(j.icon)||(ART[j.key.split(':')[0]]?.(j)||'<u></u>')}</span><p>${esc(j.a)}${j.b?`<small>${esc(j.b).replace(/(\d%?) (?=[A-Z])/g,'$1&nbsp;')}</small>`:''}</p>${find?`<button class="act" data-post="/hunt/${encodeURIComponent(j.key)}">Find one</button>`:g?`<em>${esc(g[1])}<small> ${g[2]}</small></em>`:'<span></span>'}</li>`};
   const urgent=all.filter(j=>j.kind==='done'&&now/1000-j.at<600).slice(-1).concat(all.filter(j=>j.kind==='fix'||j.kind==='away')),rest=all.filter(j=>j.kind==='next'||j.kind==='goal');
-  const buy=j=>j.hunt&&!map&&inGame(),doing=rest.filter(j=>j.where!=='look'||buy(j)),finding=rest.filter(j=>j.where==='look'&&!buy(j)) /* in town a hunt is one click away */,room=big?3:4;
+  const buy=j=>j.hunt&&S.market&&!map&&inGame(),doing=rest.filter(j=>j.where!=='look'||buy(j)),finding=rest.filter(j=>j.where==='look'&&!buy(j)) /* in town a hunt is one click away */,room=big?3:4;
   const part=(title,list,none)=>!list.length&&!none?'':`<section><h2 class="head">${title}</h2>${list.length?`<ul class="${Math.max(urgent.length+doing.length,finding.length)>3?'many':''}">${list.slice(0,room).map(row).join('')}</ul>`:`<p class="none">${none}</p>`}</section>`;
   const a=part(map?'Look out for':'Do now',urgent.concat(map?finding:doing),map?S.act<7?'Nothing special. Enjoy the story.':'Nothing special. Enjoy the map.':S.board?.kind==='step'?'Just the step up there.':S.act<7?'All set. On with the story.':'All set. Go run a map.');
   const b=map?part('Back in town',doing,''):part(S.act<7?'Find on the way':'Find in maps',finding,'');
