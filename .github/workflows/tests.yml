@@ -69,11 +69,11 @@ jobs:
       - name: Database and tables
         working-directory: wraeclastr
         run: '"$PY" db/build.py && "$PY" -c "import sys; sys.path.insert(0, ''tools''); import tables; tables.make(print)"'
-      - name: Tests, in two halves side by side
+      - name: Tests, in two halves side by side (the first half needs the same slow reports)
         working-directory: wraeclastr
         run: |
-          "$PY" -m pytest -q --durations=5 -p no:cacheprovider tests/test_characters.py > "$RUNNER_TEMP/characters.txt" 2>&1 & characters=$!
-          "$PY" -m pytest -q --durations=5 -p no:cacheprovider tests --ignore=tests/test_characters.py || rest=1
+          "$PY" -m pytest -q --durations=5 -p no:cacheprovider tests/test_characters.py tests/test_page.py tests/test_lights.py > "$RUNNER_TEMP/characters.txt" 2>&1 & characters=$!
+          "$PY" -m pytest -q --durations=5 -p no:cacheprovider tests --ignore=tests/test_characters.py --ignore=tests/test_page.py --ignore=tests/test_lights.py || rest=1
           wait $characters || rest=1
           cat "$RUNNER_TEMP/characters.txt"
           exit ${rest:-0}

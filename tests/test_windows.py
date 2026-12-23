@@ -9,7 +9,7 @@ WOULD = {'the program': "import subprocess; subprocess.Popen([r'C:/somewhere/Pat
          'the Flatpak': "import subprocess; subprocess.run(['flatpak', 'run', 'community.pathofbuilding.PathOfBuilding', 'poe2'])",
          'behind another program': "import subprocess; subprocess.Popen(['xvfb-run', '-a', '/usr/bin/rusty-path-of-building', 'poe2'])",
          'a line for the shell': "import os; os.system('\"C:/x y/Path of Building-PoE2.exe\"')",
-         'a link': "import webbrowser; webbrowser.open('https://example.org')",
+         'a link': "import webbrowser; webbrowser.BackgroundBrowser('firefox').open('https://example.org')",
          'the page': "import subprocess; subprocess.Popen(['C:/Program Files/msedge.exe', '--app=http://127.0.0.1:1/'])",
          'the hidden one': "import sys; sys.audit('wraeclastr.start', [r'C:/somewhere/Path of Building-PoE2.exe', 'timer.lua'])"}
 

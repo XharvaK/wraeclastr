@@ -22,6 +22,7 @@ def hook(event, given):
     if event in ('subprocess.Popen', 'os.exec', 'os.posix_spawn', 'os.system', 'wraeclastr.start'):
         program, *line = given[:2]; words = [str(x) for x in ([program] if program else []) + [y for x in line for y in (x if isinstance(x, (list, tuple)) else [x])]]
         if event == 'wraeclastr.start': words = [str(x) for x in given[0]]
+        if event == 'subprocess.Popen' and any(' --headless=' in ' ' + w for w in words): return  # a browser without a window, for test_page.py
         # what counts is the program, or a program behind one like xvfb-run or cmd. A path with that name in an argument of Python is harmless
         if any(WINDOW.search(w) for w in (words if not re.search(r'python[\w.]*(\.exe)?"?( |$)', words[0] if words else '', re.I) else [])): stop(f"{event} {' '.join(words)}")
 

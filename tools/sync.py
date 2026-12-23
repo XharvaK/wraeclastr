@@ -84,9 +84,17 @@ def import_now(wait=8.0, fresh_for=45):
     return False
 
 
+def _now(*kinds):
+    """The time as a wish of these kinds. Path of Building takes up a wish when its number is new, so two of a kind never share a second."""
+    old = _read('want.txt'); last = max((int(old[k]) for k in kinds if old.get(k, '').isdigit()), default=0)
+    if last > time.time() + 5: return int(time.time())  # the clock was put back
+    while int(time.time()) <= last: time.sleep(.05)
+    return int(time.time())
+
+
 def _job(wait, tried, did, **want):
     """Give the hidden Path of Building a job and wait for it. '' when it is done, 'login' when the player has to log in first, otherwise what went wrong."""
-    asked = int(time.time()); end, told = asked + wait, 0
+    asked = _now(*(k for k, v in want.items() if v is None)); end, told = asked + wait, 0
     while time.time() < end:
         if time.time() - told > 2: told = time.time(); _want(alive=int(told), **{k: asked if v is None else v for k, v in want.items()})  # again and again, because the page writes into this file too
         time.sleep(.25); s = status()
@@ -119,7 +127,7 @@ def take_address():
 
 def sign_in(show, wait=320):
     """The player logs in on the website of the game. show(address) opens it in their browser. '' when Path of Building has the login, else why not."""
-    take_address(); asked = int(time.time()); end, told = asked + wait, 0
+    take_address(); asked = _now('login'); end, told = asked + wait, 0
     while time.time() < end:
         if time.time() - told > 10: told = time.time(); _want(alive=int(told), login=asked)
         if address := take_address(): show(address)

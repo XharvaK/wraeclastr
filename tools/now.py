@@ -241,6 +241,20 @@ def to_do(c, plan, cls, act, ahead, snaps, now_worn, road, area, gains, rated, c
     return [j for j in done if j['key'] not in still] + [j for j in out if j['a'].lower() not in dropped]
 
 
+def lights(n, skills, level, cap=None, hidden=()):
+    """The three Attributes for the page, as a traffic light. "up": too little for what is worn and used, or a few more would let a gem go a level
+    higher, "more" says how many. "ok": enough, but not for one more support, which takes 5. "well": there is room. With two weapon sets the
+    one that is closer to too little counts. Nothing when no list knows the character's own Attributes."""
+    sets, out = [s for s in n['attributes'] if s['have']], []
+    if not sets: return out
+    shut = [short for short, _, _ in todo.doors(skills, level, {k: min(s['have'][a] for s in sets) for k, a in totals.SHORT.items()}, cap) if max(short.values()) <= todo.NEAR]
+    for k, a in totals.SHORT.items():
+        have, room = min(((s['have'][a], s['have'][a] - s['need'][a]) for s in sets), key=lambda x: x[1])
+        more = -room if room < 0 else 0 if f'attribute:{k}' in hidden else min((short[k] for short in shut if k in short), default=0)
+        out.append(dict(name=k, have=have, room=room, more=more, light='up' if more else 'ok' if room < 5 else 'well'))
+    return out
+
+
 def away():
     """{key: until} of the lines that were clicked away."""
     return {k: v for k, v in read_json(AWAY, {}).items() if v > time.time()}
@@ -370,7 +384,7 @@ def build(note=None):
         g = gains.get('node:' + r['target'])
         r['gain'] = ', '.join(f'+{x:.0f}% {w}' for x, w in zip(g, ('damage', 'survival')) if x >= 1) if g else ''
     rated, kept = slots.order(c, later, cls, ahead, gains, slots.just_bought(snaps, c))
-    jobs = to_do(c, plan, cls, act, ahead, snaps, (skills, gear), next((r['target'] for r in routes if r['found'] and not r['done']), None), area, gains, rated, gamelog.gem_cap(play['area'] or area) if play else None)
+    jobs = to_do(c, plan, cls, act, ahead, snaps, (skills, gear), next((r['target'] for r in routes if r['found'] and not r['done']), None), area, gains, rated, cap := gamelog.gem_cap(play['area'] or area) if play else None)
     hidden, wrong = away(), [f"The plan names a passive that does not exist or cannot be reached: {r['target']}" for r in routes if not r['found']]
     every, jobs, card = jobs, todo.ranked(jobs, gains, [hits['first']] + core.profile()['build']['main_skills'][:1] if hits and hits.get('first') else ()), board(plan, gear)
     seen = [j for j in jobs if j['key'] not in hidden]
@@ -380,7 +394,7 @@ def build(note=None):
         character=dict(name=c.get('name'), cls=cls, ascendancy=character.ascendancy_of(c), level=hero.get('level'), xp=totals.xp(hero.get('level'), hero.get('experience')), logged=hero.get('logged')),
         import_time=os.path.getmtime(newest), snapshot=os.path.relpath(newest, core.hero()), note=note, plan_error=broken, act=act, act_name=acts.act_name(act), ahead=ahead, ahead_name=acts.act_name(ahead), area=area,
         penalty=n['penalty'], resistances=n['resistances'], later=later['resistances'] if ahead != act else None, lost=next((d['was'] for d in deaths()[-1:] if d['after'] == hero.get('experience')), None), pool=hits, session=play, open=every,
-        spirit=n['spirit'], attributes=n['attributes'], tight=totals.tight(n), passive_count=len(alloc), notables=sorted(reference.display(i, cls)[0] for i in alloc if i in nodes and nodes[i]['notable']),
+        spirit=n['spirit'], attributes=n['attributes'], lights=lights(n, skills, c.get('level') or 1, cap, hidden), tight=totals.tight(n), passive_count=len(alloc), notables=sorted(reference.display(i, cls)[0] for i in alloc if i in nodes and nodes[i]['notable']),
         skills=skills, gear=gear, routes=[r for r in routes if r['found'] and not r['done']], done=[r['target'] for r in routes if r['done']], map=tree_map(c), jobs=seen,
         traps=wrong + [say(j) for j in seen if j['kind'] == 'fix' or j['key'].startswith(('socket:', 'campaign', 'empty:'))], todo=[say(j) for j in seen if j['kind'] != 'done'], away=[say(j) for j in jobs if j['key'] in hidden],
         goals=standing(plan.get('goals') or []), heads=heads(hero, seen, play, act, ahead, area, later['resistances'], bool(card) and card['kind'] == 'step'), hunting=next((h for h in [read_json(HUNTING, {})] if time.time() - h.get('at', 0) < 90), None),

@@ -64,7 +64,7 @@ The page can be full screen on a second monitor, a small window that stays behin
 
 | | State |
 |---|---|
-| The numbers, the page, waystones, filter, hunt, build profile | Tested by themselves with four made-up characters: a caster in Act 1, a minion build in Act 3, a bow in Act 5, a melee build in maps. In Windows and Ubuntu, with every change |
+| The numbers, the page, waystones, filter, hunt, build profile | Tested by themselves with four made-up characters: a caster in Act 1, a minion build in Act 3, a bow in Act 5, a melee build in maps. In Windows and Ubuntu, with every change. The page is drawn at the size of a TV and of a phone and measured |
 | The market hunt | Against a pretend market that judges a search like the real one, for casters, minions, bows and melee. And one real hunt on December 24, 2026: a body armour with Spirit for a made-up Witch, two finds with working links |
 | Setup | The same, from an empty folder to the finished notes. In Windows also with the real download of Path of Building |
 | The way it works with one real player | A private forerunner coaches one Monk in Windows. This version shares its ideas and many of its parts, but **nobody has played with it yet** |

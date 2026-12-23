@@ -14,7 +14,7 @@
   --gold:#e7c98d; --gold-hi:#fff1d0; --gold-lo:#a57a3f; --bone:#f1eadc; --ash:#a6abb4;
   --gem:#79e2c0; --warn:#ff9163; --route:#97d5ff;
   --rare:#f5e37c; --unique:#dd8545; --magic:#98a0ff;
-  --fire:#ff7138; --cold:#5fbcff; --lightning:#ffd04d; --chaos:#c96bea; --life:#e0484a; --shield:#6fb4f0;
+  --fire:#ff7138; --cold:#5fbcff; --lightning:#ffd04d; --chaos:#c96bea; --life:#e0484a; --shield:#6fb4f0; --well:#86dc84; --ok:#f8d65c; --up:#ff6a5c;
   --big:"Sitka Display","Sitka Heading","Constantia","Palatino Linotype",serif;
   --leaf:linear-gradient(180deg,var(--gold-hi) 8%,var(--gold) 48%,#b98d4e 96%);
   --frame:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='120' gradientUnits='userSpaceOnUse'%3E%3Cstop stop-color='%23e7c98d'/%3E%3Cstop offset='1' stop-color='%237d5f35'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M17 1.5H103A15.500 15.500 0 0 0 118.500 17V103A15.500 15.500 0 0 0 103 118.500H17A15.500 15.500 0 0 0 1.500 103V17A15.500 15.500 0 0 0 17 1.500Z' stroke='url(%23g)' stroke-opacity='.62' stroke-width='1.500'/%3E%3Cpath d='M22 6.500H98A21 21 0 0 0 113.500 22V98A21 21 0 0 0 98 113.500H22A21 21 0 0 0 6.500 98V22A21 21 0 0 0 22 6.500Z' stroke='url(%23g)' stroke-opacity='.2'/%3E%3Cg fill='%23d9b878'%3E%3Cpath d='M7 3.500 10.500 7 7 10.500 3.500 7ZM113 3.500 116.500 7 113 10.500 109.500 7ZM7 109.500 10.500 113 7 116.500 3.500 113ZM113 109.500 116.500 113 113 116.500 109.500 113Z'/%3E%3C/g%3E%3C/svg%3E");
@@ -52,8 +52,8 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 #work,#plan{display:grid;gap:.75rem;min-height:0}
 #page>#work{flex:1 1 0;grid-template-columns:minmax(0,1fr) 21.5rem}
 #page>#plan{height:16.35rem;gap:0;grid-template-columns:27rem minmax(0,1fr)}
-#page.big>#plan{height:auto;flex:1 1 0}#page.big>#work{flex:none;height:12.3rem}
-#next{grid-area:1/1;z-index:2;padding:1.05rem .6rem .8rem 1.5rem}#orbs,#todo{padding:.95rem 1.4rem .7rem 1.5rem}
+#page.big>#plan{height:auto;flex:1 1 0}#page.big>#work{flex:none;height:12.6rem}
+#next{grid-area:1/1;z-index:2;padding:1.05rem .6rem .8rem 1.5rem}#orbs,#todo{padding:.95rem 1.4rem .7rem 1.5rem}#orbs{padding-block:.8rem .5rem}
 #left{grid-area:1/1/2/-1;display:flex;min-width:0;min-height:0}#left.board{grid-area:1/2;padding-right:.4rem}
 #left.board::before{content:"";align-self:center;width:1px;height:78%;background:linear-gradient(transparent,var(--line-hi),transparent)}
 /* a heading runs out into a thread of gold */
@@ -90,15 +90,21 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 
 /* defences: small, with the weak spot in front */
 #orbs h2:has(button)::after{display:none}#orbs h2:has(button){justify-content:space-between}#orbs h2 button{padding:0 .5rem;color:var(--gold);font-size:1.4rem;line-height:1}
-#weak{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.9rem;align-items:center;margin-top:.55rem;line-height:1.16;color:var(--ash);text-wrap:balance}
-#weak b{font-family:var(--big);font-size:2.95rem;line-height:1;color:var(--warn)}#weak span{color:var(--bone)}
-#row{display:flex;justify-content:space-between;margin-top:.55rem}
-.orb{--m:3.05rem;text-align:center}.orb b{display:block;font-family:var(--big);font-size:1.75rem;line-height:1.1;margin-top:.2rem}.orb.short b{color:var(--warn)}
+#weak{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.9rem;align-items:center;margin-top:.3rem;line-height:1.16;color:var(--ash);text-wrap:balance}
+#weak b{font-family:var(--big);font-size:2.6rem;line-height:1;color:var(--warn)}#weak span{color:var(--bone)}
+#row{display:flex;justify-content:space-between;margin-top:.45rem}
+.orb{--m:2.5rem;text-align:center}.orb b{display:block;font-family:var(--big);font-size:1.65rem;line-height:1.05;margin-top:.1rem}.orb.short b{color:var(--warn)}
 .orb b{position:relative;width:max-content;margin-inline:auto}.orb em{position:absolute;left:calc(100% + .2rem);bottom:.22rem;font-style:normal;font-size:1.08rem;line-height:1;color:var(--ash)} /* what is above the cap, in town */
-#pool{margin-top:.45rem;color:var(--ash);line-height:1.1}
-#pool div{display:flex;gap:3px;height:.42rem;margin-bottom:.35rem}#pool div i{border-radius:1px;background:linear-gradient(color-mix(in srgb,var(--c),#fff 28%),var(--c) 45%,color-mix(in srgb,var(--c),#000 45%))}
+#pool{margin-top:.35rem;color:var(--ash);line-height:1.1}
+#pool div{display:flex;gap:3px;height:.42rem;margin-bottom:.25rem}#pool div i{border-radius:1px;background:linear-gradient(color-mix(in srgb,var(--c),#fff 28%),var(--c) 45%,color-mix(in srgb,var(--c),#000 45%))}
 #pool p{display:flex;justify-content:space-between}#pool b{font-family:var(--big);font-size:1.5rem;color:var(--bone);margin-right:.3rem}#pool .bad,#pool .bad b{color:var(--warn)}
-.big #row{margin-top:.5rem}.big #pool{display:none}.big #weak{margin-top:.3rem}.big #weak b{font-size:2.5rem}.big .orb{--m:2.8rem}
+/* the panel is as high as the page leaves it, so it spreads out, and with room to spare everything is bigger */
+#orbs{container-type:size;display:flex;flex-direction:column;justify-content:space-between}
+@container (min-height:16.5rem){#weak b{font-size:2.95rem}.orb{--m:3.05rem}.orb b{font-size:1.75rem;margin-top:.2rem}}
+/* Strength, Dexterity, Intelligence as traffic lights: room to spare, enough but full, needs more. Small behind them: how many more, or in town what is spare */
+#attr{display:flex;justify-content:space-between;margin-top:.3rem;line-height:1.1;white-space:nowrap;color:var(--ash)}
+#attr b{font-family:var(--big);font-size:1.5rem;color:var(--c);margin-left:.35rem}#attr em{font-style:normal;font-size:1.08rem;margin-left:.2rem}#attr .up em{color:var(--c)}
+.big #row{margin-top:.25rem}.big #pool{display:none}.big #weak{margin-top:.2rem}.big #weak b{font-size:2.3rem}.big .orb{--m:2.15rem}.big .orb b{font-size:1.5rem}.big #attr{margin-top:.2rem}.big #attr b{font-size:1.4rem}
 
 /* one line that wants to be read: a death, a heads-up, or the coach */
 #say{--s:var(--gold);display:none;grid-template-columns:auto minmax(0,1fr) auto;gap:1.1rem;align-items:center;min-height:3.1rem;padding:.35rem .8rem .4rem 1.5rem;border-block:1px solid;border-image:linear-gradient(90deg,transparent,color-mix(in srgb,var(--s),transparent 45%) 12%,color-mix(in srgb,var(--s),transparent 78%) 70%,transparent) 1;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--s),transparent 87%) 12%,transparent 78%)}
@@ -175,7 +181,7 @@ button.find:hover,button.find:focus-visible{border-color:var(--gold-hi);outline:
 @media (max-aspect-ratio:1/1){
   html{font-size:calc(100vw/31)}body{height:auto;overflow:auto}#page,#page.big{height:auto;min-height:100vh;padding:.8rem .7rem;translate:none!important}
   header{flex-wrap:wrap;height:auto;gap:.2rem 1rem}#here{order:3;flex:1 0 100%}#town{display:none}#state{order:4}#clock{margin-left:auto}
-  #page>#plan,#page.big>#plan{height:auto;flex:none;grid-template-columns:minmax(0,1fr)}#next{grid-area:auto;padding:1rem}#left,#left.board{grid-area:auto;padding:0;height:62vw}#left.board{height:auto}#left.board::before{display:none}#lines{font-size:1.4rem}#steps{container-type:normal}
+  #page>#plan,#page.big>#plan{height:auto;flex:none;grid-template-columns:minmax(0,1fr)}#next{grid-area:auto;padding:1rem}#left,#left.board{grid-area:auto;padding:0;height:62vw}#left.board{height:auto}#left.board::before{display:none}#lines{font-size:1.4rem}#steps,#orbs{container-type:normal}
   #view{mask:none}#page>#work,#page.big>#work{height:auto;flex:none;grid-template-columns:minmax(0,1fr)}#todo,#todo.wide{grid-template-columns:minmax(0,1fr);gap:1rem}#todo .art{inset:.42rem}
   #finds{grid-template-columns:minmax(0,1fr)}.find{overflow:visible}#one{grid-template-columns:minmax(0,1fr)}#say{grid-template-columns:minmax(0,1fr)}#say p,#say p:has(~nav),#say.dead p{white-space:normal}
   #news{min-width:0;width:94vw}}
@@ -210,7 +216,7 @@ let S=null,raw='',misses=0,newsTimer;
 function panel(id,html){if($(id)._html===html)return;$(id)._html=html;$(id).innerHTML=html;fit(id)}
 /* a list never runs out of its panel: the last lines go, and they are the ones that matter least */
 function fit(id){const e=$(id),over=()=>{const end=e.getBoundingClientRect().bottom-parseFloat(getComputedStyle(e).paddingBottom)+2;return[...e.children].some(x=>!x.matches('.art')&&[x,...x.children].some(y=>y.getBoundingClientRect().bottom>end))};
-  if(id==='orbs'&&over())e.querySelector('#pool')?.remove();
+  if(id==='orbs')for(const x of['#pool','#attr'])if(over())e.querySelector(x)?.remove();
   if(id==='todo')for(let n=0;n<8&&over();n++){const l=[...e.querySelectorAll('ul')].sort((a,b)=>b.getBoundingClientRect().bottom-a.getBoundingClientRect().bottom)[0];if(!l||l.children.length<2)break;l.lastChild.remove()}
   if(id==='next')for(let n=0;n<8&&over();n++){const l=e.querySelector('.then');if(!l)break;for(let k=0;k<3;k++)l.lastChild.remove();if(!l.children.length)l.remove()}}
 function put(id,html){if($(id)._html!==html){$(id)._html=html;$(id).innerHTML=html}}
@@ -395,7 +401,8 @@ function paint(){
     /* a full ring is what this act asks for. The small number is what is left of it in the act that comes next */
     `<div id="row">`+S.resistances.map((r,i)=>{const next=S.later?.[i],top=r.element==='Chaos'?r.cap:r.goal;
       return`<div class="orb${r.under&&r.element!=='Chaos'||S.act===7&&r.short?' short':''}">${medal(r.element,r.shown,top)}<b>${r.shown}${next&&next.shown!==r.shown?`<em>${next.shown}</em>`:inGame()&&S.session.here.town&&r.real>r.cap?`<em>+${r.real-r.cap}</em>`:''}</b></div>`}).join('')+`</div>`+
-    `<div id="pool">${pools?`<div>${pools.map(([c,v])=>`<i style="--c:var(${c});flex:${v}"></i>`).join('')}</div><p>${pools.map(([,v,n])=>`<span><b>${num(v)}</b>${n}</span>`).join('')}${!shield&&armour[0]?`<span><b>${num(armour[0])}</b>${armour[1]}</span>`:''}${sp.spare<0||sp.spare>=30?`<span class="${sp.spare<0?'bad':''}"><b>${sp.spare<0?'&minus;':'+'}${Math.abs(sp.spare)}</b>Spirit</span>`:''}</p>`:''}</div>`);
+    `<div id="pool">${pools?`<div>${pools.map(([c,v])=>`<i style="--c:var(${c});flex:${v}"></i>`).join('')}</div><p>${pools.map(([,v,n])=>`<span><b>${num(v)}</b>${n}</span>`).join('')}${!shield&&armour[0]?`<span><b>${num(armour[0])}</b>${armour[1]}</span>`:''}${sp.spare<0||sp.spare>=30?`<span class="${sp.spare<0?'bad':''}"><b>${sp.spare<0?'&minus;':'+'}${Math.abs(sp.spare)}</b>Spirit</span>`:''}</p>`:''}</div>`+
+    (S.lights?.length?`<div id="attr">${S.lights.map(a=>`<p class="${a.light}" style="--c:var(--${a.light})">${a.name}<b>${a.have}</b>${a.more?`<em>&minus;${a.more}</em>`:inGame()&&S.session.here.town&&a.room?`<em>+${a.room}</em>`:''}</p>`).join('')}</div>`:''));
   todo();tree();
 }
 

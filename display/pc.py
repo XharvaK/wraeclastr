@@ -40,7 +40,7 @@ if core.WINDOWS:
 
     def running(exe):
         """The process numbers of a program, by its full path. On every desktop, with a window or without."""
-        k, out, e = ctypes.WinDLL('kernel32'), [], ENTRY(size=ctypes.sizeof(ENTRY)); same = lambda p: os.path.normcase(os.path.realpath(p))
+        k, out, e = ctypes.WinDLL('kernel32', use_last_error=True), [], ENTRY(size=ctypes.sizeof(ENTRY)); same = lambda p: os.path.normcase(os.path.realpath(p))
         k.CreateToolhelp32Snapshot.restype = k.OpenProcess.restype = wintypes.HANDLE
         k.CloseHandle.argtypes = [wintypes.HANDLE]; k.Process32FirstW.argtypes = k.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(ENTRY)]
         k.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
@@ -48,9 +48,10 @@ if core.WINDOWS:
         while more:
             if e.name.lower() == os.path.basename(exe).lower():
                 h, path, n = k.OpenProcess(0x1000, False, e.pid), ctypes.create_unicode_buffer(1000), wintypes.DWORD(1000)
+                secret = not h and ctypes.get_last_error() == 5  # started as administrator. It counts, to be on the safe side. Any other refusal is one that just ends
                 known = h and k.QueryFullProcessImageNameW(h, 0, path, ctypes.byref(n))
                 if h: k.CloseHandle(h)
-                if not known or same(path.value) == same(exe): out.append(e.pid)  # one we may not look into counts, to be on the safe side
+                if secret or known and same(path.value) == same(exe): out.append(e.pid)
             more = k.Process32NextW(all_, ctypes.byref(e))
         k.CloseHandle(all_)
         return out

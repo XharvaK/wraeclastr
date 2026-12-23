@@ -60,9 +60,9 @@ def gem_steps(skills, level, have, cap=None):
     return out
 
 
-def attribute_step(skills, level, have, cap=None):
-    """The few points of one Attribute that would let the gems go a level higher."""
-    levels, opens = tables.load()['levels'], {}
+def doors(skills, level, have, cap=None):
+    """[({attribute: points short}, gem level, skill)]: the next level of each gem that only the Attributes keep shut."""
+    levels, out = tables.load()['levels'], []
     for s in skills:
         g = gem_now(s)
         if not g: continue
@@ -70,12 +70,21 @@ def attribute_step(skills, level, have, cap=None):
             lv = levels[k]
             if lv > level or cap and k + 1 > cap: break
             short = {a: v for a in SHORT for v in [attribute_need(lv, g[1][a]) - have.get(a, 0)] if v > 0}
-            if short:
-                if len(short) == 1: opens.setdefault((*short.items(), k + 1), []).append(s['name'])
-                break
+            if short: out.append((short, k + 1, s['name'])); break
+    return out
+
+
+NEAR = 10  # so many points of an Attribute are one or two travel nodes. More than that is not a step but a plan
+
+
+def attribute_step(skills, level, have, cap=None):
+    """The few points of one Attribute that would let the gems go a level higher."""
+    opens = {}
+    for short, k, name in doors(skills, level, have, cap):
+        if len(short) == 1: opens.setdefault((*short.items(), k), []).append(name)
     if not opens: return []
     ((a, n), k), names = max(opens.items(), key=lambda o: (len(o[1]), -o[0][0][1]))
-    if n > 10: return []
+    if n > NEAR: return []
     return [dict(key=f'attribute:{a}', kind='next', a=f'{n} more {SHORT[a]}', b=f"Opens gem {k} for {names[0]}{f' and {len(names) - 1} more' if len(names) > 1 else ''}", icon=None, where='look')]
 
 

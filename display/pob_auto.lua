@@ -191,7 +191,7 @@ local function signIn()
 			lastSignOk, renewFails = os.time(), 0
 			tell("ok")
 		else
-			tell("login", errMsg and "the login did not work: " .. tostring(errMsg) or "the login did not work")
+			tell("login", "the login did not work" .. (errMsg and errMsg ~= main.api.ERROR_NO_AUTH and ": " .. tostring(errMsg) or ""))
 		end
 	end)
 end

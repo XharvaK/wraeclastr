@@ -107,6 +107,11 @@ def test_the_login_goes_to_the_browser_and_nowhere_else(service):
     assert 'oauth' not in everything and not (service.auto / 'login.txt').exists()
 
 
+def test_two_wishes_in_one_second_are_both_heard(service):
+    (service.notes / 'login').write_text(''); (service.notes / 'characters.json').write_text('{}'); h = service.new(); h.start(); up(service, h); start = time.time()
+    assert [service.sync.characters(8) for _ in range(3)] == [''] * 3 and time.time() - start < 6
+
+
 def test_a_login_that_is_refused(service):
     h = service.new(); h.start(); up(service, h)
     assert 'access_denied' in service.sync.sign_in(lambda _: (service.notes / 'refused').write_text(''), 15)
