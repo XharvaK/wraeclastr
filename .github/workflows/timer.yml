@@ -59,17 +59,18 @@ jobs:
         id: port
         with:
           path: ~/port
-          key: rusty-path-of-building-${{ env.PORT }}
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libluajit-5.1-dev libcurl4-openssl-dev libxkbcommon-x11-0 libxcursor1 libxi6 libxrandr2
+          key: rusty-path-of-building-${{ env.PORT }}-own-luajit
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libcurl4-openssl-dev libxkbcommon-x11-0 libxcursor1 libxi6 libxrandr2
       - if: steps.port.outputs.cache-hit != 'true'
         run: |
           rustup update --no-self-update stable && rustup default stable
-          cargo install --quiet --locked --git https://github.com/meehl/rusty-path-of-building --tag "$PORT" --root ~/port
+          # vendored-lua: Path of Building writes += now, the LuaJIT of Ubuntu is too old for that
+          cargo install --quiet --locked --features vendored-lua --git https://github.com/meehl/rusty-path-of-building --tag "$PORT" --root ~/port
       - if: steps.port.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6 # right away, building it takes some minutes
         with:
           path: ~/port
-          key: rusty-path-of-building-${{ env.PORT }}
+          key: rusty-path-of-building-${{ env.PORT }}-own-luajit
       - run: |
           git -c advice.detachedHead=false clone --quiet --depth 1 --filter=blob:none --sparse --branch "$POB" https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2 pob
           git -C pob sparse-checkout set --no-cone '/*' '!/*/' '/src/' '/runtime/lua/' '!/src/Export/'

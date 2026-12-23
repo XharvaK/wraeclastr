@@ -1,5 +1,5 @@
 # What setup installs into .venv, a folder of its own next to these files. Nothing on the rest of the PC changes.
-lupa>=2.4,<3          # LuaJIT, to run Path of Building's own calculation without a window
+lupa>=2.9,<3          # LuaJIT, to run Path of Building's own calculation without a window. Older ones do not know its +=
 zstandard>=0.22       # reads the pictures of the passive tree
 Pillow>=11.2          # turns them into files a browser can show
 segno>=1.6            # the link for the phone as a picture to scan

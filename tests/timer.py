@@ -12,7 +12,7 @@ where = os.environ['WRAECLASTR_PLAYER'] = os.path.abspath(sys.argv[1])
 sys.path[:0] = [HERE, os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'display'), os.path.join(ROOT, 'db')]
 import build, core, hidden, play, sync, tables  # noqa: E402
 
-LIMIT = 240  # seconds. A software driver compiles its shaders first
+LIMIT = 120  # seconds. A software driver compiles its shaders first
 
 
 def tail(name):
@@ -30,7 +30,7 @@ h = hidden.Hidden(); sync.display_is_open(); start = time.time(); h.start(); see
 while time.time() - start < LIMIT and h.running():
     s = sync.status()['state']
     if s != (seen or [None])[-1]: seen.append(s); print(f'{time.time() - start:5.0f}s  {s}', flush=True)
-    if s == 'login': break
+    if s in ('login', 'error'): break
     sync.display_is_open(); time.sleep(2); sync.ask_soon()
 ok, alive = 'login' in seen, h.running()
 print('--- status.txt\n' + tail('status.txt'))

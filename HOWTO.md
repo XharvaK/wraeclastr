@@ -54,7 +54,8 @@ Path of Building writes every answer of the game's server into one file, `poe_ap
 
 Path of Building runs there with [rusty-path-of-building](https://github.com/meehl/rusty-path-of-building). For the automatic import the page makes a folder of links to it in `data/timer`, puts the timer in front, and starts it in a
 virtual screen (`xvfb-run`). That needs rusty-path-of-building as an ordinary program (not the Flatpak) and the package `xvfb` (Debian, Ubuntu) or `xorg-server-xvfb` (Arch). When it does not answer twice, the page switches to imports by
-hand for a day and says why. `player/auto/timer.log` has what the program said.
+hand for a day and says why. `player/auto/timer.log` and `player/auto/status.txt` have what the program said. The usual reason for "syntax error ... near '+'" is an old LuaJIT:
+the README says what to do, then delete `player/auto/by_hand.json` or wait a day.
 
 ## 4. The numbers
 
