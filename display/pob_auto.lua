@@ -197,6 +197,14 @@ pcall(function()
 	rest = function() ffi.C.Sleep(busySince and 100 or 1000) end
 end)
 
+-- Nobody sees an error message on a hidden screen, so it goes into the status file.
+local realError = launch.ShowErrMsg
+function launch:ShowErrMsg(fmt, ...)
+	local ok, text = pcall(string.format, fmt, ...)
+	pcall(tell, "error", "Path of Building says: " .. (ok and text or tostring(fmt)))
+	return realError(self, fmt, ...)
+end
+
 local realFrame = launch.OnFrame
 function launch:OnFrame()
 	realFrame(self)

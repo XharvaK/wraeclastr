@@ -70,7 +70,13 @@ def get(say=print):
     os.makedirs(STORE, exist_ok=True)
     for k in range(len(VERSIONS)):
         r = urllib.request.Request(SITE + urllib.parse.quote(file_of(k)), headers={'User-Agent': 'wraeclastr/1.0'})
-        with urllib.request.urlopen(r, timeout=60) as a: raw = a.read()
+        for again in (3, 10, 0):  # seconds to wait before the next try
+            try:
+                with urllib.request.urlopen(r, timeout=60) as a: raw = a.read()
+                break
+            except OSError:
+                if not again: raise
+                time.sleep(again)
         if b'NeverSink' not in raw[:2000] or b'Show' not in raw: raise ValueError(f'{file_of(k)} is not a filter')
         with open(os.path.join(STORE, file_of(k) + '.new'), 'wb') as f: f.write(raw)
         os.replace(os.path.join(STORE, file_of(k) + '.new'), os.path.join(STORE, file_of(k)))

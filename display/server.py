@@ -253,7 +253,8 @@ def keep_syncing(turn):
         if time.time() - engine.since > ANSWERS and sync.status()['state'] == 'off':  # it runs, but the timer inside never spoke
             engine.stop(sync.ask_quit); turn['silent'] += 1
             log(f"the hidden Path of Building does not answer ({turn['silent']})")
-            if turn['silent'] >= 2: sync.give_up('Path of Building does not answer without a window here')
+            said = sync.last_words(engine.since)
+            if turn['silent'] >= 2: sync.give_up(f"Path of Building does not answer without a window here{f' ({said})' if said else ''}")
     elif time.time() > turn['again']:
         turn['again'] = time.time() + 60
         why = hidden.why_not()

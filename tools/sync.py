@@ -56,6 +56,12 @@ def status():
     return dict(state=s.get('state', 'off') if alive else 'off' if automatic() else 'manual', note=s.get('note', '') if alive else '', last_try=num('last_try'), last_ok=num('last_ok'), every=EVERY)
 
 
+def last_words(since):
+    """The error Path of Building wrote down since then, '' for none. It counts even when nothing came after it."""
+    s = _read('status.txt')
+    return s.get('note', '') if s.get('state') == 'error' and s.get('beat', '').isdigit() and int(s['beat']) >= since - 1 else ''
+
+
 def import_now(wait=8.0, fresh_for=45):
     """Ask for an import and wait for it. True when the data is fresh, False when Path of Building could not deliver."""
     s = status()
