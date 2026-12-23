@@ -50,7 +50,11 @@ if WINDOWS then
 	end
 	SetWorkDir(pobFolder)
 end
-assert(loadfile(WINDOWS and "Launch.lua" or "Launch_pob.lua"))()
+-- The first line of Path of Building starts with "#", which newer versions of LuaJIT do not skip by themselves.
+local start = assert(io.open(WINDOWS and "Launch.lua" or "Launch_pob.lua", "rb"))
+local source = start:read("*a"):gsub("^#[^\n]*", "")
+start:close()
+assert(loadstring(source, "@Launch.lua"))()
 if HIDDEN then
 	function launch:CanExit() return true end
 	function launch:OnExit() end
