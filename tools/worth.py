@@ -5,7 +5,7 @@ one line more ("+30 to maximum Life") and says what changes. So it is right for 
   coach.py worth --again     measure once more
 
 What the engine cannot turn into damage or survival (walking speed, a slow, Mana) has a small general weight in GENERAL. [worth] in
-player/build.toml wins over both. Measured again when the character is three levels further, plays another skill or reaches another act.
+build.toml wins over both. Measured again when the character is three levels further, plays another skill or reaches another act.
 """
 import os, re, sys, time
 
@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import acts, character, core, engine, gear, imports, tables, totals  # noqa: E402
 
-FILE = os.path.join(core.AUTO, 'worth.json')
+FILE = core.Mine('auto', 'worth.json')
 LEVELS = 3
 # (line, percent for each 1 of its number, why). "life" behind the number: for each 1% of the character's own Life. All of it is a judgement.
 GENERAL = (

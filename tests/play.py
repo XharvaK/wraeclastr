@@ -28,17 +28,17 @@ def log_text(kind, name, start):
 
 def folder(kind, where, **settings):
     """Fill the folder. The tools must be loaded with WRAECLASTR_PLAYER pointing to it already."""
-    import characters, core, imports
+    import characters, core, imports, roster
     assert os.path.normcase(core.PLAYER) == os.path.normcase(os.path.abspath(where)), 'set WRAECLASTR_PLAYER first'
     os.makedirs(core.AUTO, exist_ok=True)
     c = characters.made(kind)['character']
     s = core.load_toml(os.path.join(where, 'none.toml'), core.SETTINGS_SHAPE)
-    s['you'].update(name='Sam', time_zone='Europe/Paris'); s['pob'].update(folder=core.pob_folder(), answers=os.path.join(where, 'answer.json'), sync='manual'); s['game'].update(log=os.path.join(where, 'Client.txt'), filters=os.path.join(where, 'filters')); s['market']['on'] = True
+    s['you'].update(name='Sam', playing=c['name'], time_zone='Europe/Paris'); s['pob'].update(folder=core.pob_folder(), answers=os.path.join(where, 'answer.json'), sync='manual'); s['game'].update(log=os.path.join(where, 'Client.txt'), filters=os.path.join(where, 'filters')); s['market']['on'] = True
     for section, new in settings.items(): s[section].update(new)
     core.save_settings(s)
     p = core.load_toml(os.path.join(where, 'none.toml'), core.PROFILE_SHAPE)
     p['character'].update(name=c['name'], ascendancy='', league=c['league'], **{'class': characters.character_class(c)}); p['build'].update(characters.BUILD[kind]); p['build']['summary'] = f'A made-up {characters.character_class(c)}'
-    core.save_profile(p)
+    roster.take(c['name']); core.save_profile(p)
     with open(os.path.join(where, 'Client.txt'), 'w', encoding='utf-8') as f: f.write(log_text(kind, c['name'], time.time() - 610 * len(AREAS[kind])))
     with open(os.path.join(where, 'answer.json'), 'w', encoding='utf-8') as f: json.dump(characters.made(kind), f)
     path, reason = imports.save()

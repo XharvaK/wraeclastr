@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import acts, core, pretend  # noqa: E402
 
-STATS = os.path.join(core.AUTO, 'stats.json')
+STATS = core.Mine('auto', 'stats.json')
 WANT = dict(life='Life', mana='Mana', es='EnergyShield', ward='Ward', armour='Armour', evasion='Evasion', spirit='Spirit', fire='FireMaximumHitTaken', cold='ColdMaximumHitTaken', lightning='LightningMaximumHitTaken',
             chaos='ChaosMaximumHitTaken', physical='PhysicalMaximumHitTaken', fire_res='FireResistTotal', cold_res='ColdResistTotal', lightning_res='LightningResistTotal', chaos_res='ChaosResistTotal', str='Str', dex='Dex', int='Int')
 TRIED = ('damage', 'survival', 'physical', 'fire', 'cold', 'lightning', 'chaos')
@@ -120,7 +120,7 @@ def work(act, tests=(), again=False, ahead=None):
     at, body = os.path.getmtime(source), imports.body(source)
     r = measure(source, act, list(tests), ahead=ahead)
     s = {k: round(v) for k, v in r['stats'].items()}
-    s.update(first=r.get('first'), gains={k: percent(v[:2]) for k, v in r['gains'].items()}, trouble=dict(r['trouble'], **{k: 'Path of Building no longer has this switch, see [fight] in player/build.toml' for k in r['strange']}))
+    s.update(first=r.get('first'), gains={k: percent(v[:2]) for k, v in r['gains'].items()}, trouble=dict(r['trouble'], **{k: 'Path of Building no longer has this switch, see [fight] in build.toml' for k in r['strange']}))
     s.update({'import': at, 'act': act, 'body': body, 'how': how})
     core.write_json(STATS, s)
     return s

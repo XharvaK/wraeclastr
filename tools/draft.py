@@ -100,7 +100,7 @@ def main(argv=None):
     core.utf8()
     ap = argparse.ArgumentParser(prog='coach.py profile', description=main.__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--write', action='store_true'); a = ap.parse_args(argv)
-    if not core.ready(): raise SystemExit(core.NOT_READY)
+    if not core.ready(): raise SystemExit(core.not_ready())
     imports.save(); source = imports.newest()
     if not source: raise SystemExit(f'There is no import of {core.character()} yet.')
     old = core.profile(); new, why = draft(source, now.where(character.load(source))[0])

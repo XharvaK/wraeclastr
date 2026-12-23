@@ -3,24 +3,24 @@
 
   coach.py now                    fetch the character if possible, then print the short version: what changed since a coach last
                                   looked, what it did, the traps, and where things stand
-  coach.py now --show gear,road   the same, plus those parts of player/NOW.md: road, skills, gear, slots, notables, todo, changes, or all
+  coach.py now --show gear,road   the same, plus those parts of NOW.md: road, skills, gear, slots, notables, todo, changes, or all
   coach.py now --watch            wait silently until something is broken or a point stays unspent, print it and stop. Run it in the
                                   background: when it ends, that is the coach's cue to speak
   coach.py now --check            the same question asked once: prints the news, or NOTHING TO SAY
   coach.py now --ring-test        end after 20 seconds, to prove that an ending background command wakes the coach
   coach.py now --peek             like the first, but fetches nothing and does not count as the coach having looked
 
-Facts come from the import and the game's log. Choices (next passives, goals, messages) come from player/plan.json, the build from player/build.toml.
+Facts come from the import and the game's log. Choices (next passives, goals, messages) come from plan.json, the build from build.toml in the folder of the character.
 """
 import argparse, json, math, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import acts, character, core, engine, farm, gamelog, gear as gearing, imports, reference, slots, sync, todo, totals, worth  # noqa: E402
+import acts, character, core, engine, farm, gamelog, gear as gearing, imports, reference, roster, slots, sync, todo, totals, worth  # noqa: E402
 from core import clock, read_json, write_json  # noqa: E402
 from totals import SHORT  # noqa: E402
 
-_auto = lambda name: os.path.join(core.AUTO, name)
+_auto = lambda name: core.Mine('auto', name)
 SEEN = _auto('coach_seen.json')
 GOOD_PLAN = _auto('plan_last_good.json')
 WATCH = _auto('watch.json')
@@ -47,7 +47,7 @@ def load_plan():
         with open(core.PLAN, encoding='utf-8-sig') as f: plan = json.load(f)
         if not isinstance(plan, dict): raise ValueError('it must be one { } object')
     except FileNotFoundError: return {}, None
-    except (OSError, ValueError) as e: return read_json(GOOD_PLAN, {}), f'player/plan.json cannot be read, so the page shows the previous version. Fix it: {e}'
+    except (OSError, ValueError) as e: return read_json(GOOD_PLAN, {}), f'{core.shown(core.PLAN)} cannot be read, so the page shows the previous version. Fix it: {e}'
     if read_json(GOOD_PLAN, None) != plan: write_json(GOOD_PLAN, plan, indent=2)
     return plan, None
 
@@ -348,7 +348,7 @@ def heads(c, jobs, play, act, ahead, area, res, busy=False):
 
 def build(note=None):
     newest = imports.newest()
-    if not newest: raise SystemExit(f'There is no import of {core.character()} yet. {sync.advice() or sync.BY_HAND}' if core.character() else core.NOT_READY)
+    if not newest: raise SystemExit(f'There is no import of {core.character()} yet. {sync.advice() or sync.BY_HAND}' if core.character() else core.not_ready())
     snaps = imports.snapshots(); c, (plan, broken) = character.load(newest), load_plan()
     session = gamelog.session(); act, ahead = where(c, plan, session); area = field(session, c, act)
     cls = character.class_of(c); n, later = totals.numbers(c, cls, act), totals.numbers(c, cls, ahead)
@@ -378,7 +378,7 @@ def build(note=None):
     nodes = reference.nodes()
     return dict(
         character=dict(name=c.get('name'), cls=cls, ascendancy=character.ascendancy_of(c), level=hero.get('level'), xp=totals.xp(hero.get('level'), hero.get('experience')), logged=hero.get('logged')),
-        import_time=os.path.getmtime(newest), snapshot=os.path.relpath(newest, core.PLAYER), note=note, plan_error=broken, act=act, act_name=acts.act_name(act), ahead=ahead, ahead_name=acts.act_name(ahead), area=area,
+        import_time=os.path.getmtime(newest), snapshot=os.path.relpath(newest, core.hero()), note=note, plan_error=broken, act=act, act_name=acts.act_name(act), ahead=ahead, ahead_name=acts.act_name(ahead), area=area,
         penalty=n['penalty'], resistances=n['resistances'], later=later['resistances'] if ahead != act else None, lost=next((d['was'] for d in deaths()[-1:] if d['after'] == hero.get('experience')), None), pool=hits, session=play, open=every,
         spirit=n['spirit'], attributes=n['attributes'], tight=totals.tight(n), passive_count=len(alloc), notables=sorted(reference.display(i, cls)[0] for i in alloc if i in nodes and nodes[i]['notable']),
         skills=skills, gear=gear, routes=[r for r in routes if r['found'] and not r['done']], done=[r['target'] for r in routes if r['done']], map=tree_map(c), jobs=seen,
@@ -394,7 +394,7 @@ def capped(r): return ' (capped)' if not r['short'] else f" ({r['under']} short 
 
 def markdown(s):
     c, sp, p = s['character'], s['spirit'], core.profile()
-    L = [f"# NOW: {c['name']}, level {c['level']} {c['ascendancy'] or c['cls']}", '', 'Written by `tools/now.py`. Do not edit: changes would be overwritten. Choices live in `player/plan.json`, the build in `player/build.toml`.', '',
+    L = [f"# NOW: {c['name']}, level {c['level']} {c['ascendancy'] or c['cls']}", '', 'Written by `tools/now.py`. Do not edit: changes would be overwritten. Choices live in `plan.json`, the build in `build.toml`, both next to this file.', '',
          f"- **Where:** {s['act_name']}" + (f", areas of level {s['area']}" if s['area'] else '') + (f". Gear is judged for {s['ahead_name']} already" if s['ahead'] != s['act'] else ''),
          *([f"- **Build:** {p['build']['summary']}"] if p['build']['summary'] else []),
          f"- **Import:** {core.local(s['import_time']):%b %d}, {core.when(s['import_time'])} (`{s['snapshot']}`)" + (f". Newer file ignored: {s['note']}" if s['note'] else ''),
@@ -408,7 +408,7 @@ def markdown(s):
     for r in s['routes']:
         L.append(f"- **{r['target']}**, {r['points']} point{'s' if r['points'] != 1 else ''}, done at level {r['level']}, {r['where']}. {r['why']}" + (f". Path of Building says {r['gain']}" if r['gain'] else ''))
         L += [f"  {k}. {st['name']}: {'; '.join(st['stats'])}" for k, st in enumerate(r['steps'], 1)]
-    if not s['routes']: L.append(f'- Nothing planned. `{core.CMD} tree` finds the best notables near. Put the next target in `player/plan.json`.')
+    if not s['routes']: L.append(f'- Nothing planned. `{core.CMD} tree` finds the best notables near. Put the next target in `plan.json`.')
     if s['done']: L.append(f"- Already allocated, so remove from the plan: {', '.join(s['done'])}")
     L += ['', '## Skills']
     for k in s['skills']:
@@ -486,7 +486,7 @@ def report(s, found, effect, since):
     if effect: L += ['WHAT IT DID:'] + [f'  - {x}' for x in effect]
     if s['traps'] or s['tight'] or s['plan_error']: L += ['TRAPS:'] + [f'  - {x}' for x in ([s['plan_error']] if s['plan_error'] else []) + s['traps'] + s['tight']]
     old = [f'  - "{g}", since {clock(at)}' for g, at in s['goals'] if time.time() - at > 2 * 3600]
-    if old: L += ['GOALS THAT HAVE STOOD FOR HOURS. Done, dropped or still right? Give one that can be finished in this session (goals in player/plan.json):'] + old
+    if old: L += ['GOALS THAT HAVE STOOD FOR HOURS. Done, dropped or still right? Give one that can be finished in this session (goals in plan.json):'] + old
     return '\n'.join(L)
 
 
@@ -494,7 +494,7 @@ def ring(s, news, wrong):
     """Text for the coach when something needs the player."""
     return '\n'.join(['SOMETHING NEEDS THE PLAYER:'] + [f'  - {x}' for x in wrong] + [report(s, *news), standing_now(s), '',
         f'{core.name()} is playing. Send ONE short message, under 40 words, in the tone of AGENTS.md: what is wrong and the one thing that fixes it. No recap, no list. Put the same\n'
-        f'thought in "say" in player/plan.json (under 90 characters) and correct anything there that is no longer true. For more: {core.CMD} now --show gear (or road, skills, all).'])
+        f'thought in "say" in {core.shown(core.PLAN)} (under 90 characters) and correct anything there that is no longer true. For more: {core.CMD} now --show gear (or road, skills, all).'])
 
 
 AGAIN = f'Last step, every time: start  {core.CMD} now --watch  again as a background command that wakes you when it ends (AGENTS.md, "Speak up by yourself").'
@@ -532,6 +532,7 @@ def watch():
     while time.time() < end:
         if read_json(WATCH, {'id': me}).get('id') != me: return print('Another chat is watching now. End your turn without writing a message, and do not start the watcher again.')
         write_json(WATCH, {'id': me, 'beat': time.time()})
+        if roster.switched(): return print(f"{core.name()} plays another character now: {core.settings()['you']['playing']}. Do not write a message. Run  {core.CMD} start , read the HANDOFF.md it names, then start the watcher again.")
         stamp = os.path.getmtime(core.answers()) if os.path.exists(core.answers()) else 0
         if stamp != live:
             _, reason = imports.save()
@@ -548,7 +549,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog='coach.py now', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for x in ('peek', 'watch', 'check', 'ring-test'): ap.add_argument('--' + x, action='store_true')
     ap.add_argument('--show', default=''); a = ap.parse_args(argv)
-    if not core.ready(): raise SystemExit(core.NOT_READY)
+    if not core.ready(): raise SystemExit(core.not_ready())
     if a.watch: return watch()
     if a.ring_test: time.sleep(20); return print(f'RING TEST: you were woken by a background command that ended. Tell {core.name()} in one line that your wake-up works.')
     imports.save()

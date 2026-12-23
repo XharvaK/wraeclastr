@@ -25,10 +25,10 @@ def main(argv=None):
     core.utf8()
     if '-h' in (argv or []) or '--help' in (argv or []): return print(__doc__)
     source = imports.newest()
-    if not source: raise SystemExit(core.NOT_READY)
+    if not source: raise SystemExit(core.not_ready())
     try: text, build = code(source, now.where()[0])
     except engine.Trouble as e: raise SystemExit(f'Path of Building could not write the build: {e}')
-    out = os.path.join(core.PLAYER, f'{core.safe_name(core.character())} build code.txt'); core.write_text(out, text)
+    out = os.fspath(core.Mine('build code.txt')); core.write_text(out, text)
     b, spec = build.find('Build'), build.find('Tree/Spec')
     print(f"{out}\n{len(text)} characters. {b.get('className')}, {b.get('ascendClassName')}, level {b.get('level')}: {len(build.findall('Items/Item'))} items, {len((spec.get('nodes') or '').split(','))} passives, {len(build.findall('.//Skills//Skill'))} skill groups.")
 

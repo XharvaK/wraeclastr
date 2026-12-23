@@ -21,35 +21,37 @@ def place(data, tmp_path_factory):
 
 def test_two_characters_one_after_the_other(place):
     import core
-    folder, run = place
+    folder, run = place; one, two = folder / 'characters' / 'Testus', folder / 'characters' / 'Testor'; playing = lambda: core.load_toml(str(folder / 'settings.toml'), core.SETTINGS_SHAPE)['you']['playing']
     code, said = run('warrior'); assert code == 0, said
-    s = core.load_toml(str(folder / 'settings.toml'), core.SETTINGS_SHAPE); p = core.load_toml(str(folder / 'build.toml'), core.PROFILE_SHAPE)
-    assert s['you'] == dict(name='Sam', coach='codex', input='gamepad', time_zone='Europe/Paris') and not s['market']['on'] and not s['display']['phone']
+    s = core.load_toml(str(folder / 'settings.toml'), core.SETTINGS_SHAPE); p = core.load_toml(str(one / 'build.toml'), core.PROFILE_SHAPE)
+    assert s['you'] == dict(name='Sam', coach='codex', input='gamepad', time_zone='Europe/Paris', playing='Testus') and not s['market']['on'] and not s['display']['phone']
     assert p['character']['name'] == 'Testus' and p['character']['ascendancy'] == 'Titan' and p['build']['style'][0] == 'melee'
-    hand = (folder / 'HANDOFF.md').read_text(encoding='utf-8'); assert 'Testus' in hand and 'Sam' in hand and '{' not in hand
-    (folder / 'HANDOFF.md').write_text(hand + '\nWe go for maces.\n', encoding='utf-8')
+    hand = (one / 'HANDOFF.md').read_text(encoding='utf-8'); assert 'Testus' in hand and 'Sam' in hand and '{' not in hand
+    (one / 'HANDOFF.md').write_text(hand + '\nWe go for maces.\n', encoding='utf-8')
+    assert sorted(p.name for p in folder.iterdir()) == ['LEARNED.md', 'auto', 'characters', 'settings.toml'], 'in player/ itself stands only what belongs to the person'
 
     code, said = run('witch', 'character'); assert code == 0, said
-    p = core.load_toml(str(folder / 'build.toml'), core.PROFILE_SHAPE); assert p['character']['name'] == 'Testor' and p['build']['style'][0] == 'minion'
-    assert 'maces' not in (folder / 'HANDOFF.md').read_text(encoding='utf-8') and 'Testor' in (folder / 'NOW.md').read_text(encoding='utf-8')
+    p = core.load_toml(str(two / 'build.toml'), core.PROFILE_SHAPE); assert p['character']['name'] == 'Testor' and p['build']['style'][0] == 'minion' and playing() == 'Testor' and 'play "Name"' in said
+    assert 'maces' not in (two / 'HANDOFF.md').read_text(encoding='utf-8') and 'Testor' in (two / 'NOW.md').read_text(encoding='utf-8')
+    assert 'maces' in (one / 'HANDOFF.md').read_text(encoding='utf-8') and 'Testus' in (one / 'NOW.md').read_text(encoding='utf-8') and len(list((one / 'imports').iterdir())) == 1, 'nothing of the first one was touched'
 
-    code, said = run('warrior', 'character', old_profile=True); assert code == 0, said
-    assert 'maces' in (folder / 'HANDOFF.md').read_text(encoding='utf-8'), 'the notes of the first one are back'
+    code, said = run('warrior', 'character'); assert code == 0 and 'I know this character from before' in said and playing() == 'Testus', said
+    assert 'maces' in (one / 'HANDOFF.md').read_text(encoding='utf-8') and not list(folder.rglob('backups'))
 
 
 def test_the_wrong_character_is_not_taken(place):
     """The player asks for one character, the last import is another one. Nothing may change."""
-    folder, run = place; profile = folder / 'build.toml'; before = profile.read_text(encoding='utf-8') if profile.exists() else ''
+    folder, run = place; everything = lambda: {p: p.read_bytes() for p in folder.rglob('*.toml')}; before = everything()
     code, said = run('witch', 'character', character='Somebody Else')
-    assert code == 1 and (profile.read_text(encoding='utf-8') if profile.exists() else '') == before, said
+    assert code == 1 and everything() == before, said
 
 
 def test_somebody_who_types(place):
     import core
-    folder, run = place
+    folder, run = place; before = core.load_toml(str(folder / 'settings.toml'), core.SETTINGS_SHAPE)['you']['playing']
     code, said = run('witch', 'you', typed='Mia\n9\n1\n1\ny\n')
     assert code == 0, said
-    assert 'a number from 1 to' in said and core.load_toml(str(folder / 'settings.toml'), core.SETTINGS_SHAPE)['you'] == dict(name='Mia', coach='claude-code', input='keyboard', time_zone='')
+    assert 'a number from 1 to' in said and core.load_toml(str(folder / 'settings.toml'), core.SETTINGS_SHAPE)['you'] == dict(name='Mia', coach='claude-code', input='keyboard', time_zone='', playing=before)
 
 
 LIST = [dict(id='a', name='Testus', realm='poe2', **{'class': 'Titan'}, league='Test League', level=82, experience=1), dict(id='b', name='Testor', realm='poe2', **{'class': 'Witch3'}, league='Test League', level=36, experience=1),

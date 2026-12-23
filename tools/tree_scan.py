@@ -5,7 +5,7 @@
   coach.py tree --points 8            further away, takes longer
   coach.py tree --skill "Spark"       measured with another skill than the first one
 
-Each one is measured on its own, with the small points on the way, against the tree of today, in a fight as [fight] in player/build.toml
+Each one is measured on its own, with the small points on the way, against the tree of today, in a fight as [fight] in build.toml
 describes it. The best ones are measured with the other main skills too. What the engine cannot turn into damage or survival stands apart:
 zero does not mean worthless. It only prints. The road on the page stays what the player decided.
 """
@@ -72,7 +72,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog='coach.py tree', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--points', type=int); ap.add_argument('--skill'); ap.add_argument('--all', action='store_true', help='also lines about mechanics the build does not use'); a = ap.parse_args(argv)
     began, source, plan = time.time(), imports.newest(), now.load_plan()[0]
-    if not source: raise SystemExit(core.NOT_READY)
+    if not source: raise SystemExit(core.not_ready())
     c = character.load(source); cls = character.class_of(c); act, ahead = now.where(c, plan); alloc = character.allocated(c)
     most = a.points or (6 if act >= core.ENDGAME else 5)
     order = [s for s in core.profile()['build']['main_skills'] if s not in now.muted(plan)]

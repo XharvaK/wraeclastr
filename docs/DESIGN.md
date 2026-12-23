@@ -29,7 +29,7 @@ Everything of that kind is in two small files that setup writes and you can read
 | `db/` | The builder of the reference database, and the farming tips by level | yes |
 | `templates/` | Empty `HANDOFF.md` and `LEARNED.md` | yes |
 | `tests/` | Made-up characters and the tests | yes |
-| `player/` | **Yours**: settings, build profile, notes, plan, imports | no |
+| `player/` | **Yours**: settings, what the coach learned about you, and one folder for each character | no |
 | `data/` | **Made on your PC**: database, pictures, tables, prices, wiki copy, Path of Building when setup fetched it | no |
 
 `git pull` never touches the last two, and nothing in them can end up in a commit.
@@ -39,8 +39,27 @@ Everything of that kind is in two small files that setup writes and you can read
 `player/settings.toml`: you and your PC. Your name, the AI coach, time zone, gamepad or keyboard, where Path of Building and the
 game are, which display, and whether the market hunt is on.
 
-`player/build.toml`: the **build profile** of the character you play now. Setup drafts it from the import, you confirm it.
-Switching characters keeps the old one in `player/builds/`.
+`player/characters/<name>/build.toml`: the **build profile** of one character. Setup drafts it from the import, you confirm it.
+
+```
+player/
+  settings.toml            you and this PC, and who is played now ([you] playing)
+  LEARNED.md               how you work with the coach
+  stash.json               what is in your stash, when the coach wrote it down
+  auto/                    the page and the import on this PC: window, port, what Path of Building says, searches counted, tips seen
+  characters/
+    <name>/
+      build.toml           the build profile. The name in it says whose folder this is
+      HANDOFF.md           decisions and open questions
+      plan.json            what the page shows
+      hunt.json            what the next market hunt looks for
+      NOW.md               live facts, written by `now.py`
+      imports/             every import that changed something, <name>_<date>_<time>.json
+      auto/                last import, deaths, XP, measured numbers, cards, since when it was played (played.json)
+      backups/             older versions of the notes
+```
+
+A program stays with the character it started with. When the player switches, the page starts itself again and the watcher ends, so nothing of one lands in the folder of another.
 
 ```toml
 [character]

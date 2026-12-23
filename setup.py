@@ -258,31 +258,19 @@ def who(s):
     return wish if wish in [c['name'] for c in order] else choose('character', 'Which character do you want to be coached?', {c['name']: about(c) for c in order}, now if now in [c['name'] for c in order] else None)
 
 
-KEPT = ('window.json', 'by_hand.json', 'browser', 'want.txt', 'status.txt', 'timer.log', 'display.log')  # about this PC, not about a character
-
-
-def put_aside(old, new):
-    """Another character: the notes and the plan of the one before go to player/builds, those of the new one come back when there are any."""
-    for path, end in ((os.path.join(core.PLAYER, 'HANDOFF.md'), '_HANDOFF.md'), (core.PLAN, '_plan.json')):
-        if os.path.exists(path): os.makedirs(core.BUILDS, exist_ok=True); os.replace(path, os.path.join(core.BUILDS, core.safe_name(old) + end))
-        if os.path.exists(before := os.path.join(core.BUILDS, core.safe_name(new) + end)): os.replace(before, path)
-    for f in os.listdir(core.AUTO) if os.path.isdir(core.AUTO) else ():  # worked out from the imports, it comes back by itself
-        if f not in KEPT and os.path.isfile(os.path.join(core.AUTO, f)): os.remove(os.path.join(core.AUTO, f))
-
-
 def character_part(s):
     title('Your character')
     if not s['pob']['folder'] or not os.path.exists(core.DB): raise Later('That needs Path of Building and the database first.')
-    import acts, character, draft, gamelog, imports, now
+    import acts, character, draft, gamelog, imports, now, roster
     name = who(s); path = core.answers()
     if imports.why_not_usable(path, name):
         say(f'\nNow the import itself. In Path of Building, still in "Import/Export Build": choose {name} from the list and click "Passive Tree and Jewels".')
         open_pob(s)
         if answers is not None or not wait_for(f'Waiting for {name}...', 15, lambda: not imports.why_not_usable(path, name)): raise Later(f"{name} was not imported yet: {imports.why_not_usable(path, name)}. Go on later with:  {core.CMD.replace('coach.py', 'setup.py')} character")
     c = character.load(path); say(f"\nThat is {name}, level {c['level']} {character.ascendancy_of(c) or character.class_of(c)}. I look at what it wears and does.")
-    session = gamelog.session(); act = acts.current({}, c, session['stays'] if session else ())
-    old = core.profile() if core.character() == name else None; kept = os.path.join(core.BUILDS, core.safe_name(name) + '.toml')
-    if not old and os.path.exists(kept) and yes('old_profile', 'I know this character from before. Use its old build profile?'): old = core.load_toml(kept, core.PROFILE_SHAPE)
+    session = gamelog.session(); act = acts.current({}, c, session['stays'] if session else ()); was = core.character(); roster.take(name)
+    old = core.profile() if core.character() else None
+    if old and was != name: say('I know this character from before, with its notes and its build profile.')
     new, why = draft.draft(path, act)
     if old:
         if not yes('draft_again', 'There is a build profile already. Draft it again from what the character wears now? What you set by hand stays.', False): new = draft.refresh(old, path, act)
@@ -299,12 +287,10 @@ def character_part(s):
         b[key] = [w.strip().lower() if can else w.strip() for w in said.split(',') if w.strip()]
         if key == 'style' and b['style']: new['fight']['switches'] = draft.FIGHTS[b['style'][0]]
     if not old: b['summary'] = ask('summary', 'One sentence about the build, for the coach:', b['summary'])
-    if core.character() and core.character() != name: put_aside(core.character(), name)
-    core.save_profile(new); imports.save()
-    for f in ('HANDOFF.md', 'LEARNED.md'):
-        to = os.path.join(core.PLAYER, f)
+    core.save_profile(new); roster.play(name, was); s['you']['playing'] = name; imports.save()
+    for to in (core.HANDOFF, core.LEARNED):
         if os.path.exists(to): continue
-        with open(os.path.join(ROOT, 'templates', f), encoding='utf-8') as t: core.write_text(to, t.read().replace('{player}', core.name()).replace('{character}', name).replace('{summary}', b['summary']))
+        with open(os.path.join(ROOT, 'templates', os.path.basename(to)), encoding='utf-8') as t: core.write_text(to, t.read().replace('{player}', core.name()).replace('{character}', name).replace('{summary}', b['summary']))
     if not os.path.exists(core.PLAN): core.write_json(core.PLAN, dict(say='', focus=None, next_passives=[], goals=[], muted=[]), indent=1)
     import tree_art
     say('Making the pictures of the tree and measuring the build. About half a minute.')
@@ -313,7 +299,7 @@ def character_part(s):
     if trouble: say(f'Something could not be measured: {trouble}')
     p = state['pool']
     if p: say(f"Measured: {p['life']} Life, {p['es']} Energy Shield. Resistances: " + ', '.join(f"{r['element']} {r['shown']}%" for r in state['resistances']) + '.')
-    say(f"All of it is in {os.path.relpath(core.PROFILE, ROOT) if core.PROFILE.startswith(ROOT) else core.PROFILE}, a text file you may edit.")
+    say(f"All of it is in {core.shown(core.PROFILE)}, a text file you may edit. The notes of the coach about {name} are in the same folder." + (f' You have {len(roster.everybody())} characters here now. Switch with:  {core.CMD} play "Name"' if len(roster.everybody()) > 1 else ''))
 
 
 CAN = {'style': ['melee', 'ranged', 'spell', 'minion'], 'defences': ['armour', 'evasion', 'energy shield'], 'damage': ['physical', 'fire', 'cold', 'lightning', 'chaos']}
@@ -401,7 +387,8 @@ def main():
             return subprocess.call([venv_python(), os.path.abspath(__file__), *sys.argv[1:], '--go-on'])
         if a.parts == ['packages']: return 0
     if a.go_on and not packages_ok(): packages()
-    s, open_ = {k: dict(v) for k, v in core.settings().items()}, []
+    try: core.hero(); s, open_ = {k: dict(v) for k, v in core.settings().items()}, []  # hero first: a player folder from before is put in order there, and the settings with it
+    except core.Broken as e: sys.exit(str(e))
     for p in parts:
         if p not in STEPS: continue
         try: STEPS[p](s)

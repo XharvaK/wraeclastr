@@ -3,11 +3,22 @@
     python tests/gate.py <file with one pattern per line>
 
 The list is a private file itself, so it has to stay outside the repository. Lines with # in front are notes. Upper and lower case count as
-the same. Exit code 0 means clean. What is found is shown with its place, never with the text around it.
+the same. The names of whoever plays on this PC, and of all their characters, count by themselves: they are read from player/. And no file of a
+player folder may ever have been in the repository, whatever stands in it. Exit code 0 means clean. What is found is shown with its place,
+never with the text around it.
 """
 import os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PRIVATE = re.compile(r'(^|/)(player|data|\.venv|characters|imports)/|(^|/)(settings|build)\.toml$|(^|/)(plan|hunt|stash|poe_api_response|last_import)\.json$|(^|/)(?<!templates/)(HANDOFF|LEARNED|NOW)\.md$|\d{4}-\d\d-\d\d_\d{4,6}\.json$')
+
+
+def people():
+    """Everybody in player/ of this folder, as patterns. Whole words only, a character may be called like something ordinary."""
+    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    import core, roster
+    names = {core.settings()['you']['name'], *roster.everybody(), *(os.path.basename(f) for f in roster.everybody().values())}
+    return [re.compile(rf'(?<!\w){re.escape(n)}(?!\w)', re.I) for n in sorted(names) if len(n) > 2]
 
 
 def git(*a, data=None): return subprocess.run(['git', *a], cwd=ROOT, input=data, capture_output=True, check=True).stdout
@@ -28,9 +39,11 @@ def main():
     if os.path.commonpath([words_file, ROOT]) == ROOT if os.path.splitdrive(words_file)[0].lower() == os.path.splitdrive(ROOT)[0].lower() else False: sys.exit('The list of words must not be inside the repository.')
     with open(words_file, encoding='utf-8') as f: words = [re.compile(x.strip(), re.I) for x in f if x.strip() and not x.startswith('#')]
     if not words: sys.exit('The list of words is empty.')
+    words += people()
     found, n = [], 0
     files = [x for x in git('ls-files', '-co', '--exclude-standard', '-z').decode('utf-8').split('\0') if x and os.path.isfile(os.path.join(ROOT, x))]
     def look(place, text):
+        if PRIVATE.search(place.partition(' ')[2]): found.append(f'{place}: a file of a player')
         for k, w in enumerate(words, 1):
             if w.search(text): found.append(f'{place}: pattern {k}')
     for name in files:

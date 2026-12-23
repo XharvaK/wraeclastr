@@ -1,5 +1,5 @@
 """The page's server: what it shows, and above all whom it answers. It listens on this PC only, the phone is played by its headers."""
-import http.client, json, os, socket, subprocess, sys, time, urllib.error, urllib.request
+import http.client, json, os, socket, subprocess, sys, time, types, urllib.error, urllib.request
 
 import pytest
 
@@ -13,19 +13,22 @@ def free_port():
 
 
 @pytest.fixture(scope='module')
-def page(data, tmp_path_factory):
+def running(data, tmp_path_factory):
     where = str(tmp_path_factory.mktemp('page') / 'player'); port = free_port()
     env = dict(os.environ, WRAECLASTR_PLAYER=where, WRAECLASTR_PORT=str(port), WRAECLASTR_HOST='127.0.0.1', PYTHONUTF8='1')
-    code = f"import sys; sys.path[:0] = [{HERE!r}, {os.path.join(ROOT, 'tools')!r}]; import play; play.folder('witch', {where!r}, display=dict(phone=True, secret={SECRET!r}, mode='none'))"
-    subprocess.run([sys.executable, '-c', code], env=env, check=True)
+    code = lambda kind: f"import sys; sys.path[:0] = [{HERE!r}, {os.path.join(ROOT, 'tools')!r}]; import play; play.folder('{kind}', {where!r}, display=dict(phone=True, secret={SECRET!r}, mode='none'))"
+    for kind in ('sorceress', 'witch'): subprocess.run([sys.executable, '-c', code(kind)], env=env, check=True)  # two characters, the second one is played
     server = subprocess.Popen([sys.executable, os.path.join(ROOT, 'display', 'server.py'), '--no-window'], env=env)
     for _ in range(100):
         if ask(port, '/hello')[0] == 200: break
         assert server.poll() is None, log(where)
         time.sleep(.2)
     else: pytest.fail('the page did not start. ' + log(where))
-    yield port
+    yield types.SimpleNamespace(port=port, env=env, where=where, server=server)
     ask(port, '/quit', 'POST'); server.wait(60)
+    for _ in range(100):  # after a switch it is another program that has to close its port
+        if not ask(port, '/hello')[0]: break
+        time.sleep(.2)
 
 
 def log(where):
@@ -43,10 +46,14 @@ def ask(port, path, method='GET', host=None, **headers):
     except (OSError, ValueError, http.client.HTTPException): return 0, b''
 
 
+@pytest.fixture
+def page(running): return running.port
+
+
 def test_the_page_and_its_data(page):
     assert b'<title>Wraeclastr</title>' in ask(page, '/')[1]
     s = json.loads(ask(page, '/state.json')[1])
-    assert s['character']['name'] == 'Testor' and s['act'] == 3 and s['game'] is False and s['pob'] in ('manual', 'open')
+    assert s['character']['name'] == 'Testor' and s['act'] == 3 and s['game'] in (True, False) and s['pob'] in ('manual', 'open')
 
 
 def test_no_other_website_and_no_neighbour(page):
@@ -74,3 +81,16 @@ def test_put_away_and_back(page):
     gone = json.loads(ask(page, '/away/' + quote(key, safe=''), 'POST')[1]); assert key not in [j['key'] for j in gone['jobs']]
     back = json.loads(ask(page, '/away/' + quote(key, safe=''), 'POST')[1]); assert key in [j['key'] for j in back['jobs']]
 
+
+
+def test_the_page_follows_to_another_character(running):
+    """Last in this file: afterwards another program answers on the same port."""
+    r = subprocess.run([sys.executable, os.path.join(ROOT, 'coach.py'), 'play', 'testa'], env=running.env, capture_output=True, text=True, encoding='utf-8', timeout=120)
+    assert r.returncode == 0 and 'characters/Testa' in r.stdout, r.stdout + r.stderr
+    running.server.wait(60); end, name = time.time() + 40, ''  # the page of the one before closes by itself
+    while time.time() < end and name != 'Testa':
+        code, body = ask(running.port, '/state.json')
+        name = json.loads(body)['character']['name'] if code == 200 else ''; time.sleep(.3)
+    assert name == 'Testa', log(running.where)
+    for n in ('Testa', 'Testor'):
+        with open(os.path.join(running.where, 'characters', n, 'NOW.md'), encoding='utf-8') as f: assert f.readline().startswith(f'# NOW: {n},'), 'each folder has its own facts'

@@ -2,14 +2,14 @@
 """One market hunt, start to finish: search, throw out what the character cannot wear, have Path of Building put the rest on one by one,
 keep only clear upgrades, make an exact link for each of the best three, and put them on the page as cards to click.
 
-  1. Write what to look for in player/hunt.json (the coach edits that file, no command needed)
+  1. Write what to look for in hunt.json (the coach edits that file, no command needed)
   2. coach.py hunt          (always the same command)
 
-player/hunt.json, only "slot" is needed:
+hunt.json, only "slot" is needed:
   {
     "slot": "boots",              weapon, offhand, helmet, body armour, gloves, boots, belt, amulet, ring, second ring, jewel
     "budget": 10,                 the cheap try, in Exalted. When nothing up to there is a clear upgrade it looks further and says so. Without it: by act
-    "max": "1 Divine",            how far it looks, "2 Divine" or a number of Exalted. Without it: "budget_max" in player/plan.json, then by act
+    "max": "1 Divine",            how far it looks, "2 Divine" or a number of Exalted. Without it: "budget_max" in plan.json, then by act
     "want": ["life", "fire"],     what matters most, best first. Scored, not required. Without it: what the engine finds best for the build
     "must": {"movement": 20},     the least it has to have. What would fall under the goal of the act is added by itself (floors)
     "min_level": 54,              item level requirement at least
@@ -295,12 +295,12 @@ def card(r, j, link, query):
 
 def read_spec(s=None, c=None, act=1):
     s = s or read_json(core.HUNT, None)
-    if not isinstance(s, dict): raise Stop('player/hunt.json is missing or cannot be read. Its shape is explained at the top of tools/hunt.py.')
+    if not isinstance(s, dict): raise Stop('hunt.json is missing or cannot be read. Its shape is explained at the top of tools/hunt.py.')
     slot = str(s.get('slot', '')).lower().strip()
     s = {**s, 'slot': gear.OTHER_WORDS.get(slot, slot), 'want': [str(w).lower() for w in s.get('want') or []], 'must': {str(k).lower(): v for k, v in (s.get('must') or {}).items()}}
     if s['slot'] not in gear.SLOTS: raise Stop(f"Slot has to be one of: {', '.join(gear.SLOTS)}.")
     s['category'] = gear.category(s['slot'], c or {})
-    if not s['category']: raise Stop(f"I do not know what kind of {s['slot']} this build uses. Put it in [build] in player/build.toml.")
+    if not s['category']: raise Stop(f"I do not know what kind of {s['slot']} this build uses. Put it in [build] in build.toml.")
     odd = [w for w in s['want'] + list(s['must']) if not known(w)]
     if odd: raise Stop(f"I do not know these words: {', '.join(odd)}. Use: {', '.join(UNIT)}, or a part of a modifier.")
     plan, most = now.load_plan()[0], core.settings()['market']['budget']
@@ -349,7 +349,7 @@ def hunt(spec=None):
     if time.time() - prices.load()['at'] > 86400:
         try: prices.fetch()
         except (SystemExit, OSError, ValueError, KeyError): pass
-    if not prices.load()['divine']: raise Stop(f'There are no prices for {prices.league()}, so I cannot tell what anything costs. Is the league in player/build.toml right?')
+    if not prices.load()['divine']: raise Stop(f'There are no prices for {prices.league()}, so I cannot tell what anything costs. Is the league in build.toml right?')
     spec, wait = read_spec(spec, c, act), wait_for(ONE_HUNT)
     if wait > 20: raise pause(wait)  # before it starts, not halfway
     worth.measure(source, act, ahead)

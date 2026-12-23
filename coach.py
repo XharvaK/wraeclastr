@@ -7,7 +7,7 @@
   coach.py start              the start of a chat: opens the page when the game runs, then everything about the character
   coach.py now                fetch the character, then what changed, what is broken, what helps most
   coach.py now --watch        wait in the background and end when something is worth a message
-  coach.py hunt               the market hunt that player/hunt.json describes
+  coach.py hunt               the market hunt that hunt.json describes
   coach.py waystone "..."     can this build run that map?
   coach.py db ...             passives, gems, supports, bases and ways through the tree, patch 1.0
   coach.py wiki "..."         the offline wiki copy
@@ -16,6 +16,8 @@
   coach.py numbers            Life, resistances, damage and the biggest hits, from Path of Building's engine
 
   now and then
+  coach.py characters         who is there, and who is played. Each character has a folder of its own
+  coach.py play "Name"        coach another one from now on
   coach.py display            the page. --link shows the address, --stop closes it
   coach.py filter             the loot filter for this character
   coach.py share              a build code to paste into Path of Building or send to a friend
@@ -30,7 +32,7 @@ import os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TOOLS = {'start': 'start', 'now': 'now', 'hunt': 'hunt', 'waystone': 'waystone', 'db': 'reference', 'wiki': 'wiki', 'tree': 'tree_scan', 'worth': 'worth', 'numbers': 'engine', 'filter': 'loot_filter', 'share': 'share',
-         'sync': 'imports', 'profile': 'draft', 'update': 'update', 'art': 'tree_art', 'prices': 'prices', 'farm': 'farm', 'log': 'gamelog', 'display': '../display/server', 'setup': '../setup'}
+         'sync': 'imports', 'profile': 'draft', 'update': 'update', 'art': 'tree_art', 'prices': 'prices', 'farm': 'farm', 'log': 'gamelog', 'characters': 'roster', 'play': 'roster', 'display': '../display/server', 'setup': '../setup'}
 
 
 def python():

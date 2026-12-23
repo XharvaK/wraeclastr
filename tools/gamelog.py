@@ -11,7 +11,7 @@ import collections, re, os, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import acts, core  # noqa: E402
+import acts, core, roster  # noqa: E402
 
 BACK = 6_000_000  # bytes to read at the start: more than a day of play
 PAUSE = 45 * 60   # a restart of the game within this time does not start a new session
@@ -47,12 +47,13 @@ def is_fight(code): return not is_town(code)
 def update():
     """Read what is new. Returns the new events, [(time, kind, ...)]."""
     s, new, of = _state, [], (core.log_file(), core.character())
+    first = s['at'] is None or s['of'] != of
     if s['of'] != of: s.update(at=None, rest=b'', events=[], of=of, look=lines_for(of[1]))  # another character or another log: start again
     if not of[0]: return []
     try:
         with open(of[0], 'rb') as f:
             end = f.seek(0, 2)  # the size Windows shows for a file the game has open can be hours old
-            if s['at'] is None or end < s['at']: s.update(at=max(0, end - BACK), rest=b'', events=[])
+            if s['at'] is None or end < s['at']: first = True; s.update(at=max(0, end - BACK), rest=b'', events=[])
             if end == s['at']: return []
             f.seek(s['at']); text = s['rest'] + f.read(end - s['at'])
     except OSError:
@@ -62,7 +63,7 @@ def update():
     for kind, rx in s['look']:
         for m in rx.finditer(text, 0, cut):
             new.append((time.mktime(time.strptime(m[1].decode(), '%Y/%m/%d %H:%M:%S')), m.start(), kind, *(g.decode('utf-8', 'replace') for g in m.groups()[1:])))
-    new = [(e[0], *e[2:]) for e in sorted(new, key=lambda e: e[1])]
+    new = roster.mine([(e[0], *e[2:]) for e in sorted(new, key=lambda e: e[1])], first)
     s['events'] += new
     return new
 

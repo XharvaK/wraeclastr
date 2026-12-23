@@ -5,7 +5,7 @@
   coach.py filter --dry     only says what would be in it
   coach.py filter --get     downloads NeverSink's filter again (7 files, about 2 MB, from github.com/NeverSinkDev/NeverSink-Filter-for-PoE2)
 
-NeverSink's part follows the game: soft in the acts, stricter in maps ("strictness" under [filter] in player/build.toml overrules that).
+NeverSink's part follows the game: soft in the acts, stricter in maps ("strictness" under [filter] in build.toml overrules that).
 Its colours and sounds stay as they are. Pink means "this one is for you": better bases for the build, a gem level that can be used now, a
 rune that replaces an old one, a trial that gives ascension points. In a trade league, what sells well by today's prices lights up too.
 
@@ -19,7 +19,7 @@ sys.path.insert(0, HERE)
 import character, core, gear, imports, now, prices, slots, tables, todo, totals, worth  # noqa: E402
 
 STORE = os.path.join(core.DATA, 'filter')
-PRICES = os.path.join(core.AUTO, 'prices_filter.json')  # the prices the filter was made with. The daily ones change without a new filter
+PRICES = core.Mine('auto', 'prices_filter.json')  # the prices the filter was made with. The daily ones change without a new filter
 VERSIONS = ('0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT')
 SITE = 'https://raw.githubusercontent.com/NeverSinkDev/NeverSink-Filter-for-PoE2/main/'
 SOUND = 8   # NeverSink uses 1 to 6, so this one always means "yours"
@@ -253,7 +253,7 @@ def compose(s=None):
     return head + full, n, k, version_of(text)
 
 
-def title(): return f'Wraeclastr {core.safe_name(core.character())}'
+def title(): return f'Wraeclastr {os.path.basename(core.hero())}'
 def target():
     folder = core.settings()['game']['filters']
     if not folder: raise SystemExit(f'I do not know where the game looks for filters. Put the folder in player/settings.toml, or run setup again: {core.CMD} setup')
@@ -281,10 +281,10 @@ def check(s=None):
 
 
 def install():
-    """Write it into the game's folder. Only after the player said yes. The one before is kept in player/auto."""
-    if os.path.exists(prices.FILE): os.makedirs(core.AUTO, exist_ok=True); shutil.copy2(prices.FILE, PRICES)
+    """Write it into the game's folder. Only after the player said yes. The one before is kept in auto/ of the character."""
+    if os.path.exists(prices.FILE): os.makedirs(os.path.dirname(PRICES), exist_ok=True); shutil.copy2(prices.FILE, PRICES)
     path = target(); made = compose()
-    if os.path.exists(path): shutil.copy2(path, os.path.join(core.AUTO, 'before.filter'))
+    if os.path.exists(path): shutil.copy2(path, core.Mine('auto', 'before.filter'))
     write(path, made[0])
     return path, made
 

@@ -5,7 +5,8 @@
   coach.py farm --look   the daily look: today's prices, and new headlines for the coach to judge. The first chat of a day does it
 
 What to farm stands in db/farm.json, with the source of each tip. A coach edits that file: at most three finds a day, 1.0 only.
-player/stash.json lists what the player has in the stash, from pictures ({"Ritual Tablet": 2}), because no import shows the stash.
+player/stash.json lists what the player has in the stash, from pictures ({"Ritual Tablet": 2}), because no import shows the stash. It belongs to
+the player and not to one character, like the tips they have seen.
 """
 import datetime, os, re, sys, urllib.request
 

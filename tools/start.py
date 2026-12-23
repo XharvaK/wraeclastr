@@ -39,7 +39,8 @@ def main(argv=None):
     ap.add_argument('--open', action='store_true'); a = ap.parse_args(argv)
     try: ready = core.ready()
     except core.Broken as e: raise SystemExit(f'{e}\nFix that line, or run setup again.')
-    if not ready: return print(WELCOME)
+    import roster
+    if not ready: return print(core.not_ready() if roster.everybody() else WELCOME)
     import farm, now, pc, server, sync, update
     old = update.stale()
     if old:
@@ -54,8 +55,10 @@ def main(argv=None):
         print(f"GAME: {'running' if runs else 'not up yet'}. PAGE: {page}. IMPORT: {'fresh' if fresh else 'by hand, see the note below' if not sync.automatic() else 'FAILED, see the note below'}.")
     else: print(f'GAME: not running, so the page was left alone. Is {core.name()} about to play? Run this again with --open.')
     print(f"PLAYER: {core.name()}, plays with {'a gamepad' if s['you']['input'] == 'gamepad' else 'mouse and keyboard'}. Times are {core.zone_name() or 'the time of this PC'}: it is {core.clock(time.time())}. Market hunt: {'on' if core.market_on() else 'switched off by the player, never offer one'}.")
+    others = [n for n in roster.everybody() if n != core.character()]
+    print(f"CHARACTER: {core.character()}. Folder: {core.shown(core.hero())}/ with HANDOFF.md, plan.json, hunt.json, build.toml and NOW.md." + (f" Also there: {', '.join(others)}. {core.CMD} play \"Name\"  switches, only when the player says so." if others else ''))
     try:
-        with open(os.path.join(core.PLAYER, 'LEARNED.md'), encoding='utf-8-sig') as f: print('\n' + f.read())
+        with open(core.LEARNED, encoding='utf-8-sig') as f: print('\n' + f.read())
     except OSError: pass
     now.main(['--show', 'all'])
     if (runs or a.open) and now.build()['act'] >= core.ENDGAME:  # prices and farming news say nothing to somebody in the campaign

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Keeps the imports. Path of Building writes every answer of GGG's server into one file: the list of characters too, and any
-character you import. Only a full import of the character in the build profile is ever kept, everything else is named and left alone.
+character you import. Only a full import of the character that is played is ever kept, everything else is named and left alone.
 
   coach.py sync           fetch the character now, when Path of Building can, and say what is there
 """
@@ -10,8 +10,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import character, core  # noqa: E402
 
-LAST = os.path.join(core.AUTO, 'last_import.json')
-DEATHS = os.path.join(core.AUTO, 'deaths.json')
+LAST = core.Mine('auto', 'last_import.json')
+DEATHS = core.Mine('auto', 'deaths.json')
 
 
 def why_not_usable(path, name=None):
@@ -38,8 +38,7 @@ def characters(path=None):
 
 def snapshots():
     """Saved imports of this character, oldest first (their file time is the time of the import)."""
-    head = core.safe_name(core.character()) + '_'
-    try: files = [os.path.join(core.IMPORTS, f) for f in os.listdir(core.IMPORTS) if f.startswith(head) and re.fullmatch(r'\d{4}-\d\d-\d\d_\d{4,6}\.json', f[len(head):])]
+    try: files = [os.path.join(core.IMPORTS, f) for f in os.listdir(core.IMPORTS) if re.fullmatch(r'.*\d{4}-\d\d-\d\d_\d{4,6}\.json', f)]
     except OSError: return []
     return sorted(files, key=lambda p: (os.path.getmtime(p), p))
 
@@ -47,7 +46,7 @@ def snapshots():
 def newest():
     """The newest usable import, whether or not it was worth a snapshot."""
     snaps = snapshots()
-    if os.path.exists(LAST) and why_not_usable(LAST) is None and (not snaps or os.path.getmtime(LAST) >= os.path.getmtime(snaps[-1])): return LAST
+    if os.path.exists(LAST) and why_not_usable(LAST) is None and (not snaps or os.path.getmtime(LAST) >= os.path.getmtime(snaps[-1])): return os.fspath(LAST)
     return snaps[-1] if snaps else None
 
 

@@ -41,7 +41,7 @@ It takes five to ten minutes. It looks for the game, its log and Path of Buildin
 | NeverSink's loot filter | GitHub | about 2 MB |
 | A copy of the PoE 2 wiki, optional | poe2wiki.net | about 20 MB, 15 minutes in the background |
 
-Then you log in inside Path of Building, pick your character, and check how setup read your build. Run it again whenever you change your mind: `setup.bat`, or only a part, like `python setup.py display`. For another character: `python setup.py character`.
+Then you log in inside Path of Building, pick your character, and check how setup read your build. Run it again whenever you change your mind: `setup.bat`, or only a part, like `python setup.py display`. Another character comes in with `python setup.py character`, and `coach.py play "Name"` goes from one to the other. Each keeps its own notes, plan and imports.
 
 ## Play
 
@@ -56,7 +56,7 @@ The page can be full screen on a second monitor, a small window that stays behin
 - **The market hunt is outside GGG's rules for tools.** It searches with the trade site's own address, which GGG does not offer to tools. It is slow on purpose, runs only when you click or ask, and never buys or writes to anybody. It is off until you switch it on in setup, and whether you do is up to you.
 - **What leaves your PC:** your AI assistant sees what the coach reads, so your character, your notes and your game's areas go to the company behind it, under your agreement with them. Path of Building talks to GGG's server for the import. If you switched the market
   hunt on, the trade site gets the searches. poe.ninja is asked for prices: when a loot filter is written for a trade league, for a hunt, and once a day in maps, together with the headlines of maxroll.gg. GitHub and the wiki get the downloads above. No request carries your name, account or character. Nothing is sent to the makers of this project, and there is no telemetry.
-- **What stays:** everything about you is in `player/`, everything made on your PC in `data/`. Git ignores both. Delete the folder and all of it is gone, except the loot filter in the game's folder.
+- **What stays:** everything about you is in `player/`, with a folder for each character, everything made on your PC in `data/`. Git ignores both. Delete the folder and all of it is gone, except the loot filter in the game's folder.
 - The project ships no game art, no Path of Building files, no wiki text and no database. Setup makes them on your PC from your own copy.
 
 ## Tested, and not tested
@@ -80,6 +80,8 @@ You rarely need them, the coach does. `py -3 coach.py` (Windows) or `python3 coa
 
 ```
 coach.py display --link     the address of the page, for the phone as a picture to scan
+coach.py characters         who is there, and who is coached now
+coach.py play "Name"        coach another one
 coach.py numbers            Life, resistances and the biggest hits you survive
 coach.py tree               which passives near your tree help most
 coach.py filter             the loot filter for this character

@@ -6,7 +6,7 @@
 Works out how much harder each kind of hit lands with the character's real resistances in maps, says RUN, CAREFUL or CHANGE IT, and puts a
 card on the page. It trusts only what is printed on the item: every list of waystone modifiers there is comes from before 1.0.
 --mods is how many modifiers the item has (default: one per line). --revives is the number the game shows, when it is readable.
---no-card leaves the page alone, --clear takes the card off. Words under [waystones] in player/build.toml always count as bad.
+--no-card leaves the page alone, --clear takes the card off. Words under [waystones] in build.toml always count as bad.
 """
 import argparse, math, os, re, sys, time
 
@@ -123,7 +123,7 @@ def main(argv=None):
         return print('The map card is off the page.')
     if not a.lines: raise SystemExit(f'Type every line of the waystone in quotes. {core.CMD} waystone --help shows an example.')
     lines, source = [x.strip() for x in a.lines], imports.newest()
-    if not source: raise SystemExit(core.NOT_READY)
+    if not source: raise SystemExit(core.not_ready())
     c = character.load(source); act, _ = now.where(c)
     maps = totals.numbers(c, character.class_of(c), core.ENDGAME)['resistances']
     pool = engine.fresh(source, act) or engine.read()

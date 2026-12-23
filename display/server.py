@@ -23,7 +23,7 @@ from urllib.parse import unquote
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(ROOT, 'tools')]
-import engine as engine_, core, farm, gamelog, hunt, imports, loot_filter, now, prices, sync  # noqa: E402
+import engine as engine_, core, farm, gamelog, hunt, imports, loot_filter, now, prices, roster, sync  # noqa: E402
 import hidden, pc  # noqa: E402
 
 PORT = int(os.environ.get('WRAECLASTR_PORT') or core.settings()['display']['port'])
@@ -35,8 +35,8 @@ ANSWERS = 90      # seconds the hidden Path of Building gets to say something
 
 
 def version():
-    """Changes whenever the code or the player does, so an updated page never hides behind an old one that is still running."""
-    h = hashlib.sha256(core.PLAYER.encode())
+    """Changes whenever the code or the character does, so an updated page never hides behind an old one that is still running."""
+    h = hashlib.sha256(core.hero().encode())
     for f in sorted(glob.glob(os.path.join(ROOT, 'tools', '*.*')) + glob.glob(os.path.join(HERE, '*.*'))):
         if f.endswith(('.py', '.lua', '.html')):
             with open(f, 'rb') as x: h.update(x.read())
@@ -340,15 +340,19 @@ def address(port): return f'http://127.0.0.1:{port}/'
 def phone_address(port): return f"http://{pc.lan_address() or 'this-pc'}:{port}/{core.settings()['display']['secret']}/" if phone_on() else ''
 
 
-def start_in_background():
-    """The page as a program of its own, so that a coach's command can end. The port, or None when it did not come up."""
-    port = running_port()
-    if port: return port
+def start_another(*args):
+    """The page as a program of its own. It asks the ones that are running to go."""
     exe = sys.executable
     if core.WINDOWS and os.path.exists(w := os.path.join(os.path.dirname(exe), 'pythonw.exe')): exe = w
     how = dict(creationflags=core.HIDDEN | 0x00000200) if core.WINDOWS else dict(start_new_session=True)
-    subprocess.Popen([exe, os.path.abspath(__file__)], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **how)
-    end = time.time() + 25
+    subprocess.Popen([exe, os.path.abspath(__file__), *args], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **how)
+
+
+def start_in_background():
+    """For a coach's command that wants to end. The port, or None when the page did not come up."""
+    port = running_port()
+    if port: return port
+    start_another(); end = time.time() + 25
     while time.time() < end:
         time.sleep(0.5)
         if port := running_port(): return port
@@ -368,13 +372,13 @@ def show_link():
 
 def serve(window=True):
     global PORT
-    if not core.ready(): raise SystemExit(core.NOT_READY)
+    if not core.ready(): raise SystemExit(core.not_ready())
     found, last = look_around(), core.read_json(WINDOW, {}).get('port')
     gone = quit_others(found, but=HELLO)
-    if last not in gone and gone: last = last or gone[0]
     free = [p for p, there in found.items() if there is None]
-    PORT = next((p for p, there in found.items() if there == HELLO), None) or (last if last in free else next(iter(free), PORT))
     mode = core.settings()['display']['mode']; window = window and mode in ('full', 'window')
+    like = [last, *gone] if window else [*gone, last]  # an open window, or a phone, goes on looking at the same port
+    PORT = next((p for p, there in found.items() if there == HELLO), None) or next((p for p in like if p in free), next(iter(free), PORT))
     if found.get(PORT) == HELLO:
         if window and not pc.our_window(): pc.open_window(address(PORT), mode, log)
         return
@@ -389,8 +393,11 @@ def serve(window=True):
             if old: pc.close_window(); time.sleep(2)
             pc.open_window(address(PORT), mode, log)
         core.write_json(WINDOW, dict(port=PORT))
-    cache['last_ask'] = time.time(); patient = mode in ('phone', 'none')  # a phone sleeps between two looks, so the page waits for it while the game runs
-    while not stop.is_set() and (time.time() - cache['last_ask'] < IDLE_LIMIT or patient and pc.game_open()): time.sleep(1)
+    cache['last_ask'] = time.time(); patient, again = mode in ('phone', 'none'), 0  # a phone sleeps between two looks, so the page waits for it while the game runs
+    while not stop.is_set() and (time.time() - cache['last_ask'] < IDLE_LIMIT or patient and pc.game_open()):
+        time.sleep(1)
+        if time.time() > again and roster.switched():  # everything in memory is about the one before, so a new page takes over, on the same port
+            again = time.time() + 60; log(f"{core.settings()['you']['playing']} is played now"); start_another(*([] if window else ['--no-window']))
     stop.set(); keeper.join(12)
     server.shutdown()
 

@@ -3,6 +3,8 @@
 Read the part you need, when you need it. The rules for a coach are in `AGENTS.md`. Every command is `py -3 coach.py ...` in Windows and
 `python3 coach.py ...` in Linux, and every one knows `--help`.
 
+`player/` holds the player, `player/characters/<name>/` one character. Where a file is named without a folder (`plan.json`, `hunt.json`, `build.toml`), the one of the character that is played now is meant.
+
 ## 1. What is allowed
 
 Grinding Gear Games lets tools read the game's log when the player knows about it, and forbids anything that changes the game's files, reads its memory or
@@ -22,7 +24,7 @@ acts in it (https://www.pathofexile.com/developer/docs). So:
   secret in the link nobody gets an answer. The link is not encrypted, so it is for home only. A phone can put lines away, search the market and open trade links, but it cannot start or stop programs.
 - After a change in the code run `coach.py display` again: the new server takes over the port, the open window stays and loads itself again.
 - It ends four minutes after nobody looks at it any more. With `phone` or `none` it stays as long as the game runs.
-- What it shows comes from `player/auto/` and `player/plan.json`. A typo in `plan.json` keeps the last good version and says so.
+- What it shows comes from `plan.json` and `auto/` in the folder of the character. A typo in `plan.json` keeps the last good version and says so.
 - Trouble: `player/auto/display.log`.
 
 ### plan.json
@@ -41,8 +43,8 @@ acts in it (https://www.pathofexile.com/developer/docs). So:
 
 ## 3. How the character gets here
 
-Path of Building writes every answer of the game's server into one file, `poe_api_response.json` in its folder. `imports.py` watches it and keeps an import only when it is a full one of the character in
-`player/build.toml`. Anything else is named and left alone.
+Path of Building writes every answer of the game's server into one file, `poe_api_response.json` in its folder. `imports.py` watches it and keeps an import only when it is a full one of the character
+that is played. Anything else is named and left alone.
 
 - **By itself** (`[pob] sync = "auto"`): while the page is open it runs Path of Building without a window (`display/hidden.py`) with a timer added (`display/pob_auto.lua`): every five minutes, and some seconds after a town, a level or a death.
   No file of Path of Building is changed. It costs one or two percent of a processor core and about 650 MB of memory (measured in Windows). When the player opens Path of Building, the hidden one closes, because the two would share one login.
@@ -56,6 +58,14 @@ Path of Building runs there with [rusty-path-of-building](https://github.com/mee
 virtual screen (`xvfb-run`). That needs rusty-path-of-building as an ordinary program (not the Flatpak) and the package `xvfb` (Debian, Ubuntu) or `xorg-server-xvfb` (Arch). When it does not answer twice, the page switches to imports by
 hand for a day and says why. `player/auto/timer.log` and `player/auto/status.txt` have what the program said. The usual reason for "syntax error ... near '+'" is an old LuaJIT:
 the README says what to do, then delete `player/auto/by_hand.json` or wait a day.
+
+### More than one character
+
+- `coach.py characters` lists them, `coach.py play "Name"` switches (any case, or the start of the name), `coach.py setup character` brings a new one in.
+- Which folder belongs to whom is written in its `build.toml`, not in the name of the folder: some letters cannot stand in a file name, and Windows refuses names like CON.
+- `[you] playing` in `player/settings.toml` says who is played. A running page starts itself again for the new one, on the same port. A watcher ends and says so.
+- The game's log does not say who is playing. `auto/played.json` of each character remembers from when to when it was coached, and only the areas of that time count for it. Delete the file and the whole log counts again.
+- A `player/` folder from before December 24, 2026 is put in order by the first command that runs. Nothing is written over: when two files want the same place, the later one goes to `backups/` next to it.
 
 ## 4. The numbers
 
@@ -72,7 +82,7 @@ Areas far above the character's level belong to another character and do not cou
 
 ## 6. The market hunt
 
-`player/hunt.json`, everything but `slot` may be left out:
+`hunt.json`, everything but `slot` may be left out:
 
 ```json
 {"slot": "boots", "budget": 5, "want": ["movement", "life", "fire"], "must": {"movement": 20}}

@@ -1,21 +1,17 @@
 """Where everything is, who is playing, what is being played, and what time it is. Every other tool starts here.
 
-Nothing personal stands in the code: the player and the PC are in player/settings.toml, the character and the build in player/build.toml.
-Both are plain text. Setup writes them, and everybody may edit them. Standard library only.
+Nothing personal stands in the code: the player and the PC are in player/settings.toml, every character has a folder of its own in
+player/characters with its build in build.toml. Both are plain text. Setup writes them, and everybody may edit them. Standard library only.
 """
-import contextlib, datetime, json, os, re, shutil, sys, time, tomllib
+import contextlib, datetime, json, os, re, shutil, sys, time, tomllib, unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLAYER = os.path.abspath(os.environ.get('WRAECLASTR_PLAYER') or os.path.join(ROOT, 'player'))  # the tests bring folders of their own
 DATA = os.path.abspath(os.environ.get('WRAECLASTR_DATA') or os.path.join(ROOT, 'data'))
-AUTO = os.path.join(PLAYER, 'auto')
-IMPORTS = os.path.join(PLAYER, 'imports')
+AUTO = os.path.join(PLAYER, 'auto')  # what the page and the import need on this PC, whoever is played
 SETTINGS = os.path.join(PLAYER, 'settings.toml')
-PROFILE = os.path.join(PLAYER, 'build.toml')
-BUILDS = os.path.join(PLAYER, 'builds')
-PLAN = os.path.join(PLAYER, 'plan.json')
-HUNT = os.path.join(PLAYER, 'hunt.json')
-NOW_MD = os.path.join(PLAYER, 'NOW.md')
+LEARNED = os.path.join(PLAYER, 'LEARNED.md')
+CHARACTERS = os.path.join(PLAYER, 'characters')
 DB = os.path.join(DATA, 'reference.sqlite')
 TABLES = os.path.join(DATA, 'tables.json')
 TREE_ART = os.path.join(DATA, 'tree')
@@ -27,6 +23,43 @@ CMD = ('py -3' if shutil.which('py') else 'python') + ' coach.py' if WINDOWS els
 HIDDEN = getattr(__import__('subprocess'), 'CREATE_NO_WINDOW', 0)  # no console pops up over the game
 
 NOT_READY = f'Setup has not run here yet. Run it first: {CMD} setup'
+
+
+# ---------- the character that is played ----------
+
+_hero = []
+
+
+def hero():
+    """The folder of the character that is coached. A program stays with the one it started with, so that nothing lands in the wrong
+    folder when the player switches meanwhile. roster.py finds the folder, and moves this one on when it switches."""
+    if not _hero:
+        import roster
+        folder = roster.current()
+        if not folder: return os.path.join(CHARACTERS, '-')  # nobody yet: nothing is there, and nothing gets written there
+        _hero.append(folder)
+    return _hero[0]
+
+
+class Mine(os.PathLike):
+    """A file of that character. It can stand at the top of a module like any other path."""
+    def __init__(self, *path): self.path = path
+    def __fspath__(self): return os.path.join(hero(), *self.path)
+    __str__ = __fspath__
+
+
+PROFILE = Mine('build.toml')
+HANDOFF = Mine('HANDOFF.md')
+PLAN = Mine('plan.json')
+HUNT = Mine('hunt.json')
+NOW_MD = Mine('NOW.md')
+IMPORTS = Mine('imports')
+
+
+def shown(path):
+    """A path the way a text names it: from this folder on when it is in here, always with /."""
+    p = os.path.abspath(os.fspath(path))
+    return (os.path.relpath(p, ROOT) if os.path.normcase(p).startswith(os.path.normcase(ROOT) + os.sep) else p).replace(os.sep, '/')
 
 
 # ---------- files ----------
@@ -91,7 +124,8 @@ SETTINGS_SHAPE = {
     'you': {'name': ('', 'what the coach calls you'),
             'coach': ('claude-code', 'the AI assistant you use: claude-code, codex, gemini, antigravity or other'),
             'time_zone': ('', 'empty for the time of this PC, or a name like "Europe/Paris"'),
-            'input': ('keyboard', 'gamepad or keyboard: the coach words steps for it')},
+            'input': ('keyboard', 'gamepad or keyboard: the coach words steps for it'),
+            'playing': ('', 'the character that is coached now, exactly as in the game. "coach.py play" switches')},
     'pob': {'folder': ('', 'the folder of Path of Building for PoE2 that holds Launch.lua'),
             'start': ([], 'the command that opens Path of Building, when it is not simply its .exe'),
             'answers': ('', 'where it saves an import. Empty: found by itself'),
@@ -158,11 +192,12 @@ class Broken(Exception):
 
 
 def load_toml(path, shape):
+    path = os.fspath(path)
     try:
         with open(path, 'rb') as f: raw = f.read()
         mine = tomllib.loads(raw.decode('utf-8-sig'))
     except FileNotFoundError: mine = {}
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e: raise Broken(f'{os.path.relpath(path, ROOT) if path.startswith(ROOT) else path} cannot be read: {e}') from None
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e: raise Broken(f'{shown(path)} cannot be read: {e}') from None
     out = {s: {k: v for k, (v, _) in keys.items()} for s, keys in shape.items()}
     for s, keys in mine.items():
         if isinstance(keys, dict): out.setdefault(s, {}).update(keys)
@@ -173,6 +208,7 @@ _kept = {}
 
 
 def _cached(path, shape):
+    path = os.fspath(path)
     try: at = os.stat(path).st_mtime_ns
     except OSError: at = None
     if path not in _kept or _kept[path][0] != at: _kept[path] = at, load_toml(path, shape)
@@ -187,18 +223,21 @@ def save_settings(values): write_text(SETTINGS, toml_text(SETTINGS_SHAPE, values
 
 
 def safe_name(name):
-    """A character name as a file name. The game allows letters of many languages in it."""
-    return re.sub(r'[^\w-]', '_', name).strip('_') or 'character'
+    """A character name as a file name. The game allows letters of many languages in it, and Windows refuses names like CON or COM1."""
+    s = re.sub(r'[^\w-]', '_', unicodedata.normalize('NFC', name)).strip('_')[:80] or 'character'
+    return s + '_' if re.fullmatch(r'con|prn|aux|nul|(com|lpt)[0-9\u00b9\u00b2\u00b3]', s, re.I) else s
 
 
-def save_profile(values):
-    """Keeps the profile of the character before it, so that switching back is one question."""
-    old = load_toml(PROFILE, PROFILE_SHAPE)['character']['name'] if os.path.exists(PROFILE) else ''
-    if old and old != values['character']['name']: write_text(os.path.join(BUILDS, safe_name(old) + '.toml'), open(PROFILE, encoding='utf-8').read())
-    write_text(PROFILE, toml_text(PROFILE_SHAPE, values, ABOUT_PROFILE)); _kept.pop(PROFILE, None)
+def save_profile(values): write_text(PROFILE, toml_text(PROFILE_SHAPE, values, ABOUT_PROFILE)); _kept.pop(os.fspath(PROFILE), None)
 
 
 def ready(): return bool(os.path.exists(SETTINGS) and os.path.exists(PROFILE) and character())
+def not_ready():
+    """Why not, in words: setup has not run, or nobody is chosen."""
+    import roster
+    return roster.why_nobody() if os.path.exists(SETTINGS) else NOT_READY
+
+
 def character(): return profile()['character']['name']
 def name(): return settings()['you']['name'] or 'the player'
 def market_on(): return bool(settings()['market']['on'])
