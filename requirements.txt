@@ -1,0 +1,6 @@
+# What setup installs into .venv, a folder of its own next to these files. Nothing on the rest of the PC changes.
+lupa>=2.4,<3          # LuaJIT, to run Path of Building's own calculation without a window
+zstandard>=0.22       # reads the pictures of the passive tree
+Pillow>=11.2          # turns them into files a browser can show
+segno>=1.6            # the link for the phone as a picture to scan
+tzdata; platform_system == "Windows"  # time zones, Windows has none that Python can read
