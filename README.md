@@ -1,0 +1,101 @@
+# Wraeclastr
+
+A coach for Path of Exile 2 that sits next to you while you play.
+
+You talk to an AI assistant you already use (Claude Code, Codex, Gemini CLI, Antigravity or another one that can run commands in a folder). Wraeclastr gives it your character, real numbers and
+manners: it knows which act you are in, what you wear, what is broken and what would help most, and it answers in three lines instead of an essay. A page next to the game shows your next passive, what to do
+now and how you stand against the act.
+
+It works for any class and build, from the first area of Act 1 to the last map.
+
+- **Your character, not a guide's.** It reads your import from Path of Building and measures every idea with Path of Building's own calculation: "+11% damage", "you lose 30 Spirit".
+- **The campaign counts.** Which resistance the next act punishes, the +30 Spirit you walked past in Act 1, the weapon that has become too old, the empty socket.
+- **In maps** it reads your waystones ("careful: it hits 40% harder with Lightning"), plans your tree and tells you what is worth picking up.
+- **A loot filter** that follows your character: NeverSink's, with your bases, gems and flasks on top.
+- **One click to a better item**, if you want that. See "What you should know" below.
+
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
+## Install in Windows
+
+1. Install [Python](https://www.python.org/downloads/) 3.11 or newer, if you do not have it.
+2. Get this folder: `git clone` it, or download it as a ZIP and unpack it.
+3. Double click `setup.bat` and answer its questions.
+
+## Install in Linux
+
+1. Python 3.11 or newer is usually there. On Debian, Ubuntu and Mint also: `sudo apt install python3-venv`
+2. Path of Building runs with [rusty-path-of-building](https://github.com/meehl/rusty-path-of-building): from your distribution's packages, or `flatpak install flathub community.pathofbuilding.PathOfBuilding`. Open Path
+   of Building for PoE 2 once, so that it fetches its files. With the packaged program and `xvfb` installed your character can come in by itself, with the Flatpak you import by hand.
+3. Get this folder and run `./setup.sh` in it.
+
+## What setup does
+
+It takes five to ten minutes. It looks for the game, its log and Path of Building, shows what it found and lets you correct it. **It asks before every download** and says where it comes from and how big it is:
+
+| Download | From | Size |
+|---|---|---|
+| Five Python packages, into a folder of their own | pypi.org | about 13 MB (Linux 18 MB) |
+| Path of Building, if you do not have it (Windows) | its makers on GitHub | about 500 MB |
+| NeverSink's loot filter | GitHub | about 2 MB |
+| A copy of the PoE 2 wiki, optional | poe2wiki.net | about 20 MB, 15 minutes in the background |
+
+Then you log in inside Path of Building, pick your character, and check how setup read your build. Run it again whenever you change your mind: `setup.bat`, or only a part, like `python setup.py display`. For another character: `python setup.py character`.
+
+## Play
+
+Start the game, open this folder with your AI assistant, say hi. That is all. The coach opens the page by itself.
+
+The page can be full screen on a second monitor, a small window that stays behind the game, or on your phone. With one monitor, set the game to windowed fullscreen, or use the phone.
+
+## What you should know
+
+- **It never plays for you.** No key presses, no clicks in the game, no reading of its memory, no changed game files. It reads the text log the game writes, which Grinding Gear Games allows when you know about it. Now you do.
+- **Your login stays in Path of Building.** You log in there, on GGG's website. Nothing in this project opens the file where Path of Building keeps it.
+- **The market hunt is outside GGG's rules for tools.** It searches with the trade site's own address, which GGG does not offer to tools. It is slow on purpose, runs only when you click or ask, and never buys or writes to anybody. It is off until you switch it on in setup, and whether you do is up to you.
+- **What leaves your PC:** your AI assistant sees what the coach reads, so your character, your notes and your game's areas go to the company behind it, under your agreement with them. Path of Building talks to GGG's server for the import. If you switch these on:
+  the trade site gets the searches, poe.ninja and maxroll.gg are asked for prices and news, GitHub and the wiki for the downloads above. No request carries your name, account or character. Nothing is sent to the makers of this project, and there is no telemetry.
+- **What stays:** everything about you is in `player/`, everything made on your PC in `data/`. Git ignores both. Delete the folder and all of it is gone, except the loot filter in the game's folder.
+- The project ships no game art, no Path of Building files, no wiki text and no database. Setup makes them on your PC from your own copy.
+
+## Tested, and not tested
+
+| | State |
+|---|---|
+| The numbers, the page, waystones, filter, hunt, build profile | Tested by themselves with four made-up characters: a caster in Act 1, a minion build in Act 3, a bow in Act 5, a melee build in maps. In Windows and Ubuntu, with every change |
+| Setup | The same, from an empty folder to the finished notes |
+| The way it works with one real player | A private forerunner coaches one Monk in Windows. This version shares its ideas and many of its parts, but **nobody has played with it yet** |
+| The automatic import in Linux | Only on GitHub's computers: the timer starts in the Linux port of Path of Building and answers. Nobody has logged in there |
+| The Linux port with a real login, the folders under Steam and Proton, a window on a Linux desktop | **Not tested.** Written from documentation. Setup shows what it found and lets you correct it |
+| The phone | Tested with a browser that pretends to be a phone, not with a real one |
+| Other classes than the four, and rare mechanics | The numbers are Path of Building's, so they should hold. If an advice sounds wrong, it may be: ask the coach for the number behind it |
+
+**If you are the first one in Linux**, these five things are worth a look, in this order: does setup find the game's log (it changes while you play), does Path of Building log in, does an import by hand reach the page,
+does the import come by itself after that, and does the page open where you want it. `player/auto/display.log` and `player/auto/timer.log` say what happened. Neither holds your login.
+
+## Commands
+
+You rarely need them, the coach does. `py -3 coach.py` (Windows) or `python3 coach.py` (Linux) lists all of them. The most useful ones for you:
+
+```
+coach.py display --link     the address of the page, for the phone as a picture to scan
+coach.py numbers            Life, resistances and the biggest hits you survive
+coach.py tree               which passives near your tree help most
+coach.py filter             the loot filter for this character
+coach.py share              a build code for a friend
+coach.py update             after an update of Path of Building
+```
+
+`HOWTO.md` explains the tools, `docs/DESIGN.md` how it is built, `AGENTS.md` how the coach behaves. Change them as you like.
+
+## Thanks
+
+- [Path of Building Community](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) (MIT). Every number here is theirs.
+- [NeverSink's filter for PoE 2](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2) (MIT), the base of the loot filter.
+- [rusty-path-of-building](https://github.com/meehl/rusty-path-of-building) (MIT) by meehl, Path of Building in Linux.
+- [The PoE 2 wiki](https://www.poe2wiki.net) and everybody who writes it. Its text is under CC BY-NC-SA 3.0.
+- [poe.ninja](https://poe.ninja) for prices.
+
+Path of Exile 2, its names and its art belong to Grinding Gear Games.
+
+The code of this project is under the MIT licence, see `LICENSE`.

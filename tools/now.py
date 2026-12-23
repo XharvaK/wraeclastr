@@ -364,8 +364,8 @@ def build(note=None):
     for r in routes:
         need = need + r['points'] if len(wants) > 2 else r['points']
         r['level'] = (c.get('level') or 1) + max(need - spare, 0)
-    skills, gear = worn(c, plan); him = totals.ahead(c)
-    play, hits = playing(him, session), pool(); gains = (hits or {}).get('gains') or {}
+    skills, gear = worn(c, plan); hero = totals.ahead(c)
+    play, hits = playing(hero, session), pool(); gains = (hits or {}).get('gains') or {}
     for r in routes:
         g = gains.get('node:' + r['target'])
         r['gain'] = ', '.join(f'+{x:.0f}% {w}' for x, w in zip(g, ('damage', 'survival')) if x >= 1) if g else ''
@@ -377,13 +377,13 @@ def build(note=None):
     say = lambda j: j['a'] + (f": {j['b']}" if j['b'] else '') + (f" ({j['gain']})" if j.get('gain') else '')
     nodes = reference.nodes()
     return dict(
-        character=dict(name=c.get('name'), cls=cls, ascendancy=character.ascendancy_of(c), level=him.get('level'), xp=totals.xp(him.get('level'), him.get('experience')), logged=him.get('logged')),
+        character=dict(name=c.get('name'), cls=cls, ascendancy=character.ascendancy_of(c), level=hero.get('level'), xp=totals.xp(hero.get('level'), hero.get('experience')), logged=hero.get('logged')),
         import_time=os.path.getmtime(newest), snapshot=os.path.relpath(newest, core.PLAYER), note=note, plan_error=broken, act=act, act_name=acts.act_name(act), ahead=ahead, ahead_name=acts.act_name(ahead), area=area,
-        penalty=n['penalty'], resistances=n['resistances'], later=later['resistances'] if ahead != act else None, lost=next((d['was'] for d in deaths()[-1:] if d['after'] == him.get('experience')), None), pool=hits, session=play, open=every,
+        penalty=n['penalty'], resistances=n['resistances'], later=later['resistances'] if ahead != act else None, lost=next((d['was'] for d in deaths()[-1:] if d['after'] == hero.get('experience')), None), pool=hits, session=play, open=every,
         spirit=n['spirit'], attributes=n['attributes'], tight=totals.tight(n), passive_count=len(alloc), notables=sorted(reference.display(i, cls)[0] for i in alloc if i in nodes and nodes[i]['notable']),
         skills=skills, gear=gear, routes=[r for r in routes if r['found'] and not r['done']], done=[r['target'] for r in routes if r['done']], map=tree_map(c), jobs=seen,
         traps=wrong + [say(j) for j in seen if j['kind'] == 'fix' or j['key'].startswith(('socket:', 'campaign', 'empty:'))], todo=[say(j) for j in seen if j['kind'] != 'done'], away=[say(j) for j in jobs if j['key'] in hidden],
-        goals=standing(plan.get('goals') or []), heads=heads(him, seen, play, act, ahead, area, later['resistances'], bool(card) and card['kind'] == 'step'), hunting=next((h for h in [read_json(HUNTING, {})] if time.time() - h.get('at', 0) < 90), None),
+        goals=standing(plan.get('goals') or []), heads=heads(hero, seen, play, act, ahead, area, later['resistances'], bool(card) and card['kind'] == 'step'), hunting=next((h for h in [read_json(HUNTING, {})] if time.time() - h.get('at', 0) < 90), None),
         sound=core.settings()['display']['sound'], market=core.market_on(), said=said(plan), board=card, coach=watching(), auto=sync.status(), journal=journal(snaps, muted(plan)), swaps=rated, kept=kept, zone=core.settings()['you']['time_zone'])
 
 

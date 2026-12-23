@@ -23,9 +23,10 @@ Everything of that kind is in two small files that setup writes and you can read
 |---|---|---|
 | `coach.py` | The one command: `coach.py now`, `coach.py hunt`, ... It starts the right tool with the right Python | yes |
 | `setup.py`, `setup.bat`, `setup.sh` | First run and every later change of mind | yes |
+| `page.bat`, `page.sh` | Open the page by hand | yes |
 | `tools/` | The tools. `core.py` holds paths, settings, the build profile and the time | yes |
 | `display/` | The page next to the game, its server, and the timer for Path of Building | yes |
-| `db/` | Builders for the reference database and the wiki copy, and the search tools | yes |
+| `db/` | The builder of the reference database, and the farming tips by level | yes |
 | `templates/` | Empty `HANDOFF.md` and `LEARNED.md` | yes |
 | `tests/` | Made-up characters and the tests | yes |
 | `player/` | **Yours**: settings, build profile, notes, plan, imports | no |
@@ -145,4 +146,8 @@ you switch it off. It only searches after a click or a question, keeps far below
 ## Tests
 
 The tests need no game and no login. Characters of several classes and acts are made up in `tests/characters.py`, among them a
-caster and a minion build. GitHub runs them on Windows and Ubuntu, with Path of Building's source fetched for the run.
+caster and a minion build. GitHub runs them on Windows and Ubuntu, with Path of Building's source fetched for the run. A second workflow
+builds the Linux port of Path of Building and checks that the timer inside it answers.
+
+`tests/gate.py` is for whoever publishes a copy that grew out of a private one: it looks for private words in every file, every old version
+and every commit message. The list of words stays outside the repository.

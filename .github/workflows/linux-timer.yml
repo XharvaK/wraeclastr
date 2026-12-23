@@ -1,0 +1,46 @@
+# The automatic import in Linux: Path of Building's native port in a virtual screen, with our timer in front. There is no login here, so the
+# answer has to be "log in once". A real import needs a player.
+name: linux-timer
+
+on:
+  push:
+    branches: [main]
+    paths: [display/**, tools/sync.py, tests/linux_timer.py, .github/workflows/linux-timer.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  POB: v0.27.0
+  PORT: v0.3.7
+
+jobs:
+  timer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: wraeclastr
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - uses: actions/cache@v6
+        id: port
+        with:
+          path: ~/port
+          key: rusty-path-of-building-${{ env.PORT }}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libluajit-5.1-dev libcurl4-openssl-dev libxkbcommon-x11-0 libxcursor1 libxi6 libxrandr2
+      - if: steps.port.outputs.cache-hit != 'true'
+        run: |
+          rustup update --no-self-update stable && rustup default stable
+          cargo install --quiet --locked --git https://github.com/meehl/rusty-path-of-building --tag "$PORT" --root ~/port
+      - run: |
+          git -c advice.detachedHead=false clone --quiet --depth 1 --filter=blob:none --sparse --branch "$POB" https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2 pob
+          git -C pob sparse-checkout set --no-cone '/*' '!/*/' '/src/' '/runtime/lua/' '!/src/Export/'
+      - run: python -m pip install --quiet -r wraeclastr/requirements.txt
+      - name: Does the timer answer
+        run: |
+          export PATH="$HOME/port/bin:$PATH" WRAECLASTR_POB="$PWD/pob/src" WRAECLASTR_DATA="$PWD/data" PYTHONUTF8=1 RUST_LOG=warn
+          python wraeclastr/tests/linux_timer.py "$RUNNER_TEMP/player"

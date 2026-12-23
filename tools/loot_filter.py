@@ -6,7 +6,7 @@
   coach.py filter --get     downloads NeverSink's filter again (7 files, about 2 MB, from github.com/NeverSinkDev/NeverSink-Filter-for-PoE2)
 
 NeverSink's part follows the game: soft in the acts, stricter in maps ("strictness" under [filter] in player/build.toml overrules that).
-His colours and sounds stay as they are. Pink means "this one is for you": better bases for the build, a gem level that can be used now, a
+Its colours and sounds stay as they are. Pink means "this one is for you": better bases for the build, a gem level that can be used now, a
 rune that replaces an old one, a trial that gives ascension points. In a trade league, what sells well by today's prices lights up too.
 
 After bigger changes on the character the page says when a new filter would fit better. Nothing is written without a yes.

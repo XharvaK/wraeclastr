@@ -16,7 +16,7 @@ LOOKS_AHEAD = 0.5                             # past this part of an act the nex
 
 # Rewards that stay with the character. The number is the passive that Path of Building's tree has for it, so an import shows whether it is there.
 REWARDS = (
-    (1, 2, 'Clearfell', 'kill Beira of the Rotten Pack, use what she drops', '+10% Cold Resistance', (34570,)),
+    (1, 2, 'Clearfell', 'kill Beira of the Rotten Pack, use what drops', '+10% Cold Resistance', (34570,)),
     (1, 11, 'Freythorn', 'kill The King in the Mists, use the skull', '+30 Spirit', (46213,)),
     (1, 15, 'Ogham Manor', 'kill Candlemass, use the essence', '+20 Life', (17386,)),
     (2, 21, 'Valley of the Titans', 'bring a clan relic to the altar', 'a Charm slot', (22820,)),
@@ -108,7 +108,7 @@ def gap(resistances, act):
 
 
 def level_against(level, area):
-    """What the character's level means where he is: ('low' or 'high' or None, how many levels)."""
+    """What the character's level means in this area: ('low' or 'high' or None, how many levels)."""
     if not area or not level: return None, 0
     d = level - area
     return ('low', -d) if d <= -4 else ('high', d) if d >= 5 and area < STARTS[-1] else (None, d)

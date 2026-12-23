@@ -1,0 +1,132 @@
+"""The small rules everything stands on. No Path of Building, no database."""
+import os, re, time
+
+import pytest
+
+import acts, core, finder, gamelog, pc, wiki
+
+ROOT = core.ROOT
+
+
+# ---------- the two text files ----------
+
+def test_settings_survive_a_round_trip(tmp_path):
+    path = str(tmp_path / 'settings.toml'); s = core.load_toml(path, core.SETTINGS_SHAPE)
+    s['you']['name'] = 'Zoë "the brave" \\ Ümit'; s['pob']['start'] = ['flatpak', 'run', 'x']; s['display']['port'] = 9000; s['mine'] = {'odd key': [1.5, True]}
+    core.write_text(path, core.toml_text(core.SETTINGS_SHAPE, s, 'about'))
+    assert core.load_toml(path, core.SETTINGS_SHAPE) == s
+
+
+def test_a_typo_is_told_in_words(tmp_path):
+    path = tmp_path / 'build.toml'; path.write_text('[character]\nname = Testa\n', encoding='utf-8')
+    with pytest.raises(core.Broken, match='line 2'): core.load_toml(str(path), core.PROFILE_SHAPE)
+
+
+def test_a_profile_with_only_a_name_works(tmp_path):
+    path = tmp_path / 'build.toml'; path.write_text('[character]\nname = "Testa"\n', encoding='utf-8')
+    p = core.load_toml(str(path), core.PROFILE_SHAPE)
+    assert p['character']['name'] == 'Testa' and p['fight']['damage_weight'] == 1.0 and p['filter']['strictness'] == 'auto'
+
+
+# ---------- the campaign ----------
+
+def test_every_act_has_its_numbers():
+    assert [acts.penalty(a) for a in range(1, 8)] == [0, -10, -20, -30, -40, -50, -60]
+    assert [acts.of_level(x) for x in (1, 15, 16, 33, 46, 54, 61, 65, 90)] == [1, 1, 2, 3, 4, 5, 6, 7, 7]
+    assert all(acts.goal(a) <= acts.goal(a + 1) and acts.budget(a) <= acts.budget(a + 1) for a in range(1, 7))
+
+
+@pytest.mark.parametrize('code, level, act', [('G1_4', 4, 1), ('G3_6_1', 38, 3), ('G6_town', 61, 6), ('MapBloodwood', 74, 7), ('G_Endgame_Town', 65, 7), ('HideoutFelled', 65, None), ('Something', 50, 4)])
+def test_area_codes(code, level, act): assert acts.of_area(code, level) == act
+
+
+def stay(code, level): return dict(code=code, level=level, name=code, seed='1', start=0, end=1, away=0, deaths=0)
+
+
+def test_the_act_follows_the_furthest_area_but_not_a_friends_map():
+    assert acts.current({}, dict(level=20), [stay('G2_3', 22), stay('G1_4', 4)]) == 2, 'a look back changes nothing'
+    assert acts.current({}, dict(level=20), [stay('G2_3', 22), stay('MapBloodwood', 75)]) == 2, 'that was another character'
+    assert acts.current(dict(act=5), dict(level=20), []) == 5, 'the coach may say it'
+    assert acts.current({}, dict(level=50), []) == 4, 'without a log the level decides'
+
+
+# ---------- the game's log ----------
+
+LOG = '''2026/12/20 10:00:00 ***** LOG FILE OPENING *****
+2026/12/20 10:00:05 1 2caa [DEBUG Client 100] Generating level 4 area "G1_4" with seed 7
+2026/12/20 10:00:06 1 775a [INFO Client 100] [SCENE] Set Source [Grelwood]
+2026/12/20 10:01:00 1 3ef2 [INFO Client 100] #Stranger: Testa has been slain. Testa (Witch) is now level 50
+2026/12/20 10:01:30 1 3ef2 [INFO Client 100] : Stranger (Witch) is now level 9
+2026/12/20 10:02:00 1 3ef2 [INFO Client 100] : Testa (Witch) is now level 5
+2026/12/20 10:03:00 1 3ef2 [INFO Client 100] : Testa has been slain.
+2026/12/20 10:04:00 1 3ef2 [INFO Client 100] @From Stranger: my password is hunter2
+'''
+
+
+def test_the_log_reader_takes_events_and_never_chat(tmp_path, monkeypatch):
+    path = tmp_path / 'Client.txt'; path.write_text(LOG, encoding='utf-8')
+    monkeypatch.setattr(core, 'log_file', lambda: str(path)); monkeypatch.setattr(core, 'character', lambda: 'Testa')
+    gamelog.forget(); s = gamelog.session()
+    kinds = [e[1] for e in gamelog._state['events']]
+    assert kinds == ['open', 'area', 'name', 'level', 'death']
+    assert s['here']['name'] == 'Grelwood' and len(s['deaths']) == 1
+    assert 'hunter2' not in str(gamelog._state['events']) and 'Stranger' not in str(s)
+    gamelog.forget()
+
+
+# ---------- finding things ----------
+
+def touch(path): os.makedirs(os.path.dirname(path), exist_ok=True); open(path, 'w', encoding='utf-8').close(); return path
+
+
+def test_linux_proton_and_a_second_drive(tmp_path, monkeypatch):
+    home, drive = tmp_path / 'home', tmp_path / 'games'
+    monkeypatch.setattr(core, 'WINDOWS', False); monkeypatch.setattr(finder, 'HOME', str(home)); monkeypatch.delenv('WINEPREFIX', raising=False)
+    steam = home / '.local/share/Steam/steamapps'; os.makedirs(steam)
+    (steam / 'libraryfolders.vdf').write_text('"libraryfolders" { "0" { "path" "%s" } "1" { "path" "%s" } }' % (str(home / '.local/share/Steam').replace('\\', '\\\\'), str(drive).replace('\\', '\\\\')), encoding='utf-8')
+    log = touch(str(drive / 'steamapps/common/Path of Exile 2/logs/Client.txt'))
+    old = touch(str(home / '.wine/drive_c/Program Files (x86)/Grinding Gear Games/Path of Exile 2/logs/Client.txt')); os.utime(old, (1, 1))
+    mine = str(steam / 'compatdata/2694490/pfx/drive_c/users/steamuser/Documents/My Games/Path of Exile 2'); os.makedirs(mine)
+    assert [os.path.normpath(p) for p in finder.logs()] == [os.path.normpath(log), os.path.normpath(old)], 'the one played last comes first'
+    assert finder.filter_folders() == [os.path.normpath(mine)]
+
+
+def test_the_wrong_path_of_building_is_refused(tmp_path):
+    assert 'Launch.lua' in finder.good_pob(str(tmp_path))
+    touch(str(tmp_path / 'Launch.lua')); assert 'first Path of Exile' in finder.good_pob(str(tmp_path))
+    touch(str(tmp_path / 'Data/ModRunes.lua')); os.makedirs(tmp_path / 'TreeData/0_5'); assert 'too old' in finder.good_pob(str(tmp_path))
+    touch(str(tmp_path / 'TreeData/1_0/tree.json')); assert finder.good_pob(str(tmp_path)) == ''
+
+
+# ---------- where the page goes ----------
+
+ONE, TWO = [(0, 0, 2560, 1440, True)], [(0, 0, 2560, 1440, True), (300, -1080, 2220, 0, False)]
+
+
+def test_the_page_is_never_full_screen_over_the_game():
+    assert pc.place('full', TWO) == (300, -1080, 2220, 0, True)
+    for mode, screens in (('full', ONE), ('window', ONE), ('window', TWO), ('window', [])):
+        l, t, r, b, full = pc.place(mode, screens)
+        assert not full and r - l <= 960 and b - t <= 540
+
+
+# ---------- the wiki ----------
+
+def test_wiki_marks():
+    m = lambda title='Page', text='', cats=(), at='2026-11-01', gems={'spark'}: wiki.mark(title, text, list(cats), at, gems)
+    gem = '{{Item\n|metadata_id = Metadata/Items/Gems/SkillGemSpark\n}}'
+    assert m('Version 0.3.0') == 'early_access' and m(cats=['Historical game content']) == 'early_access'
+    assert m('Spark', gem) == 'verified_1_0' and m('Flicker', gem) == 'not_in_1_0'
+    assert m(text='Since 1.0.0 it is better') == 'mentions_1_0' and m(at='2026-12-15') == 'updated_after_1_0' and m() == 'unverified_pre_1_0'
+
+
+def test_wiki_text(): assert wiki.plain("'''Spark''' is a [[Spell|spell]].<br>{{Stat|id=x|text=20% more}}<!-- no -->") == 'Spark is a spell.\n20% more'
+
+
+def test_a_wiki_answer_in_parts_loses_nothing(tmp_path, monkeypatch):
+    monkeypatch.setattr(core, 'WIKI', str(tmp_path)); monkeypatch.setattr(wiki, 'FILE', str(tmp_path / 'wiki.sqlite'))
+    full = dict(pageid=1, ns=0, title='Spark', revisions=[dict(revid=5, timestamp='2026-12-15T00:00:00Z', slots=dict(main=dict(content='A spell')))], categories=[dict(title='Category:A')])
+    parts = [dict(query=dict(pages=[full]), **{'continue': dict(clcontinue='x')}), dict(query=dict(pages=[dict(pageid=1, ns=0, title='Spark', categories=[dict(title='Category:B')])]))]
+    monkeypatch.setattr(wiki, 'get', lambda p: parts.pop(0) if parts else dict(query=dict(pages=[]))); wiki.download(lambda *_: None)
+    db = wiki.connect(); row = db.execute('SELECT wikitext, categories, mark FROM pages').fetchone(); db.close()
+    assert row == ('A spell', '["A", "B"]', 'updated_after_1_0') and wiki.complete() and wiki.search('spell')[0][0] == 'Spark'

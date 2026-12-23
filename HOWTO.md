@@ -1,0 +1,112 @@
+# HOWTO.md: how the tools work
+
+Read the part you need, when you need it. The rules for a coach are in `AGENTS.md`. Every command is `py -3 coach.py ...` in Windows and
+`python3 coach.py ...` in Linux, and every one knows `--help`.
+
+## 1. What is allowed
+
+Grinding Gear Games lets tools read the game's log when the player knows about it, and forbids anything that changes the game's files, reads its memory or
+acts in it (https://www.pathofexile.com/developer/docs). So:
+
+- Nothing here presses a key, clicks in the game or looks into its memory. The log is read, never written.
+- The character comes from Path of Building, with the player's own login there. No script here opens the file with that login.
+- **The market hunt is the exception.** It uses the trade site's own address, which is not among the ones GGG offers to tools, and their rules do not allow that. Setup says so and
+  the player decides. `[market] on = false` in `player/settings.toml` switches it off everywhere.
+
+## 2. The page
+
+- `coach.py start` opens it when the game runs, `coach.py display` by hand, `coach.py display --stop` closes it. The address is http://127.0.0.1:8763 or one of the next seven ports.
+- **Where it shows** is `[display] mode`: `full` (full screen on a monitor that is not the main one), `window` (960 by 540, at the lower right, put behind all other windows), `phone`, `none`. It never goes full
+  screen on the main monitor and gives the focus back when opening took it.
+- **On a phone:** `[display] phone = true` and a `secret`, both from `coach.py setup display`. `coach.py display --link` prints the link and a picture to scan. Only then the server listens in the home network. Without the
+  secret in the link nobody gets an answer. The link is not encrypted, so it is for home only. A phone can put lines away, search the market and open trade links, but it cannot start or stop programs.
+- After a change in the code run `coach.py display` again: the new server takes over the port, the open window stays and loads itself again.
+- It ends four minutes after nobody looks at it any more. With `phone` or `none` it stays as long as the game runs.
+- What it shows comes from `player/auto/` and `player/plan.json`. A typo in `plan.json` keeps the last good version and says so.
+- Trouble: `player/auto/display.log`.
+
+### plan.json
+
+```json
+{
+  "say": "One line for the player",
+  "focus": null,
+  "next_passives": [{"target": "Notable name", "why": "short reason"}],
+  "goals": ["Cap Fire: 12% more, a ring can do it"],
+  "muted": ["Skill or line the player does not care about"]
+}
+```
+
+`focus` is `{"title": "...", "lines": [...]}` or `{"title": "...", "steps": [{"do": "...", "how": "..."}]}`. `act` (1 to 7) only when the log gets it wrong.
+
+## 3. How the character gets here
+
+Path of Building writes every answer of the game's server into one file, `poe_api_response.json` in its folder. `imports.py` watches it and keeps an import only when it is a full one of the character in
+`player/build.toml`. Anything else is named and left alone.
+
+- **By itself** (`[pob] sync = "auto"`): while the page is open it runs Path of Building without a window (`display/hidden.py`) with a timer added (`display/pob_auto.lua`): every five minutes, and some seconds after a town, a level or a death.
+  No file of Path of Building is changed. It costs one or two percent of a processor core and about 650 MB of memory (measured in Windows). When the player opens Path of Building, the hidden one closes, because the two would share one login.
+- **By hand:** in Path of Building, `Import/Export Build`, choose the character, `Passive Tree and Jewels` or `Items and Skills`. One click is enough, both fetch everything. The page follows within seconds.
+- The game's server runs behind the game: a level can take three to ten minutes to arrive. The log is faster, so the page shows a new level at once and the rest later.
+- **Login:** it lasts for weeks. When it ran out, the page says so: open Path of Building, `Authorize with Path of Exile`, close it.
+
+### In Linux
+
+Path of Building runs there with [rusty-path-of-building](https://github.com/meehl/rusty-path-of-building). For the automatic import the page makes a folder of links to it in `data/timer`, puts the timer in front, and starts it in a
+virtual screen (`xvfb-run`). That needs rusty-path-of-building as an ordinary program (not the Flatpak) and the package `xvfb` (Debian, Ubuntu) or `xorg-server-xvfb` (Arch). When it does not answer twice, the page switches to imports by
+hand for a day and says why. `player/auto/timer.log` has what the program said.
+
+## 4. The numbers
+
+- `tools/engine.py` runs Path of Building's own code inside the LuaJIT of the Python package `lupa`, without a window. It cannot write files and cannot open the login.
+- **Damage** is the full damage of the first skill in `main_skills` that deals any, minions included. `[fight] switches` are the conditions that are true in the player's fights. `coach.py profile` drafts them from the way the build fights. Percentages hold as a comparison, the totals do not.
+- **Survival** is the biggest hit survived (physical 40%, elements 40%, chaos 20%) times how rarely a hit lands (Evasion, Block, Deflect). Life, Armour, Energy Shield and resistances are inside it.
+- `coach.py worth` shows what an ordinary roll of every stat brings for each slot. What the engine cannot see (Movement Speed, Mana, slows) comes from a short list in `tools/worth.py`. `[worth]` in `build.toml` overrules both: `"movement speed" = 1.0` means 1% Movement Speed is worth 1%.
+- `coach.py numbers --again` counts from scratch.
+
+## 5. Acts
+
+`tools/acts.py` holds the campaign: levels, the penalty on resistances, a comfortable resistance for every act, budgets, and the lasting rewards with their places. The act comes from the area codes in the log, without a log from the level.
+Areas far above the character's level belong to another character and do not count. Where a point of the numbers is a judgement and not a fact, the file says so.
+
+## 6. The market hunt
+
+`player/hunt.json`, everything but `slot` may be left out:
+
+```json
+{"slot": "boots", "budget": 5, "want": ["movement", "life", "fire"], "must": {"movement": 20}}
+```
+
+- Slots: weapon, offhand, helmet, body armour, gloves, boots, amulet, ring, second ring, belt, jewel. `coach.py hunt --help` says more.
+- Without a budget it follows the act: 1 Exalted Orb in Act 1, 10 in maps.
+- It finds what costs up to the budget and shows something dearer only when it is much better, never above three times the budget (in maps 1 Divine Orb).
+- It keeps count of its own searches in `player/auto` and waits by itself before the site would complain. When it says how long, wait that long.
+
+## 7. The loot filter
+
+`coach.py filter` writes `Wraeclastr <character>.filter` into the game's folder: NeverSink's filter with a layer on top for this character. In the acts it starts from the softest version, in maps it gets stricter with the level. `[filter]` in
+`build.toml` changes it: `strictness`, `show`, `hide`, `only_mine`. The game loads it after Options, Game, Item Filter, reload. The page offers an update when the character has outgrown it, and writes it only after a click.
+
+## 8. Lookups
+
+- `coach.py db` is the reference database, made by `coach.py update` from Path of Building: passives with the names of every class, gems, supports, bases, uniques, areas.
+- `coach.py wiki` searches the offline copy of the PoE 2 wiki. `--update` fetches what changed. Look at the mark on every result: `unverified_pre_1_0` may be out of date.
+- `coach.py prices` asks poe.ninja once an hour at most. `coach.py farm` says what is worth picking up at the player's level, from `db/farm.json`.
+
+## 9. After a patch
+
+1. The player updates Path of Building (it does that by itself when opened).
+2. `coach.py update` makes database, tables and pictures again. `coach.py start` notices it too.
+3. When it says that Path of Building changed its files, this project needs an update: `git pull`, or ask whoever gave it to you.
+
+## 10. When something is wrong
+
+| What | Do |
+|---|---|
+| "Setup has not run here yet" | `coach.py setup` |
+| The page says "Start the sync" | Click it. When nothing happens within a minute: `player/auto/display.log` |
+| The act is wrong | It follows the game's log. Wrong log: `coach.py setup game`. Otherwise `"act": 3` in `plan.json` |
+| Levels and deaths do not show up | They are read from English log lines. With the game in another language only areas are seen |
+| "the last import was X, not Y" | Import the right character in Path of Building, or `coach.py setup character` |
+| A setting cannot be read | The message names file and line. A text in quotes is missing one most of the time |
+| Everything looks odd after moving the folder | Delete `.venv` and run setup again |

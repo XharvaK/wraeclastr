@@ -1,0 +1,118 @@
+"""Every tool on four made-up characters: a caster in Act 1, a minion build in Act 3, a bow in Act 5 and a melee build in maps."""
+import re
+
+import pytest
+
+import characters
+from conftest import KINDS
+
+each = pytest.mark.parametrize('kind', KINDS)
+
+
+@each
+def test_totals_agree_with_path_of_building(reports, kind):
+    r = reports[kind]; e, t = r['engine'], r['totals']
+    assert t['res'] == [e['fire_res'], e['cold_res'], e['lightning_res'], e['chaos_res']]
+    assert t['spirit']['total'] == e['spirit']
+    assert t['attributes'] == dict(Strength=e['str'], Dexterity=e['dex'], Intelligence=e['int'])
+
+
+@each
+def test_damage_is_measured_on_the_main_skill(reports, kind):
+    r = reports[kind]
+    assert r['trouble'] is None
+    assert r['first'] == characters.BUILD[kind]['main_skills'][0] and r['engine']['damage'] > 0
+    assert (r['engine']['minions'] > 0) == (kind == 'witch')
+
+
+@each
+def test_the_act_is_known(reports, kind):
+    s = reports[kind]['state']
+    assert s['act'] == characters.ACT[kind] and s['ahead'] >= s['act']
+    goals = {x['element']: x['goal'] for x in s['resistances']}
+    assert goals['Fire'] == (0, 30, 45, 60, 65, 75, 75)[s['act'] - 1], 'a resistance goal that fits the act'
+
+
+def test_campaign_and_maps_get_different_advice(reports):
+    text = lambda k: ' '.join(reports[k]['state']['todo'])
+    assert 'The King in the Mists' in text('witch'), 'a reward of Act 1 that was left behind'
+    assert 'slots are empty' in text('sorceress')
+    assert any('takes 10% off' in h['a'] for h in reports['ranger']['state']['heads'] + reports['sorceress']['state']['heads']), 'the act ahead'
+    assert not re.search(r'\bmaps?\b', text('sorceress') + text('witch')), 'no talk of maps in the campaign'
+    assert '75%' in text('warrior') and 'Spirit is 30 over' in text('warrior')
+    assert not re.search(r'Act \d', text('warrior')), 'no talk of acts in maps'
+
+
+def test_traps(reports):
+    traps = {k: ' '.join(r['state']['traps']) for k, r in reports.items()}
+    assert 'Strength' in traps['witch'] and 'passive points missing' in traps['ranger'] and 'empty support socket' in traps['warrior']
+
+
+@each
+def test_somebody_without_a_target_gets_a_suggestion(reports, kind):
+    routes = reports[kind]['state']['routes']
+    assert routes and all(r['suggested'] and r['points'] and r['gain'] and r['where'] for r in routes)
+
+
+@each
+def test_now(reports, kind):
+    r = reports[kind]; name = r['state']['character']['name']
+    assert name in r['now_md'] and 'TRAPS' in r['now'] and 'TO DO' in r['now']
+    assert not re.search(r'\b(he|his|him|she|her)\b', r['now'] + r['now_md'], re.I), 'the player is "you" or a name'
+
+
+@each
+def test_draft_finds_the_build(reports, kind):
+    b, want = reports[kind]['draft']['profile']['build'], characters.BUILD[kind]
+    assert b['style'][0] == want['style'][0] and b['main_skills'][0] == want['main_skills'][0]
+    assert set(want['weapon']) <= set(b['weapon']) and b['defences'] == want['defences']
+
+
+@each
+def test_stat_weights_fit_the_build(reports, kind):
+    weapon = next(x for x in reports[kind]['worth'].splitlines() if x.strip().startswith('weapon:'))
+    first = weapon.split(':', 1)[1].split(',')[0]
+    assert re.search(dict(sorceress='Spell', witch='Minion|Allies', ranger='Physical|Lightning|Attack|Damage|Projectile', warrior='Physical|Attack|Damage|Melee')[kind], first), first
+
+
+@each
+def test_hunt(reports, kind):
+    h = reports[kind]['hunt']; names = [k['name'] for k in h['cards']]
+    assert names == ['Find 1'], 'the good one, neither the useless nor the priceless one'
+    assert h['cards'][0]['link'].startswith('https://www.pathofexile.com/trade2/search/poe2/')
+    search = h['calls'][0][2]['query']; price = search['filters']['trade_filters']['filters']['price']
+    assert search['status']['option'] == 'securable', 'instant buyout only'
+    assert price['max'] <= (10 if characters.ACT[kind] < 7 else 1000), 'an act has a small budget'
+    assert all(method in ('GET', 'POST') and '/api/trade2/' in path for method, path, _ in h['calls'])
+
+
+@each
+def test_filter(reports, kind):
+    f = reports[kind]['filter']
+    if isinstance(f, dict):
+        import os
+        if os.environ.get('CI'): pytest.fail(f['missing'])
+        pytest.skip('NeverSink\'s filter is not here')
+    text, _, strict, _ = f
+    assert "NeverSink's filter" in text[:400] and 'MIT' in text[:400]
+    assert int(strict) == (0 if characters.ACT[kind] < 7 else 2)
+    blocks = re.findall(r'(?m)^(Show|Hide)\b', text); assert len(blocks) > 300
+    assert text.count('"') % 2 == 0
+
+
+@each
+def test_waystone(reports, kind):
+    w = reports[kind]['waystone']
+    assert re.match(r'(RUN IT|CAREFUL|CHANGE IT)', w) and 'Something nobody has ever read' in w and 'Lightning +' in w
+
+
+@each
+def test_tree_scan(reports, kind):
+    assert 'MOST DAMAGE PER POINT' in reports[kind]['tree'] and 'MOST SURVIVAL PER POINT' in reports[kind]['tree']
+
+
+@each
+def test_share(reports, kind):
+    import base64, zlib
+    xml = zlib.decompress(base64.urlsafe_b64decode(reports[kind]['share'])).decode('utf-8')
+    assert '<PathOfBuilding2' in xml and '<Tree' in xml and '<Items' in xml

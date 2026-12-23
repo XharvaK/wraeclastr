@@ -1,6 +1,7 @@
 """Puts a made-up character into a player folder of its own, with settings, a build profile, an import and a game log. The tools run on it as they do on a real one.
 
     py tests/play.py witch C:/some/empty/folder     then set WRAECLASTR_PLAYER to that folder and use coach.py as usual
+    py tests/play.py --answers witch C:/folder      the answers of somebody who runs setup, for setup.py --answers C:/folder/said.json
 """
 import json, os, sys, time
 
@@ -45,6 +46,20 @@ def folder(kind, where, **settings):
     return c
 
 
-if __name__ == '__main__':
+def answers(kind, base, **more):
+    """What setup needs from somebody who has this character: the answer of the game's server, a log, a filter folder and what they say. Returns the file for --answers."""
+    import characters
+    c, base = characters.made(kind), os.path.abspath(base); at = lambda name: os.path.join(base, name)
+    os.makedirs(at('filters'), exist_ok=True)
+    with open(at('answer.json'), 'w', encoding='utf-8') as f: json.dump(c, f)
+    with open(at('Client.txt'), 'w', encoding='utf-8') as f: f.write(log_text(kind, c['character']['name'], 1.78e9))
+    said = dict(name='Sam', coach='codex', input='gamepad', clock_of_pc=False, time_zone='Europe/Paris', download_packages=True, pob_folder=os.environ['WRAECLASTR_POB'], pob_answers=at('answer.json'), log=at('Client.txt'),
+                filters=at('filters'), character=c['character']['name'], display='window', sync=False, market=False, install_filter=False, **more)
+    with open(at('said.json'), 'w', encoding='utf-8') as f: json.dump(said, f)
+    return at('said.json')
+
+
+if __name__ == '__main__' and sys.argv[1] == '--answers': print(answers(sys.argv[2], sys.argv[3]))
+elif __name__ == '__main__':
     os.environ['WRAECLASTR_PLAYER'] = sys.argv[2]
     print(folder(sys.argv[1], sys.argv[2])['name'], 'is ready in', sys.argv[2])

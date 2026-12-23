@@ -1,0 +1,69 @@
+"""The page's server: what it shows, and above all whom it answers. It listens on this PC only, the phone is played by its headers."""
+import json, os, socket, subprocess, sys, time, urllib.error, urllib.request
+
+import pytest
+
+from conftest import HERE, ROOT
+
+SECRET = 'a-long-secret-for-the-test'
+
+
+def free_port():
+    with socket.socket() as s: s.bind(('127.0.0.1', 0)); return s.getsockname()[1]
+
+
+@pytest.fixture(scope='module')
+def page(data, tmp_path_factory):
+    where = str(tmp_path_factory.mktemp('page') / 'player'); port = free_port()
+    env = dict(os.environ, WRAECLASTR_PLAYER=where, WRAECLASTR_PORT=str(port), WRAECLASTR_HOST='127.0.0.1', PYTHONUTF8='1')
+    code = f"import sys; sys.path[:0] = [{HERE!r}, {os.path.join(ROOT, 'tools')!r}]; import play; play.folder('witch', {where!r}, display=dict(phone=True, secret={SECRET!r}, mode='none'))"
+    subprocess.run([sys.executable, '-c', code], env=env, check=True)
+    server = subprocess.Popen([sys.executable, os.path.join(ROOT, 'display', 'server.py'), '--no-window'], env=env)
+    for _ in range(100):
+        time.sleep(.2)
+        with socket.socket() as s:
+            if s.connect_ex(('127.0.0.1', port)) == 0: break
+    yield port
+    ask(port, '/quit', 'POST'); server.wait(30)
+
+
+def ask(port, path, method='GET', host=None, **headers):
+    """(status, body). 0 when the server says nothing at all."""
+    r = urllib.request.Request(f'http://127.0.0.1:{port}{path}', method=method, headers={'Host': host or f'127.0.0.1:{port}', **({'X-Display': '1'} if method == 'POST' else {}), **headers})
+    try:
+        with urllib.request.urlopen(r, timeout=30) as a: return a.status, a.read()
+    except urllib.error.HTTPError as e: return e.code, b''
+    except (OSError, ValueError): return 0, b''
+
+
+def test_the_page_and_its_data(page):
+    assert b'<title>Wraeclastr</title>' in ask(page, '/')[1]
+    s = json.loads(ask(page, '/state.json')[1])
+    assert s['character']['name'] == 'Testor' and s['act'] == 3 and s['game'] is False and s['pob'] in ('manual', 'open')
+
+
+def test_no_other_website_and_no_neighbour(page):
+    phone = f'192.168.1.20:{page}'
+    assert ask(page, '/state.json', host='evil.example')[0] == 0
+    assert ask(page, '/state.json', host=phone)[0] == 0, 'no answer without the secret'
+    assert ask(page, '/wrong-secret-of-some-length/state.json', host=phone)[0] == 0
+    assert ask(page, f'/{SECRET}/state.json', host=phone)[0] == 200
+    assert ask(page, f'/{SECRET}/quit', 'POST', host=phone)[0] == 404 and ask(page, f'/{SECRET}/pob', 'POST', host=phone)[0] == 404, 'a phone cannot start or stop programs'
+
+
+def test_buttons_need_the_header(page):
+    assert ask(page, '/act/5', 'POST', **{'X-Display': '0'})[0] == 403
+    assert ask(page, '/act/9', 'POST')[0] == 404
+    assert json.loads(ask(page, '/act/4', 'POST')[1])['act'] == 4
+
+
+def test_nothing_else_is_served(page):
+    for path in ('/../player/settings.toml', '/tree/../../player/settings.toml', '/server.py', '/tree/nothing.webp', '/settings.toml'): assert ask(page, path)[0] == 404, path
+
+
+def test_put_away_and_back(page):
+    key = next(j['key'] for j in json.loads(ask(page, '/state.json')[1])['jobs'] if j['kind'] == 'next')
+    from urllib.parse import quote
+    gone = json.loads(ask(page, '/away/' + quote(key, safe=''), 'POST')[1]); assert key not in [j['key'] for j in gone['jobs']]
+    back = json.loads(ask(page, '/away/' + quote(key, safe=''), 'POST')[1]); assert key in [j['key'] for j in back['jobs']]
+
