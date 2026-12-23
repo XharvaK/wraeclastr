@@ -221,7 +221,7 @@ def to_do(c, plan, cls, act, ahead, snaps, now_worn, road, area, gains, rated, c
 
     def lines(c, both, history, everything):
         n, later = totals.numbers(c, cls, act), totals.numbers(c, cls, ahead)
-        spent, weak = totals.quest_points(c), None if everything else slots.weakest(rated)
+        spent, weak = totals.quest_points(c), None if everything else slots.weakest(rated, c)
         return todo.lines(dict(skills=both[0], gear=both[1], level=c.get('level') or 1, have=attributes_short(c, n), act=act, ahead=ahead, area=area, points=totals.ascension_points(c), traps=totals.number_traps(n),
                                owed=max([totals.quest_points(x) for x in history] + [spent]) - spent, lacking=acts.owed_points(act) - spent, weak=weak, base=None if everything or weak and weak['slot'] == 'weapon' else slots.new_base(c, gains),
                                empty=[] if everything else [r['slot'] for r in rated if r['empty']], res=later['resistances'], missed=acts.missed(c, act, area), road=road, goals=goals, cap=cap, spare=n['spirit']['spare']), everything)
@@ -366,7 +366,7 @@ def build(note=None):
     rated, kept = slots.order(c, later, cls, ahead, gains, slots.just_bought(snaps, c))
     jobs = to_do(c, plan, cls, act, ahead, snaps, (skills, gear), next((r['target'] for r in routes if r['found'] and not r['done']), None), area, gains, rated, gamelog.gem_cap(play['area'] or area) if play else None)
     hidden, wrong = away(), [f"The plan names a passive that does not exist or cannot be reached: {r['target']}" for r in routes if not r['found']]
-    every, jobs, card = jobs, todo.ranked(jobs, gains), board(plan, gear)
+    every, jobs, card = jobs, todo.ranked(jobs, gains, [hits['first']] + core.profile()['build']['main_skills'][:1] if hits and hits.get('first') else ()), board(plan, gear)
     seen = [j for j in jobs if j['key'] not in hidden]
     say = lambda j: j['a'] + (f": {j['b']}" if j['b'] else '') + (f" ({j['gain']})" if j.get('gain') else '')
     nodes = reference.nodes()

@@ -113,7 +113,7 @@ def ascend_line(level, points):
     step = next((t for t in TRIALS if t[0] > points), None)
     if not step or level < step[1]: return []
     to, _, what, how = step
-    return [dict(key=f'ascend:{to}', kind='next', a='Choose your ascendancy' if not points else 'Ascend again', where='look', b=f'{what[0].upper()}{what[1:]}: {how}' if len(how) < 26 else how, icon=None)]
+    return [dict(key=f'ascend:{to}', kind='next', a='Your first ascension' if not points else 'Ascend again', where='look', b=f'{what[0].upper()}{what[1:]}: {how}' if len(how) < 26 else how, icon=None)]
 
 
 # Keep every detail under 46 characters: that is one line on the page.
@@ -125,12 +125,13 @@ def lines(s, everything=False):
     if s['owed']: out.append(dict(key='points', kind='fix', a=f"{many(s['owed'], 'passive point')} to spend", b=f"Next on your road: {s['road']}" if s['road'] else '', icon=None))
     elif s['lacking'] > 0: out.append(dict(key='campaign', kind='next', a=f"{many(s['lacking'], 'passive point')} missing", b='Not spent, or not collected in the campaign', icon=None))
     for a, area, do, gives in s['missed'] if everything else s['missed'][:REWARDS]:
-        out.append(dict(key='reward:' + area, kind='next', where='look', a=f'{gives}' if len(gives) < 34 else f'A reward in {area}', b=f'{acts.act_name(a)}, {area}: {do}', icon=None))
+        out.append(dict(key='reward:' + area, kind='next', where='look', a=gives[0].upper() + gives[1:] if len(gives) < 34 else f'A reward in {area}', b=f'{acts.act_name(a)}, {area}: {do}', icon=None))
     if act < core.ENDGAME and s['area'] and not everything:
         what, n = acts.level_against(level, s['area'])
         if what == 'low': out.append(dict(key='slow', kind='next', a=f'You are {n} levels under this area', b='A side area or two makes the boss easier', icon=None))
     out += resist_lines(s['res'], act, ahead, everything)
-    for slot in s['empty']: out.append(dict(key='empty:' + slot, kind='next', where='look', a=f'Nothing in your {slot} slot', b='Anything you can wear is better than that', icon=None))
+    if len(s['empty']) == 1: out.append(dict(key='empty:' + s['empty'][0], kind='next', where='look', a=f"Nothing in your {s['empty'][0]} slot", b='Anything you can wear is better than that', icon=None))
+    elif s['empty']: out.append(dict(key='empty:several', kind='next', where='look', a=f"{len(s['empty'])} slots are empty", b=', '.join(s['empty'])[:1].upper() + ', '.join(s['empty'])[1:], icon=None))
     if s['base']:
         name, gain, now = s['base']
         out.append(dict(key='base:' + name, kind='next', where='look', a=f'Look for a {name}' if name[0] not in 'AEIOU' else f'Look for an {name}', b=f'With your modifiers it does {gain}% more' + ('' if now else ', next level'), icon=next((g['icon'] for g in gear if g['weapon']), None)))
@@ -148,7 +149,7 @@ def lines(s, everything=False):
     if weak and not weak['empty']:
         gaps = [r['element'] for r in sorted(s['res'], key=lambda r: -r['under']) if r['under'] >= 10][:1]
         look = (['Life'] if weak['life'] < (30 + level if weak['slot'] != 'weapon' else 0) else []) + gaps + weak['needs']
-        if weak['slot'] == 'weapon': look = []
+        if weak['slot'] in ('weapon', 'offhand') or not look: look = weak['wish'][:1] + (gaps if weak['slot'] == 'offhand' else [])
         keep = f". Keep {' and '.join(weak['keep'])}" if weak['keep'] else ''
         hunt = dict(slot=weak['slot'], want=[w.lower() for w in look if w in ('Life', *ELEMENTS, 'Chaos')], must={k.split('% ')[1].lower(): int(k.split('%')[0]) for k in weak['keep']})
         out.append(dict(key='swap:' + weak['slot'], kind='next', where='look', hunt=hunt, a=slots.better(weak['slot']), b=(f"With {' and '.join(look)}" if look else 'An ordinary good one helps') + keep, icon=next((g['icon'] for g in gear if g['slot'] == weak['at']), None), gains=weak['gain']))
@@ -180,14 +181,17 @@ REWARD = (('Spirit', 14), ('Charm', 8), ('Resistance', 7))
 NOTHING = 1  # under this a measured line is not worth anybody's time
 
 
-def ranked(jobs, gains):
-    """The open lines with what they are worth, best first. What is broken stays on top, what does nothing goes."""
+def ranked(jobs, gains, main=()):
+    """The open lines with what they are worth, best first. What is broken stays on top, what does nothing goes. main: the skills that win
+    the fights. A line about another skill says so, and counts for a third."""
     out = []
     for j in jobs:
         g, what = gains.get(j['key']), j['key'].partition(':')[0]
         if g and j['kind'] == 'next' and what != 'base':
             if max(g) < NOTHING: continue
-            j = dict(j, gain=f"+{max(g):.0f}% {'damage' if g[0] >= g[1] else 'survival'}")
+            side = bool(main) and what in ('level', 'quality') and 'gem' in str(j.get('test')) and j['key'].partition(':')[2] not in main
+            j = dict(j, gain=f"+{max(g):.0f}% {'for this skill' if side else 'damage' if g[0] >= g[1] else 'survival'}")
+            if side: g = [x / 3 for x in g]
         worth = max(g) if g else j.get('gains') or next((n for w, n in REWARD if what == 'reward' and w in j['a']), WORTH.get(what, 1))
         out.append((worth, j))
     return [j for _, j in sorted(out, key=lambda x: (x[1]['kind'] != 'fix', -x[0]))]

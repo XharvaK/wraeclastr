@@ -91,7 +91,7 @@ def attributes(lines, cls):
         if not n: continue
         for k in total:
             if n[2] in ('all Attributes', 'Attributes') or re.fullmatch(r'(?:\w+(?:, | and ))*' + k + r'(?:(?:, | and )\w+)*', n[2]): (total if m else more)[k] += int(n[1])
-    return {k: v * (100 + more[k]) // 100 for k, v in total.items()}
+    return {k: int(v * (100 + more[k]) / 100 + .5) for k, v in total.items()}  # rounded the way Path of Building does
 
 
 def required(x):

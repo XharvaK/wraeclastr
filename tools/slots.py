@@ -103,6 +103,22 @@ def gives(it):
     return ', '.join([f"{life(it) or 'no'} Life"] + ([f'{n}% {e}' for e, n in res.items()] or ['no resistance']))
 
 
+def plain(pattern):
+    """A line as people say it: '#% increased Cast Speed' is Cast Speed."""
+    m = re.fullmatch(r'Adds # to # (\w+) [Dd]amage(?: to Attacks)?', pattern)
+    if m: return f'added {m[1]} Damage'
+    if pattern.startswith('Gain #% of Damage as Extra'): return pattern.replace('Gain #% of Damage as Extra', 'Extra').strip()
+    return re.sub(r'^\+?#%? (?:to |increased |more |of )?(?:maximum (?=Life|Mana|Energy))?', '', pattern)
+
+
+def wish(c, slot, have, most=2):
+    """What to look for in that slot, in words: the lines that do most for this character there."""
+    base = base_for(c, slot, have)
+    if not base: return []
+    if gear.weapon_type(base) and gear.dps(base) and gear.weapon_type(base) not in gear.CASTING: return ['more damage a second']
+    return [plain(t) for _, t, *_ in worth.best_lines(base, c.get('level') or 1)[:most]]
+
+
 def just_bought(snaps, c, hours=6):
     """Names of what is worn now and was not that many hours ago. Nobody wants to hear that yesterday's money was wasted."""
     names = lambda x: {name_of(i) for i in x.get('equipment') or []}
@@ -113,10 +129,11 @@ def just_bought(snaps, c, hours=6):
 def better(slot): return ('Better ' if slot.endswith('s') else 'A better ') + slot
 
 
-def weakest(rated):
+def weakest(rated, c=None):
     """The one slot worth a line of its own: an ordinary item would clearly help there. Never something that was just bought."""
-    low = next((r for r in rated if not r['new']), None)
-    return low if low and low['gain'] is not None and low['gain'] >= CLEAR else None
+    low = next((r for r in rated if not r['new'] and not r['empty']), None)
+    if not low or low['gain'] is None or low['gain'] < CLEAR: return None
+    return dict(low, wish=wish(c, low['slot'], {k: 999 for k in totals.SHORT}) if c else [])
 
 
 def new_base(c, gains):

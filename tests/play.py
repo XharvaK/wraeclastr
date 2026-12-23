@@ -1,0 +1,50 @@
+"""Puts a made-up character into a player folder of its own, with settings, a build profile, an import and a game log. The tools run on it as they do on a real one.
+
+    py tests/play.py witch C:/some/empty/folder     then set WRAECLASTR_PLAYER to that folder and use coach.py as usual
+"""
+import json, os, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'tools')]
+
+AREAS = dict(sorceress=[('G1_town', 'Clearfell Encampment', 15), ('G1_4', 'Grelwood', 4), ('G1_7', 'Cemetery of the Eternals', 9), ('G1_town', 'Clearfell Encampment', 15)], witch=[('G2_town', 'The Ardura Caravan', 32), ('G3_3', 'Jungle Ruins', 34), ('G3_6_1', "Jiquani's Machinarium", 38), ('G3_town', 'Ziggurat Encampment', 44)],
+             ranger=[('G4_10', 'Journey', 50), ('G5_2', 'Blighted Crypt', 59), ('G5_town', 'Encampment', 60)], warrior=[('MapBloodwood', 'Bloodwood', 74), ('MapHideoutFelled_Claimable', 'Felled Hideout', 65)])
+
+
+def log_text(kind, name, start):
+    """A game log with what the coach reads, and some lines it must ignore."""
+    out, t = [], start
+    at = lambda: time.strftime('%Y/%m/%d %H:%M:%S', time.localtime(t))
+    out.append(f'{at()} ***** LOG FILE OPENING *****')
+    for k, (code, title, level) in enumerate(AREAS[kind]):
+        t += 5; out.append(f'{at()} 1000{k} 2caa [DEBUG Client 100] Generating level {level} area "{code}" with seed {40 + k}')
+        t += 2; out.append(f'{at()} 1001{k} 775a [INFO Client 100] [SCENE] Set Source [{title}]')
+        t += 200; out.append(f'{at()} 1002{k} 3ef2 [INFO Client 100] #Somebody: {name} has been slain. I say this in the chat')
+        t += 400
+    out.append(f'{at()} 10099 3ef2 [INFO Client 100] : Somebody (Witch) is now level 99')
+    return '\n'.join(out) + '\n'
+
+
+def folder(kind, where, **settings):
+    """Fill the folder. The tools must be loaded with WRAECLASTR_PLAYER pointing to it already."""
+    import characters, core, imports
+    assert os.path.normcase(core.PLAYER) == os.path.normcase(os.path.abspath(where)), 'set WRAECLASTR_PLAYER first'
+    os.makedirs(core.AUTO, exist_ok=True)
+    c = characters.made(kind)['character']
+    s = core.load_toml(os.path.join(where, 'none.toml'), core.SETTINGS_SHAPE)
+    s['you'].update(name='Sam', time_zone='Europe/Paris'); s['pob'].update(folder=core.pob_folder(), answers=os.path.join(where, 'answer.json'), sync='manual'); s['game'].update(log=os.path.join(where, 'Client.txt'), filters=os.path.join(where, 'filters'))
+    for section, new in settings.items(): s[section].update(new)
+    core.save_settings(s)
+    p = core.load_toml(os.path.join(where, 'none.toml'), core.PROFILE_SHAPE)
+    p['character'].update(name=c['name'], ascendancy='', league=c['league'], **{'class': characters.character_class(c)}); p['build'].update(characters.BUILD[kind]); p['build']['summary'] = f'A made-up {characters.character_class(c)}'
+    core.save_profile(p)
+    with open(os.path.join(where, 'Client.txt'), 'w', encoding='utf-8') as f: f.write(log_text(kind, c['name'], time.time() - 610 * len(AREAS[kind])))
+    with open(os.path.join(where, 'answer.json'), 'w', encoding='utf-8') as f: json.dump(characters.made(kind), f)
+    path, reason = imports.save()
+    assert path, reason
+    return c
+
+
+if __name__ == '__main__':
+    os.environ['WRAECLASTR_PLAYER'] = sys.argv[2]
+    print(folder(sys.argv[1], sys.argv[2])['name'], 'is ready in', sys.argv[2])
