@@ -52,11 +52,11 @@ GENERAL = (
     (r'(\d+)% reduced Attribute Requirements', .02, 'easier to wear'),
 )
 MINIONS = re.compile(r'\bMinions?\b|Allies in your Presence')
-HEAD = {'Armour': '+# to Armour', 'Evasion Rating': '+# to Evasion Rating', 'Energy Shield': '+# to maximum Energy Shield'}  # what stands in the head of a piece of armour, as a line
-OWN = re.compile(r'^\+?#%? (?:to (?:Armour|Evasion Rating|maximum Energy Shield)$|increased (?:Armour|Evasion|Energy Shield))')  # is in the head already
+HEAD = {'Armour': '+# to Armour', 'Evasion Rating': '+# to Evasion Rating', 'Energy Shield': '+# to maximum Energy Shield', 'Runic Ward': '+# to maximum Runic Ward'}  # what stands in the head of a piece of armour, as a line
+OWN = re.compile(r'^\+?#%? (?:to (?:Armour|Evasion Rating|maximum (?:Energy Shield|Runic Ward))$|increased (?:Armour|Evasion|Energy Shield|(?:maximum )?Runic Ward))')  # is in the head already
 HITS = re.compile(r'^Adds # to # \w+ [Dd]amage$|^#% increased (?:Physical Damage|Attack Speed|Critical Hit Chance)$|^\+#% to Critical Damage Bonus$')  # lines of a weapon that only change the weapon
 ELEMENTS = ('Fire', 'Cold', 'Lightning')
-ALWAYS = {'+# to maximum Life': 30, '+# to maximum Energy Shield': 20, '+# to Armour': 60, '+# to Evasion Rating': 60, '+#% to Chaos Resistance': 6, '+# to Strength': 10, '+# to Dexterity': 10, '+# to Intelligence': 10,
+ALWAYS = {'+# to maximum Life': 30, '+# to maximum Energy Shield': 20, '+# to maximum Runic Ward': 20, '+# to Armour': 60, '+# to Evasion Rating': 60, '+#% to Chaos Resistance': 6, '+# to Strength': 10, '+# to Dexterity': 10, '+# to Intelligence': 10,
           '#% increased Attack Speed': 6, '#% increased Cast Speed': 6, 'Adds # to # Physical Damage to Attacks': 5, '#% increased Spell Damage': 10, '+# to Level of all Minion Skills': 1, '+# to Level of all Spell Skills': 1,
           '+# to Level of all Melee Skills': 1, '+# to Level of all Projectile Skills': 1}
 
@@ -170,7 +170,7 @@ def comfort(it):
 def oddities(new, old=None):
     """(lines worth a word that the plain numbers leave out, the ones that would go, those nobody has weighed yet)."""
     per, known = load().get('per', {}), tables.load()['mods']
-    def named(it): return {text: line for text, _, line in pieces(it or {}) if text not in per and text not in HEAD.values() and not resist_of(text) and not re.search(r'to (?:maximum (?:Life|Mana)|all Attributes|Strength|Dexterity|Intelligence|Spirit)$|Movement Speed$|Rarity of Items', text)}
+    def named(it): return {tables.pattern(x): x for x in (f'Grants {s}, level {n}' for s, n in character.grants(it or {}))} | {text: line for text, _, line in pieces(it or {}) if text not in per and text not in HEAD.values() and not resist_of(text) and not re.search(r'to (?:maximum (?:Life|Mana)|all Attributes|Strength|Dexterity|Intelligence|Spirit)$|Movement Speed$|Rarity of Items', text)}
     a, b = named(new), named(old)
     sort = lambda d: [line for _, line in sorted(((general(x) or 0, x) for x in d), reverse=True)]
     return sort([x for t, x in a.items() if t not in b and general(x) != 0]), sort([x for t, x in b.items() if t not in a and general(x)]), [x for t, x in a.items() if t not in b and general(x) is None and t not in known]

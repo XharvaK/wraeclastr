@@ -87,6 +87,25 @@ def test_hunt(reports, kind):
 
 
 @each
+def test_hunt_for_a_line(reports, kind):
+    """A caster and a wand, minions and Spirit on a body armour, a quiver, boots against slows: the wish is looked for where that item has it."""
+    h = reports[kind]['wish']; card = h['cards'][0]
+    assert [k['name'] for k in h['cards']] == ['Find 1'] and h['broke'].get('too high a level'), 'the one with the wish that can be worn'
+    asked = [s for x in h['calls'] if x[0] == 'POST' for g in x[2]['query']['stats'] for s in g['filters']]
+    assert any(s['id'].startswith('explicit.stat_') for s in asked) and 'spirit' not in str([x[2]['query']['filters'].get('equipment_filters') for x in h['calls'] if x[0] == 'POST'])
+    wish = dict(sorceress='45% more Spell Damage', witch='48 Spirit', ranger='250 to Accuracy Rating', warrior='22% reduced Slowing Potency of Debuffs on You')[kind]
+    assert any(wish in x for x in card['more'] + card['also']), 'the card says so'
+    assert '9% increased Moon Cheese' in card['unsure'] and not any('Moon' in x for x in card['more']), 'what Path of Building cannot read is named'
+    assert any('(rune)' in x for x in card['mods']) == (kind == 'warrior')
+
+
+@each
+def test_nothing_for_sale_is_said_with_what_was_asked(reports, kind):
+    h = reports[kind]['nothing']
+    assert not h['cards'] and h['note'].startswith('No ') and h['asked'] in h['note'] and h['asked']
+
+
+@each
 def test_filter(reports, kind):
     f = reports[kind]['filter']
     if isinstance(f, dict):

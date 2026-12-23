@@ -9,6 +9,7 @@ sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'db')]
 import build, core, reference  # noqa: E402
 
 TIERS = ('Lesser ', '', 'Greater ', 'Perfect ')
+SHAPE = 2  # one more whenever tables.json holds something new, then everybody's is made again
 NUMBER = re.compile(r'[+-]?\(?-?\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?\))?')
 
 
@@ -22,7 +23,8 @@ def pattern(line):
 
 
 def modifiers(lua):
-    """{pattern: dict(id, kind, group, tiers=[[item level, lowest, highest, where]])} of what can roll on normal items. "Adds 3 to 7" counts as 5."""
+    """{pattern: dict(ids={number on the trade site: where that one is}, kind, group, tiers=[[item level, lowest, highest, where]])} of what can roll on
+    normal items. "Adds 3 to 7" counts as 5."""
     out = {}
     for m in lua.python(lua.file('ModItem.lua')).values():
         if not isinstance(m, dict) or not isinstance(m.get('tradeHashes'), dict): continue
@@ -32,11 +34,11 @@ def modifiers(lua):
             for line in lines:
                 parts = [[float(x) for x in re.findall(r'\d+(?:\.\d+)?', n)] for n in NUMBER.findall(line)]
                 if not parts: continue
-                x = out.setdefault(pattern(line), dict(id=number, kind=(m.get('type') or '').lower(), group=m.get('group') or '', tiers={}))
+                x = out.setdefault(pattern(line), dict(ids={}, kind=(m.get('type') or '').lower(), group=m.get('group') or '', tiers={})); x['ids'].setdefault(number, set()).update(slots)
                 if len(parts) == 2 and pattern(line).count('# to #') == 1: lo, hi = ((parts[0][k] + parts[1][k]) / 2 for k in (0, -1))
                 else: lo, hi = parts[0][0], parts[0][-1]
                 for s in slots: x['tiers'].setdefault((m.get('level') or 1, lo, hi), set()).add(s)
-    return {k: dict(v, tiers=[[*t, sorted(s)] for t, s in sorted(v['tiers'].items())]) for k, v in out.items()}
+    return {k: dict(v, ids={n: sorted(s) for n, s in v['ids'].items()}, tiers=[[*t, sorted(s)] for t, s in sorted(v['tiers'].items())]) for k, v in out.items()}
 
 
 def make(say=print):
@@ -78,9 +80,14 @@ def make(say=print):
     used = {s for v in fits.values() for s in v}
     colour = {n: max((('Strength', s), ('Dexterity', d), ('Intelligence', i)), key=lambda x: x[1])[0] for n, s, d, i in reference.rows("SELECT name, req_str, req_dex, req_int FROM gems WHERE kind = 'support'") if s or d or i}
     mods = modifiers(lua)
-    core.write_text(core.TABLES, json.dumps(dict(pob=core.pob_version(), levels=levels, gems=gems, runes=runes, flasks={k: sorted(v) for k, v in flasks.items()}, supports={k: v for k, v in supports.items() if k in used}, fits=fits, colour=colour, mods=mods), ensure_ascii=False, separators=(',', ':')))
+    core.write_text(core.TABLES, json.dumps(dict(pob=core.pob_version(), shape=SHAPE, levels=levels, gems=gems, runes=runes, flasks={k: sorted(v) for k, v in flasks.items()}, supports={k: v for k, v in supports.items() if k in used}, fits=fits, colour=colour, mods=mods), ensure_ascii=False, separators=(',', ':')))
     core.made_new()
     say(f'Tables: {len(gems)} gems, {len(runes)} rune families, {sum(map(len, flasks.values()))} flasks, {len(mods)} modifiers.')
+
+
+def current():
+    t = core.read_json(core.TABLES, {})
+    return t.get('pob') == core.pob_version() and t.get('shape') == SHAPE
 
 
 _kept = {}

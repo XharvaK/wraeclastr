@@ -1,7 +1,7 @@
 -- Path of Building without a screen, for engine.py. Files can only be read, and the one with the login not even that.
 -- REQUEST comes from Python: character (JSON text), penalty and ahead (what an act takes off the resistances, now and where gear is
 -- judged for), skills, fight, want, tests, items, lua (folder of the Lua libraries).
--- The answer is a table: stats, first, strange, gains, trouble.
+-- The answer is a table: stats, first, strange, gains, left (the lines of an item it cannot read), trouble.
 local open, preload = io.open, package.preload
 function io.open(name, mode)
 	if (mode or "r"):find("[wa+]") or tostring(name):lower():find("settings%.xml") then return nil, name .. ": No such file or directory" end
@@ -68,7 +68,7 @@ build.characterLevel = d.level
 local config = build.configTab
 config.input.resistancePenalty = REQUEST.penalty
 config.input.enemyIsBoss = "None"
-local answer = { stats = {}, strange = {}, gains = {}, trouble = {}, skills = {} }
+local answer = { stats = {}, strange = {}, gains = {}, left = {}, trouble = {}, skills = {} }
 for _, k in ipairs(REQUEST.fight) do
 	if not config.varControls[k] then answer.strange[#answer.strange + 1] = k end
 	config.input[k] = true
@@ -161,11 +161,18 @@ local change = {
 local HITS, start = { "PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMaximumHitTaken", "LightningMaximumHitTaken", "ChaosMaximumHitTaken" }, {}
 for _, k in ipairs(HITS) do start[k] = math.max(out[k] or 1, 1) end
 local finds = REQUEST.items and json.decode(REQUEST.items) or {}
-local function wear(n)
+local function wear(n, key)
 	local dps, ehp = base()
 	local slots, was, on = build.itemsTab.slots, {}, false
 	for name, s in pairs(slots) do was[name] = s.selItemId end
 	build.importTab:ImportItem(finds[n])
+	local left = {}
+	for name, s in pairs(slots) do if s.selItemId ~= was[name] then
+		for k, list in pairs(build.itemsTab.items[s.selItemId] or {}) do if type(list) == "table" and tostring(k):match("ModLines$") then
+			for _, l in ipairs(list) do if l.extra and l.line then left[#left + 1] = l.line end end
+		end end
+	end end
+	if left[1] then answer.left[key] = left end
 	-- Fair: a new weapon or armour gets the quality and the runes of the old one where it has less, the player would do that anyway
 	local dressed = 0
 	for name, s in pairs(slots) do if s.selItemId ~= was[name] then
@@ -192,7 +199,7 @@ end
 for _, t in ipairs(REQUEST.tests) do
 	local key, kind, x, y = t[1], t[2], t[3], t[4]
 	local ok, r = pcall(function()
-		if kind == "wear" then return wear(tonumber(x)) end
+		if kind == "wear" then return wear(tonumber(x), key) end
 		if kind == "save" then  -- the whole build as Path of Building writes it, without what it knows about the account
 			build.savers.Import = nil  build.importLink = nil
 			count()

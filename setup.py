@@ -205,7 +205,7 @@ def data(s):
     import build, tables
     say('Made on your PC from your own Path of Building: passives, gems, bases, modifiers. Some seconds.')
     if not build.current(): build.build(say)
-    if core.read_json(core.TABLES, {}).get('pob') != core.pob_version(): tables.make(say)
+    if not tables.current(): tables.make(say)
     say('Ready.')
 
 

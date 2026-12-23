@@ -16,7 +16,7 @@ def no_network(*a, **k): raise AssertionError('a tool wanted to go online during
 
 
 socket.create_connection = no_network
-import character, characters, core, draft, engine, hunt, imports, loot_filter, now, play, prices, share, totals, tree_scan, waystone, worth  # noqa: E402
+import character, characters, core, draft, engine, hunt, imports, loot_filter, now, play, prices, share, stall, totals, tree_scan, waystone, worth  # noqa: E402
 
 out, times = {}, {}
 
@@ -38,20 +38,26 @@ def said(tool, *args):
     return f.getvalue()
 
 
-def market(slot, base, better, worse):
-    """The trade site in three listings: a good one, a useless one and a good one that costs more than anybody would pay."""
-    calls = []
-    make = lambda k, lines, amount: dict(id=f'id{k}', item=dict(characters.worn(base, slot, lines, name=f'Find {k}'), explicitMods=[dict(description=x, hash='stat.explicit.stat_1') for x in lines]), listing=dict(price=dict(amount=amount, currency='exalted')))
-    stock = [make(1, better, 1), make(2, worse, 1), make(3, better, 900)]
+WISH = dict(  # a line for each kind of player, in the slot where they would look for it: (slot, wishes, what it has to have, category, slot in an import, the good lines, runes)
+    sorceress=('weapon', ['spell damage', 'cast speed'], {}, 'weapon.wand', 'Weapon', ('45% more Spell Damage', '12% increased Cast Speed'), ()),
+    witch=('body armour', ['spirit', 'life'], {'spirit': 30}, 'armour.chest', 'BodyArmour', ('+48 to Spirit', '+88 to maximum Life', '+20% to Fire Resistance', '+22% to Cold Resistance'), ()),
+    ranger=('offhand', ['to accuracy rating'], {}, 'armour.quiver', 'Offhand', ('+250 to Accuracy Rating', 'Adds 12 to 20 Physical Damage to Attacks', '+60 to maximum Life'), ()),
+    warrior=('boots', ['reduced slowing potency of debuffs on you'], {'reduced slowing potency of debuffs on you': 15}, 'armour.boots', 'Boots', ('22% reduced Slowing Potency of Debuffs on You', '35% increased Movement Speed', '+140 to maximum Life', '+40% to Lightning Resistance', '+40% to Fire Resistance'), ('+15% to Lightning Resistance',)))
+NEW = '#% increased Moon Cheese'  # a line of a patch that Path of Building does not know yet
 
-    def call(method, path, body=None):
-        calls.append([method, path, body])
-        if method != 'POST': return dict(result=[x for x in stock if x['id'] in path])
-        price = body['query']['filters']['trade_filters']['filters']['price']
-        if 'min' in price: return dict(id='exact', result=['id1'], total=1)
-        return dict(id='Q', result=[x['id'] for x in stock if x['listing']['price']['amount'] <= price.get('max', 1e9)], total=3)
-    hunt.call = call
-    return calls
+
+def ring_market():
+    """Three rings: a good one, a useless one, and a good one that costs more than anybody would pay."""
+    good = ('+45 to maximum Life', '+28% to Fire Resistance', '+25% to Lightning Resistance', '+20% to Cold Resistance') if act < core.ENDGAME else ('+118 to maximum Life', '+42% to Fire Resistance', '+41% to Lightning Resistance', '+40% to Cold Resistance')
+    return stall.Stall(*[stall.listing(n, 'accessory.ring', 'Iron Ring', 'Ring', lines, price) for n, lines, price in ((1, good, 1), (2, ('+10 to maximum Mana',), 1), (3, good, 900))])
+
+
+def wish_market():
+    """A piece with the wish and a line nobody knows, the same without the wish, and the wish on something that is far too high a level."""
+    _, _, _, category, slot, good, runes = WISH[kind]; stall.known()['explicit.stat_77'] = NEW
+    worn = next(i for i in c['equipment'] if i['inventoryId'] == slot); base = worn['baseType']
+    make = lambda n, lines, **more: stall.listing(n, category, base, slot, [*lines, ('9' + NEW[1:], 'explicit.stat_77')], runes=runes, sockets=len(worn['sockets']), **more)
+    return stall.Stall(make(1, good), make(2, ('+9 to maximum Mana',)), make(3, good, price=2, requirements=[dict(name='Level', values=[['99', 0]], displayMode=0)]))
 
 
 c = play.folder(kind, where); source = imports.newest(); act, ahead = now.where(c)
@@ -70,9 +76,11 @@ with part('filter'):
     except SystemExit as e: out['filter'] = dict(missing=str(e))
 with part('hunt'):
     core.write_json(prices.FILE, dict(at=9e12, league=prices.league(), divine=250, stack={}, uniques=[], missing=[]))
-    good = ('+45 to maximum Life', '+28% to Fire Resistance', '+25% to Lightning Resistance', '+20% to Cold Resistance') if act < core.ENDGAME else ('+118 to maximum Life', '+42% to Fire Resistance', '+41% to Lightning Resistance', '+40% to Cold Resistance')
-    calls = market('Ring', 'Iron Ring', good, ('+10 to maximum Mana',))
-    f = hunt.hunt(dict(slot='ring')); out['hunt'] = dict(cards=f['cards'], note=f['note'], spec=f['spec'], calls=calls)
+    told = lambda f, s: dict(cards=f['cards'], note=f['note'], asked=f['asked'], broke=f['broke'], want=f['spec']['want'], calls=s.calls)
+    hunt.call = s = ring_market(); out['hunt'] = told(hunt.hunt(dict(slot='ring')), s)
+    slot, want, must, *_ = WISH[kind]
+    hunt.call = s = wish_market(); out['wish'] = told(hunt.hunt(dict(slot=slot, want=want, must=must)), s)
+    hunt.call = s = stall.Stall(); out['nothing'] = told(hunt.hunt(dict(slot=slot, want=want, must=must)), s)
 with part('waystone'): out['waystone'] = said(waystone, 'Monsters deal 25% of Damage as Extra Lightning', 'Players have 20% less Recovery Rate of Life and Energy Shield', 'Something nobody has ever read', '--mods', '6', '--revives', '1')
 with part('tree'): out['tree'] = said(tree_scan, '--points', '4')
 with part('share'): out['share'] = share.code(source, act)[0]

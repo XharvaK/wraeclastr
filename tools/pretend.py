@@ -1,7 +1,10 @@
 """Items that nobody owns, in the shape of an import, so that Path of Building can put them on the character: "what would an ordinary
 good pair of gloves do for me?" and "what would my weapon be on a better base?". The tests make whole characters from them.
 """
-import copy, uuid
+import copy, os, sys, uuid
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from character import lines  # noqa: E402
 
 FRAMES = {'Normal': 0, 'Magic': 1, 'Rare': 2, 'Unique': 3}
 
@@ -25,5 +28,4 @@ def edited(it, **change):
 
 def words(it):
     """What makes an item what it is, without its id: two of the same count as the same."""
-    text = lambda m: m if isinstance(m, str) else m.get('description')
-    return [it.get('baseType'), it.get('inventoryId'), it.get('x'), [[text(m) for m in it.get(k) or []] for k in ('implicitMods', 'explicitMods', 'runeMods')], [p.get('values') for p in it.get('properties') or [] if p.get('name') == 'Quality']]
+    return [it.get('baseType'), it.get('inventoryId'), it.get('x'), lines(it), [p.get('values') for p in it.get('properties') or [] if p.get('name') == 'Quality']]

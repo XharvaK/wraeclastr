@@ -102,6 +102,23 @@ def category(slot, c):
     return WEAPONS[kind][2] if kind else None
 
 
+_kinds = {}
+
+
+def in_category(category):
+    """Every base the trade site files under that name."""
+    if not _kinds:
+        for b in bases().values():
+            kind = weapon_type(b)
+            where = WEAPONS[kind][2] if kind else OFFHANDS.get(b['type']) or next((c for _, t, c in SLOTS.values() if t == b['type']), None)
+            if where and not b['hidden']: _kinds.setdefault(where, []).append(b)
+    return _kinds.get(category) or []
+
+
+def tags_in(category): return set().union(*map(all_tags, in_category(category)))
+def called(category): return next((n.lower() for n, w in WEAPONS.items() if w[2] == category), None) or next((n.lower() for n, c in OFFHANDS.items() if c == category), None) or next(n for n, v in SLOTS.items() if v[2] == category)  # 'wand', 'shield', 'ring'
+
+
 def tag(base):
     """What the modifiers call this kind of item."""
     kind = weapon_type(base)

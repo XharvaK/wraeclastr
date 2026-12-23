@@ -28,9 +28,9 @@ def pob():
 @pytest.fixture(scope='session')
 def data(pob):
     """The database and the tables, made once for each version of Path of Building."""
-    import build, core, tables
+    import build, tables
     if not build.current(): build.build(lambda *_: None)
-    if core.read_json(core.TABLES, {}).get('pob') != core.pob_version(): tables.make(lambda *_: None)
+    if not tables.current(): tables.make(lambda *_: None)
     return DATA
 
 

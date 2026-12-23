@@ -68,7 +68,7 @@ def run(source, act, tests=(), skills=None, ahead=None):
     if r.returncode: raise Trouble((r.stderr or r.stdout or b'no answer').decode(errors='replace').strip()[-400:])
     out = json.loads(r.stdout)
     out['gains'] = {k: v for k, v in (out['gains'] or {}).items() if all(math.isfinite(x) for x in v)}
-    out['trouble'] = out['trouble'] or {}
+    out['trouble'], out['left'] = out['trouble'] or {}, out['left'] or {}
     return out
 
 
@@ -79,7 +79,7 @@ def measure(source, act, tests, skills=None, ahead=None):
     """Many tests, two engines at once when there are enough: about half the wait. The whole answer, gains and trouble put together."""
     parts = [tests[0::2], tests[1::2]] if len(tests) > 30 else [tests]
     with ThreadPoolExecutor(2) as pool: done = list(pool.map(lambda t: run(source, act, t, skills, ahead), parts))
-    return dict(done[0], gains={k: v for d in done for k, v in d['gains'].items()}, trouble={k: v for d in done for k, v in d['trouble'].items()})
+    return dict(done[0], gains={k: v for d in done for k, v in d['gains'].items()}, **{x: {k: v for d in done for k, v in d[x].items()} for x in ('trouble', 'left')})
 
 
 def plain_runes(it):
@@ -90,13 +90,13 @@ def plain_runes(it):
 
 def try_on(source, act, items):
     """What each item would do in the place of what is worn now, in percent (life and es as they would be, dressed when it was counted with
-    the quality and runes of the old one). None where Path of Building cannot tell. The items look like those in an import, with inventoryId set."""
+    the quality and runes of the old one, unread: the lines it does not understand and so left out). None where Path of Building cannot tell. The items look like those in an import, with inventoryId set."""
     if not items: return []
-    rows = measure(source, act, [[str(n), 'wear', plain_runes(i)] for n, i in enumerate(items)])['gains']
+    r = measure(source, act, [[str(n), 'wear', plain_runes(i)] for n, i in enumerate(items)])
     out = []
     for n in range(len(items)):
-        v = rows.get(str(n))
-        out.append(dict(zip(TRIED, percent(v[:-3])), life=int(v[-3]), es=int(v[-2]), dressed=bool(v[-1])) if v else None)
+        v = r['gains'].get(str(n))
+        out.append(dict(zip(TRIED, percent(v[:-3])), life=int(v[-3]), es=int(v[-2]), dressed=bool(v[-1]), unread=r['left'].get(str(n), [])) if v else None)
     return out
 
 

@@ -89,9 +89,28 @@ Areas far above the character's level belong to another character and do not cou
 ```
 
 - Slots: weapon, offhand, helmet, body armour, gloves, boots, amulet, ring, second ring, belt, jewel. `coach.py hunt --help` says more.
+- Words for `want` and `must`: life, mana, fire, cold, lightning, chaos, elemental, movement, rarity, energy shield, evasion, armour, runic ward, block, spirit, dps, physical dps, elemental dps, strength, dexterity,
+  intelligence, attributes, sockets. And any other line as the game writes it, without its number: `"must": {"increased Mana Regeneration Rate": 30}`. A part of an ordinary modifier will do ("cast speed").
+- A word the market does not know stops the hunt and names the closest lines. So does one that kind of item cannot have, like block on a ring.
+- When nothing at all is for sale, the hunt says what it asked for. Read that before you believe that nobody sells it, and ask for less.
 - Without a budget it follows the act: 1 Exalted Orb in Act 1, 10 in maps.
 - It finds what costs up to the budget and shows something dearer only when it is much better, never above three times the budget (in maps 1 Divine Orb).
+- What Path of Building cannot read on a find is not in its numbers. The hunt names those lines (NOBODY HAS WEIGHED THIS), after a patch there can be more of them.
 - It keeps count of its own searches in `player/auto` and waits by itself before the site would complain. When it says how long, wait that long.
+
+**Where a stat sits.** For whoever works on the tools. The market keeps the same stat in different places, and a search in the wrong one finds nothing, without an error. `tools/market.py` is the only place that decides:
+
+1. A total the market adds up itself (`pseudo`): Life, Mana, resistances, Movement Speed, Attributes. On every item.
+2. A number printed on the item (`equipment_filters`): Evasion, Energy Shield, Armour and Runic Ward on armour, Block on a shield, damage on what hits, Spirit on a sceptre, rune sockets. A ring has none of them. The bases in Path of Building say which kind of item has which.
+3. A line: "+48 to Spirit" on a body armour. Every origin of a line has its own id. `explicit` finds fractured and desecrated ones too, implicit, crafted, enchant and rune do not. So the search asks for "one of these origins has that much" (a `count` group). Adding
+   them up (a `weight` group) is refused without a login: "Query is too complex".
+
+- "15% reduced" of something is "-15% increased" there: a most, on a number below zero.
+- Some lines have a twin with the same words on other items ("increased Attack Speed" of a weapon and of gloves). Sorting only works by the one that is really there. Path of Building's modifiers say which one rolls where.
+- When a piece holds up several Attributes at once, the search asks how many of them it has to carry. Otherwise most of what is read cannot be worn.
+- The list of lines comes from Path of Building. Only when a word is not in there the market is asked for its own, once a day at most.
+- `lines()` in `tools/character.py` is the only place that reads the lines of an item, whatever the game calls their kind.
+- `tests/stall.py` is a pretend market that judges a search the same way.
 
 ## 7. The loot filter
 

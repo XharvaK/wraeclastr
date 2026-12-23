@@ -14,7 +14,7 @@ import build, core, tables, tree_art  # noqa: E402
 def stale():
     """What does not fit the Path of Building that is installed now, in words."""
     if not os.path.exists(core.pob_file('Launch.lua')): return []
-    return [what for what, good in (('database', build.current()), ('tables', core.read_json(core.TABLES, {}).get('pob') == core.pob_version()), ('pictures', tree_art.current())) if not good]
+    return [what for what, good in (('database', build.current()), ('tables', tables.current()), ('pictures', tree_art.current())) if not good]
 
 
 def run(everything=False, say=core.say):

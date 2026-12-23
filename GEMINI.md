@@ -193,9 +193,9 @@ coach.py wiki "resistance penalty"
 `start` says whether the market hunt is on. When it is off, never offer one. You hunt, the player clicks, the game takes them to the seller. Make that one click.
 
 1. If no slot is named, take the first one under "Which slot to replace first" in `NOW.md`. The slots it says to leave alone stay out unless asked. The list and every hunt count for the act that gear is judged for.
-2. Write what is needed in `hunt.json`: `slot`, `budget` (leave it out and it follows the act), `want` (best first), and `must` only for what the player cannot do without.
+2. Write what is needed in `hunt.json`: `slot`, `budget` (leave it out and it follows the act), `want` (best first), and `must` only for what the player cannot do without. Any line works in the game's own words, without its number (`HOWTO.md`, section 6).
 3. Run `coach.py hunt`. It searches instant buyout only, drops what the character cannot wear, compares the rest with what is worn, makes an exact link to one single listing for each of the best three, and puts them on the page as cards.
-4. In chat: the one you would take, one line why, its link. Say what is lost too. If nothing beats the gear, say so and leave it: that is a good answer.
+4. In chat: the one you would take, one line why, its link. Say what is lost too. If nothing beats the gear, say so and leave it: that is a good answer. "No ... for sale has all that was asked for" is another one: then ask for less.
 
 - One exact item per link, always. Never a loose search. Never buy, bid or message anyone.
 - "2 Dexterity short" on a card means one travel passive first, then wear it. Say that in the same message.

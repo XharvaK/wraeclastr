@@ -6,7 +6,8 @@ import json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import reference  # noqa: E402
 
-MOD_KEYS = ('implicitMods', 'runeMods', 'enchantMods', 'explicitMods', 'craftedMods', 'fracturedMods', 'desecratedMods')
+FIRST = ('implicit', 'rune', 'enchant', 'explicit')  # the order lines are read in, any other kind comes after these
+SOMETIMES = ('utilityMods', 'bondedMods')  # what a charm or flask does while it runs, and what a rune would do for a Shaman
 SLOT_NAMES = {'Weapon2': 'Weapon set 2', 'Offhand2': 'Offhand set 2', 'BodyArmour': 'Body armour', 'Helm': 'Helmet', 'Ring2': 'Second ring', 'PassiveJewels': 'Jewel'}
 
 
@@ -30,9 +31,20 @@ def bonded(c):
 def text_of(m): return clean(m if isinstance(m, str) else m.get('description'))
 
 
-def lines_of(it, keys=MOD_KEYS):
-    """Every stat line of an item, one by one."""
-    return [x for k in keys for m in it.get(k) or [] for x in text_of(m).split('\n') if x]
+def lines(it):
+    """[(kind, words)] of every stat line on an item. The game files them by where they came from (implicit, explicit, rune, enchant), and a patch
+    can add a kind. So whatever it calls a list of lines is read here, and nothing else picks its own kinds."""
+    kinds = [k[:-4] for k in it if k.endswith('Mods') and k not in SOMETIMES]
+    return [(k, x.strip()) for k in sorted(kinds, key=lambda k: FIRST.index(k) if k in FIRST else len(FIRST)) for m in it[k + 'Mods'] or [] for x in text_of(m).split('\n') if x.strip()]
+
+
+def lines_of(it): return [x for _, x in lines(it)]
+
+
+def grants(it):
+    """[(skill, level)] an item brings along."""
+    found = [re.fullmatch(r'(?:Level (\d+) )?(.+)', clean(str(s['values'][0][0]))) for s in it.get('grantedSkills') or [] if s.get('values')]
+    return [(m[2], int(m[1] or 0)) for m in found if m]
 
 
 def weapon_sets(c):
@@ -75,7 +87,7 @@ def items(c):
     for it in (c.get('equipment') or []) + (c.get('jewels') or []):
         props = [clean(p['name']) + ' ' + '/'.join(str(v[0]) for v in p['values']) for p in it.get('properties') or [] if p.get('values')]
         out.append(dict(slot=it.get('inventoryId'), pos=it.get('x') or 0, quality=quality(it), name=it.get('name'), base=it.get('typeLine'), rarity=it.get('rarity'), ilvl=it.get('ilvl'), props=props,
-                        mods=[text_of(m) for k in (*MOD_KEYS, 'utilityMods') for m in it.get(k) or []], runes=[x.get('typeLine') for x in it.get('socketedItems') or []],
+                        mods=lines_of(it) + [text_of(m) for m in it.get('utilityMods') or []], runes=[x.get('typeLine') for x in it.get('socketedItems') or []],
                         granted=[clean(x['values'][0][0]) for x in it.get('grantedSkills') or [] if x.get('values')]))
     return out
 

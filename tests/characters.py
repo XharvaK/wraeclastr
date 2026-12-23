@@ -31,8 +31,9 @@ def worn(base, slot, lines=(), rarity='Rare', name='Some Thing', quality=0, sock
     """A piece of gear on a real base, with the numbers in its head that the game would print."""
     b = gear.bases()[base]; more = []
     a, w = b.get('armour') or {}, b.get('weapon') or {}
-    for key, head in (('Armour', 'Armour'), ('Evasion', 'Evasion Rating'), ('EnergyShield', 'Energy Shield')):
+    for key, head in (('Armour', 'Armour'), ('Evasion', 'Evasion Rating'), ('EnergyShield', 'Energy Shield'), ('Ward', 'Runic Ward')):
         if a.get(key): more.append((head, a[key]))
+    if a.get('BlockChance'): more.append(('Block chance', f"{a['BlockChance']}%"))
     if w: more += [(f'{t} Damage', f"{w[t + 'Min']}-{w[t + 'Max']}") for t in ('Physical', 'Fire', 'Cold', 'Lightning', 'Chaos') if w.get(t + 'Min')] + [('Critical Hit Chance', f"{w.get('CritChanceBase', 0)}%"), ('Attacks per Second', w['AttackRateBase'])]
     if b.get('spirit'): more.append((SPIRIT, b['spirit']))
     it = pretend.item(base, slot, lines, rarity, name, quality, b['level'], needs=gear.needs(b), sockets=sockets, runes=runes, more=more, x=x)
