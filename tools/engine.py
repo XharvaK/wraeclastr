@@ -11,12 +11,12 @@ Damage is that of the first main skill in the build profile that deals any, mini
 really fights: "switches" in the profile. Survival is one number that is fair to every defence, see lasts() in engine.lua.
 Percentages against now hold better than Path of Building's totals do, so those are what the coach gets.
 """
-import argparse, json, math, os, subprocess, sys, time
+import argparse, hashlib, json, math, os, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import acts, core  # noqa: E402
+import acts, core, pretend  # noqa: E402
 
 STATS = os.path.join(core.AUTO, 'stats.json')
 WANT = dict(life='Life', mana='Mana', es='EnergyShield', ward='Ward', armour='Armour', evasion='Evasion', spirit='Spirit', fire='FireMaximumHitTaken', cold='ColdMaximumHitTaken', lightning='LightningMaximumHitTaken',
@@ -51,11 +51,16 @@ def inside():
     sys.stdout.write(json.dumps({**answer, 'strange': answer['strange'] or []}))
 
 
-def run(source, act, tests=(), skills=None, items=None):
-    """One run: dict(stats, first, strange, gains, trouble). tests are [key, kind, a, b], see the end of engine.lua."""
-    p = core.profile()
+def run(source, act, tests=(), skills=None, ahead=None):
+    """One run: dict(stats, first, strange, gains, trouble). tests are [key, kind, a, b], see the end of engine.lua. With "wear" a is the item.
+
+    act is where the character is, ahead the act that changes are judged for."""
+    p, items, plain = core.profile(), [], []
+    for t in tests:
+        if t[1] == 'wear': items.append(t[2]); t = [t[0], 'wear', len(items)]
+        plain.append(list(t))
     with open(source, encoding='utf-8-sig') as f: character = f.read()
-    ask = dict(character=character, penalty=acts.penalty(act), skills=list(p['build']['main_skills'] if skills is None else skills), fight=list(p['fight']['switches']), want=WANT, tests=[list(t) for t in tests], items=json.dumps(items) if items else None)
+    ask = dict(character=character, penalty=acts.penalty(act), ahead=acts.penalty(ahead or act), skills=list(p['build']['main_skills'] if skills is None else skills), fight=list(p['fight']['switches']), want=WANT, tests=plain, items=json.dumps(items) if items else None)
     try:
         r = subprocess.run([sys.executable.replace('pythonw.exe', 'python.exe'), os.path.abspath(__file__), '--inside'], input=json.dumps(ask).encode(), capture_output=True, timeout=PATIENCE,
                            creationflags=core.HIDDEN | getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0), **({} if core.WINDOWS else dict(preexec_fn=lambda: os.nice(10))))
@@ -67,36 +72,32 @@ def run(source, act, tests=(), skills=None, items=None):
     return out
 
 
-def percent(v): return [round(100 * x, 1) for x in v]
+def percent(v): return [round(100 * x, 2) for x in v]
 
 
-def measure(source, act, tests, skills=None):
-    """Many tests, two engines at once when there are enough: about half the wait. (gains, trouble), both by key."""
+def measure(source, act, tests, skills=None, ahead=None):
+    """Many tests, two engines at once when there are enough: about half the wait. The whole answer, gains and trouble put together."""
     parts = [tests[0::2], tests[1::2]] if len(tests) > 30 else [tests]
-    with ThreadPoolExecutor(2) as pool: done = list(pool.map(lambda t: run(source, act, t, skills), parts))
-    return {k: v for d in done for k, v in d['gains'].items()}, {k: v for d in done for k, v in d['trouble'].items()}
+    with ThreadPoolExecutor(2) as pool: done = list(pool.map(lambda t: run(source, act, t, skills, ahead), parts))
+    return dict(done[0], gains={k: v for d in done for k, v in d['gains'].items()}, trouble={k: v for d in done for k, v in d['trouble'].items()})
+
+
+def plain_runes(it):
+    """A listing has its runes in another shape than an import, and Path of Building stops at that."""
+    text = lambda m: m if isinstance(m, str) else m.get('description') or ''
+    return dict(it, runeMods=[text(m) for m in it['runeMods']]) if it.get('runeMods') else it
 
 
 def try_on(source, act, items):
     """What each item would do in the place of what is worn now, in percent (life and es as they would be, dressed when it was counted with
     the quality and runes of the old one). None where Path of Building cannot tell. The items look like those in an import, with inventoryId set."""
     if not items: return []
-    if len(items) > 20:
-        half = (len(items) + 1) // 2
-        with ThreadPoolExecutor(2) as pool: return sum(pool.map(lambda part: try_on(source, act, part), (items[:half], items[half:])), []) if half <= 20 else [x for k in range(0, len(items), 40) for x in try_on(source, act, items[k:k + 40])]
-    text = lambda m: m if isinstance(m, str) else m.get('description') or ''  # a listing has its runes in another shape than an import, and Path of Building stops at that
-    items = [dict(i, runeMods=[text(m) for m in i['runeMods']]) if i.get('runeMods') else i for i in items]
-    rows = run(source, act, [[str(n), 'wear', n] for n in range(1, len(items) + 1)], items=items)['gains']
+    rows = measure(source, act, [[str(n), 'wear', plain_runes(i)] for n, i in enumerate(items)])['gains']
     out = []
-    for n in range(1, len(items) + 1):
+    for n in range(len(items)):
         v = rows.get(str(n))
         out.append(dict(zip(TRIED, percent(v[:-3])), life=int(v[-3]), es=int(v[-2]), dressed=bool(v[-1])) if v else None)
     return out
-
-
-def edited(it, lines, key='explicitMods'):
-    """An item with other lines. Path of Building believes the ids in "mods" more than the words, so those have to go, and it needs an id of its own."""
-    return {k: v for k, v in dict(it, **{key: lines}, id=f"{it.get('id', 'item')}-edited").items() if k != 'mods'}
 
 
 def read(): return core.read_json(STATS, {})
@@ -109,19 +110,18 @@ def fresh(source, act):
     return s if s.get('life') and s.get('body') == imports.body(source) and s.get('act') == act else {}
 
 
-def work(act, tests=(), again=False):
+def work(act, tests=(), again=False, ahead=None):
     """Numbers for the last import, kept in stats.json. A second import while Path of Building counts is caught by the next call."""
     import imports
-    source = imports.newest(); tests = [list(t) for t in tests]; p = core.profile()
-    how = [p['fight']['switches'], p['build']['main_skills'], core.pob_version()]
+    source = imports.newest(); p = core.profile()
+    how = [p['fight']['switches'], p['build']['main_skills'], core.pob_version(), ahead, hashlib.md5(json.dumps([[*t[:2], pretend.words(t[2])] if t[1] == 'wear' else list(t) for t in tests]).encode()).hexdigest()]
     s = fresh(source, act)
-    if s and not again and s.get('tests') == tests and s.get('how') == how: return s
+    if s and not again and s.get('how') == how: return s
     at, body = os.path.getmtime(source), imports.body(source)
-    r = run(source, act, tests)
-    raw = {t[0] for t in tests if t[1] == 'skill'}
+    r = measure(source, act, list(tests), ahead=ahead)
     s = {k: round(v) for k, v in r['stats'].items()}
-    s.update(first=r.get('first'), gains={k: v if k in raw else percent(v) for k, v in r['gains'].items()}, trouble=dict(r['trouble'], **{k: 'Path of Building no longer has this switch, see [fight] in player/build.toml' for k in r['strange']}))
-    s.update({'import': at, 'act': act, 'body': body, 'tests': tests, 'how': how})
+    s.update(first=r.get('first'), gains={k: percent(v[:2]) for k, v in r['gains'].items()}, trouble=dict(r['trouble'], **{k: 'Path of Building no longer has this switch, see [fight] in player/build.toml' for k in r['strange']}))
+    s.update({'import': at, 'act': act, 'body': body, 'how': how})
     core.write_json(STATS, s)
     return s
 

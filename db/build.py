@@ -120,8 +120,10 @@ def gems(lua):
 
 def bases(lua):
     for f in names('Bases', '*.lua'):
-        for name, b in lua.filled('Bases', f).items():
-            if isinstance(b, dict): yield name, b.get('type'), b.get('subType'), (b.get('req') or {}).get('level') or 0 if isinstance(b.get('req'), dict) else 0, json.dumps(dict(b, name=name), ensure_ascii=False)
+        for key, b in lua.filled('Bases', f).items():
+            if not isinstance(b, dict): continue
+            name, need = b.get('name') or key, b['req'] if isinstance(b.get('req'), dict) else {}
+            yield name, b.get('type'), b.get('subType'), need.get('level') or 0, int(bool(b.get('hidden'))), json.dumps(dict(b, name=name, req=need), ensure_ascii=False)
 
 
 def uniques():
@@ -146,7 +148,7 @@ CREATE TABLE edges(a INTEGER, b INTEGER);
 CREATE TABLE gems(name TEXT, kind TEXT, tier INT, gem_type TEXT, tags TEXT, weapon TEXT, gem_id TEXT, granted_effect TEXT, description TEXT, level_req_l1 INT,
   req_str INT, req_dex INT, req_int INT, lineage INT, tag_names TEXT);
 CREATE TABLE support_compat(skill TEXT, support TEXT);
-CREATE TABLE bases(name TEXT, type TEXT, subtype TEXT, level INT, json TEXT);
+CREATE TABLE bases(name TEXT, type TEXT, subtype TEXT, level INT, hidden INT, json TEXT);
 CREATE TABLE uniques(name TEXT, base TEXT, text TEXT);
 CREATE TABLE areas(code TEXT PRIMARY KEY, name TEXT, act INT, level INT, map INT);
 '''
@@ -169,7 +171,7 @@ def build(say=print):
     db.executemany('INSERT INTO edges VALUES (?, ?)', sorted(links))
     db.executemany(f"INSERT INTO gems VALUES ({', '.join('?' * 15)})", rows)
     db.executemany('INSERT INTO support_compat VALUES (?, ?)', [(k, s) for k, v in sorted(fits.items()) for s in sorted(v)])
-    db.executemany('INSERT INTO bases VALUES (?, ?, ?, ?, ?)', bases(lua))
+    db.executemany('INSERT INTO bases VALUES (?, ?, ?, ?, ?, ?)', bases(lua))
     db.executemany('INSERT INTO uniques VALUES (?, ?, ?)', uniques())
     db.executemany('INSERT INTO areas VALUES (?, ?, ?, ?, ?)', areas(lua))
     db.executescript('CREATE INDEX ix_edges ON edges(a); CREATE INDEX ix_gems ON gems(name); CREATE INDEX ix_compat ON support_compat(skill); CREATE INDEX ix_bases ON bases(type);')

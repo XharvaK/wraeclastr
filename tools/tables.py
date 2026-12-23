@@ -1,0 +1,94 @@
+"""Numbers the to-do list, the hunt and the loot filter need, read from your own Path of Building into data/tables.json: what a gem
+level asks for, rune tiers, flask tiers, what each support costs in Spirit, and every modifier with its tiers and its number on the
+trade site. Made by  coach.py update  together with the database.
+"""
+import collections, json, os, re, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'db')]
+import build, core, reference  # noqa: E402
+
+TIERS = ('Lesser ', '', 'Greater ', 'Perfect ')
+NUMBER = re.compile(r'[+-]?\(?-?\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?\))?')
+
+
+def read(*path):
+    with open(core.pob_file('Data', *path), encoding='utf-8') as f: return f.read()
+
+
+def pattern(line):
+    """'+(20-29) to maximum Life' and '+25 to maximum Life' are both '+# to maximum Life'."""
+    return NUMBER.sub(lambda m: ('+' if m[0][0] == '+' else '') + '#', line)
+
+
+def modifiers(lua):
+    """{pattern: dict(id, kind, group, tiers=[[item level, lowest, highest, where]])} of what can roll on normal items. "Adds 3 to 7" counts as 5."""
+    out = {}
+    for m in lua.python(lua.file('ModItem.lua')).values():
+        if not isinstance(m, dict) or not isinstance(m.get('tradeHashes'), dict): continue
+        slots = [k for k, v in zip(m.get('weightKey') or [], m.get('weightVal') or []) if v]
+        if not slots: continue
+        for number, lines in m['tradeHashes'].items():
+            for line in lines:
+                parts = [[float(x) for x in re.findall(r'\d+(?:\.\d+)?', n)] for n in NUMBER.findall(line)]
+                if not parts: continue
+                x = out.setdefault(pattern(line), dict(id=number, kind=(m.get('type') or '').lower(), group=m.get('group') or '', tiers={}))
+                if len(parts) == 2 and pattern(line).count('# to #') == 1: lo, hi = ((parts[0][k] + parts[1][k]) / 2 for k in (0, -1))
+                else: lo, hi = parts[0][0], parts[0][-1]
+                for s in slots: x['tiers'].setdefault((m.get('level') or 1, lo, hi), set()).add(s)
+    return {k: dict(v, tiers=[[*t, sorted(s)] for t, s in sorted(v['tiers'].items())]) for k, v in out.items()}
+
+
+def make(say=print):
+    lua = build.Lua()
+    needs = {n: dict(Str=s, Dex=d, Int=i) for n, s, d, i in reference.rows("SELECT name, req_str, req_dex, req_int FROM gems WHERE kind = 'skill'") if s or d or i}
+    gems, shared = {}, collections.Counter()
+    for f in build.names('Skills', 'act_*.lua'):
+        for b in re.split(r'\nskills\["', read('Skills', f))[1:]:
+            name, rows = re.search(r'\bname = "([^"]+)"', b), re.findall(r'\n\t\t\[(\d+)\] = \{[^\n]*?levelRequirement = (\d+)', b)
+            if not name or name[1] not in needs or name[1] in gems or len(rows) < 20: continue
+            shared[tuple(int(r[1]) for r in rows[:20])] += 1
+            gems[name[1]] = needs[name[1]]
+    levels, many = shared.most_common(1)[0]
+    if many < 0.9 * sum(shared.values()): raise SystemExit('The gems no longer share one level table. Path of Building changed its files, so this version of Wraeclastr needs an update.')
+
+    runes = collections.defaultdict(dict)
+    for b in re.split(r'\n\t\["', read('ModRunes.lua'))[1:]:
+        name = b[:b.index('"')]
+        tier = next((t for t in TIERS if t and name.startswith(t)), '')
+        for slot, body in re.findall(r'\n\t\t\["([^"]+)"\] = \{(.*?)\n\t\t\}', b, re.S):
+            stat, lv = re.search(r'\n\t\t\t\t"([^"]+)",', body), re.search(r'levelReq = (\d+)', body)
+            if stat and lv: runes[name[len(tier):]].setdefault(slot, {})[tier.strip()] = [int(lv[1]), stat[1]]
+    runes = {n: s for n, s in runes.items() if any('Perfect' in t and '' in t for t in s.values())}
+
+    flasks = collections.defaultdict(list)
+    for name, kind, lv, raw in reference.rows("SELECT name, subtype, level, json FROM bases WHERE type = 'Flask'"):
+        if kind in ('Life', 'Mana') and name.endswith(f' {kind} Flask'): flasks[kind].append([lv, name, json.loads(raw)['flask'][kind.lower()]])
+
+    supports = {}  # name: [Spirit, family]. Lineage supports are too rare to plan with
+    for f in build.names('Skills', 'sup_*.lua'):
+        for b in re.split(r'\nskills\["', read('Skills', f))[1:]:
+            name = re.search(r'\bname = "([^"]+)"', b)
+            if not name or 'isLineage = true' in b: continue
+            cost, family = re.search(r'spiritReservationFlat = (\d+)', b), re.search(r'gemFamily = \{ ?"([^"]+)"', b)
+            supports[name[1]] = [int(cost[1]) if cost else 0, family[1] if family else name[1]]
+    fits = {}
+    for buff, in reference.rows("SELECT DISTINCT name FROM gems WHERE tags LIKE '%Persistent%' AND kind = 'skill'"):
+        fits[buff] = sorted((s for s, in reference.rows('SELECT DISTINCT support FROM support_compat WHERE skill = ?', buff) if s in supports), key=lambda s: (supports[s][0], s))
+    used = {s for v in fits.values() for s in v}
+    colour = {n: max((('Strength', s), ('Dexterity', d), ('Intelligence', i)), key=lambda x: x[1])[0] for n, s, d, i in reference.rows("SELECT name, req_str, req_dex, req_int FROM gems WHERE kind = 'support'") if s or d or i}
+    mods = modifiers(lua)
+    core.write_text(core.TABLES, json.dumps(dict(pob=core.pob_version(), levels=levels, gems=gems, runes=runes, flasks={k: sorted(v) for k, v in flasks.items()}, supports={k: v for k, v in supports.items() if k in used}, fits=fits, colour=colour, mods=mods), ensure_ascii=False, separators=(',', ':')))
+    say(f'Tables: {len(gems)} gems, {len(runes)} rune families, {sum(map(len, flasks.values()))} flasks, {len(mods)} modifiers.')
+
+
+_kept = {}
+EMPTY = dict(levels=[], gems={}, runes={}, flasks={}, supports={}, fits={}, colour={}, mods={})
+
+
+def load():
+    """The tables, read once for each version of the file. Without them the lists are shorter, nothing breaks."""
+    try: at = os.stat(core.TABLES).st_mtime_ns
+    except OSError: return EMPTY
+    if _kept.get('at') != at: _kept.update(at=at, t={**EMPTY, **core.read_json(core.TABLES, {})})
+    return _kept['t']

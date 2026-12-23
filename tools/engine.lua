@@ -1,5 +1,6 @@
 -- Path of Building without a screen, for engine.py. Files can only be read, and the one with the login not even that.
--- REQUEST comes from Python: character (JSON text), penalty, skills, fight, want, tests, items, lua (folder of the Lua libraries).
+-- REQUEST comes from Python: character (JSON text), penalty and ahead (what an act takes off the resistances, now and where gear is
+-- judged for), skills, fight, want, tests, items, lua (folder of the Lua libraries).
 -- The answer is a table: stats, first, strange, gains, trouble.
 local open, preload = io.open, package.preload
 function io.open(name, mode)
@@ -102,7 +103,7 @@ end
 local function itemOf(name)
 	for _, item in pairs(build.itemsTab.items) do if (item.name or ""):find(name, 1, true) then return item end end
 end
-local first = 1
+local first, bases = 1, {}
 local function count(group)
 	build.mainSocketGroup = group or first
 	build.buildFlag = true
@@ -119,7 +120,6 @@ if not answer.first then
 	local best = 0
 	for i, g in ipairs(groups) do if g.gemList[1] then local dps = count(i) if dps > best then best, first, answer.first = dps, i, g.gemList[1].nameSpec end end end
 end
-local bases = {}
 local function base(group)
 	local k = group or 0
 	if not bases[k] then bases[k] = { count(group) } end
@@ -129,6 +129,11 @@ local function against(a, b, dps, ehp) return { dps > 0 and a / dps - 1 or 0, eh
 do local dps, ehp, o = base() answer.stats.damage, answer.stats.survival = dps, ehp
 	for _, k in ipairs{"ActiveMinionLimit", "AverageNotHitChance", "EffectiveAverageBlockChance", "DeflectChance"} do answer.stats[k] = tonumber(o[k]) or 0 end
 	answer.stats.minions = o.Minion and (o.Minion.CombinedDPS or 0) > 0 and 1 or 0 end
+-- What is shown is the character of today. What changes are worth is counted with the resistances of the act that comes next.
+if REQUEST.ahead ~= REQUEST.penalty then
+	config.input.resistancePenalty = REQUEST.ahead config:BuildModList() bases = {} count()
+end
+out = build.calcsTab.mainOutput
 
 -- Each gives back: did it work, the skill to look at, and how to undo it.
 local change = {

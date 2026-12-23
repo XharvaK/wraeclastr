@@ -11,6 +11,7 @@ STARTS = (1, 16, 33, 46, 54, 61, 65)          # area level at which each act beg
 QUEST_POINTS = (0, 4, 8, 12, 16, 20, 24)      # passive points from quests at the start of each act, then in the endgame
 PENALTY = (0, -10, -20, -30, -40, -50, -60)   # on Fire, Cold and Lightning Resistance. Chaos has none
 GOAL = (0, 30, 45, 60, 65, 75, 75)            # Elemental Resistance that keeps an act comfortable. A judgement: only maps really ask for 75%
+BUDGET = (1, 1, 2, 3, 5, 5, 10)                # Exalted Orbs for one item, when the player names no number. A judgement
 LOOKS_AHEAD = 0.5                             # past this part of an act the next one counts too
 
 # Rewards that stay with the character. The number is the passive that Path of Building's tree has for it, so an import shows whether it is there.
@@ -63,9 +64,9 @@ def current(plan=None, c=None, stays=()):
         wish = int((plan or {}).get('act') or 0)
         if wish: return min(max(wish, 1), core.ENDGAME)
     except (TypeError, ValueError): pass
-    reach = ((c or {}).get('level') or 100) + 7
-    seen = [a for v in stays if v['level'] <= reach for a in [of_area(v['code'], v['level'])] if a]
-    if seen: return max(seen)
+    level = (c or {}).get('level')
+    seen = [a for v in stays if v['level'] <= (level or 100) + 7 for a in [of_area(v['code'], v['level'])] if a]
+    if seen: return max(*seen, of_level((level or 1) - 10))  # and nobody is that far above the areas they walk through
     return of_character(c) if c else 1
 
 
@@ -81,6 +82,9 @@ def ahead(act, area=None):
 
 
 def goal(act): return GOAL[min(max(act, 1), core.ENDGAME) - 1]
+
+
+def budget(act): return BUDGET[min(max(act, 1), core.ENDGAME) - 1]
 
 
 def owed_points(act): return QUEST_POINTS[min(max(act, 1), core.ENDGAME) - 1]

@@ -3,7 +3,7 @@
 Nothing personal stands in the code: the player and the PC are in player/settings.toml, the character and the build in player/build.toml.
 Both are plain text. Setup writes them, and everybody may edit them. Standard library only.
 """
-import datetime, json, os, re, shutil, sys, time, tomllib
+import contextlib, datetime, json, os, re, shutil, sys, time, tomllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLAYER = os.path.abspath(os.environ.get('WRAECLASTR_PLAYER') or os.path.join(ROOT, 'player'))  # the tests bring folders of their own
@@ -50,6 +50,24 @@ def write_text(path, text):
 
 
 def write_json(path, value, **how): write_text(path, json.dumps(value, ensure_ascii=False, **how))
+
+
+@contextlib.contextmanager
+def only_one(what, wait=100):
+    """The page and a coach may want the same slow thing at once: the second waits, and then finds it done. A lock older than that is a leftover."""
+    path, end = os.path.join(AUTO, what + '.lock'), time.time() + wait
+    os.makedirs(AUTO, exist_ok=True)
+    while True:
+        try: os.close(os.open(path, os.O_CREAT | os.O_EXCL)); break
+        except (FileExistsError, PermissionError):
+            try: old = time.time() - os.path.getmtime(path) > wait
+            except OSError: continue
+            if old or time.time() > end:
+                with contextlib.suppress(OSError): os.remove(path)
+            time.sleep(.3)
+    try: yield
+    finally:
+        with contextlib.suppress(OSError): os.remove(path)
 
 
 # ---------- the two TOML files ----------
