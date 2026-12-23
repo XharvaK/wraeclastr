@@ -280,6 +280,13 @@ def test_our_copy_is_brought_up_to_date(pc, notes, monkeypatch):
     assert sorted(p.name for p in pc.made.iterdir() if p.name.startswith(('PathOfBuilding', 'pob'))) == ['PathOfBuilding'] and not hidden.paused(), 'nothing is left lying around'
 
 
+def test_a_missing_login_says_what_to_do(pc, monkeypatch):
+    import contextlib, hidden, sync
+    monkeypatch.setattr(sync, 'automatic', lambda: True); monkeypatch.setattr(sync, 'status', lambda: dict(state='off', note='', beat=0))
+    monkeypatch.setattr(hidden, 'borrowed', lambda: contextlib.nullcontext(lambda: '')); monkeypatch.setattr(sync, 'import_of', lambda name: 'login')
+    assert 'coach.py login' in next(what for good, what in patch.check() if 'fresh import' in what)
+
+
 def test_setup_asks_once(pc, monkeypatch):
     """Only for the copy that setup fetched, and only until there is an answer."""
     import setup

@@ -452,6 +452,7 @@ def check():
         if sync.status()['state'] not in ('off', 'manual'): why = '' if sync.import_now(30, 0) else sync.advice() or 'no fresh import came'
         else:
             with hidden.borrowed() as start: why = start() or sync.import_of(core.character())
+        if why == 'login': why = sync.advice({**sync.status(), 'state': 'login'})
         out.append((not why, 'A fresh import came in.' if not why else f'No fresh import: {why}'))
     imports.save(); source = imports.newest(); c = character.load(source) if source else None
     if c:
