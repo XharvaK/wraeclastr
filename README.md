@@ -63,9 +63,9 @@ The page can be full screen on a second monitor, a small window that stays behin
 | | State |
 |---|---|
 | The numbers, the page, waystones, filter, hunt, build profile | Tested by themselves with four made-up characters: a caster in Act 1, a minion build in Act 3, a bow in Act 5, a melee build in maps. In Windows and Ubuntu, with every change |
-| Setup | The same, from an empty folder to the finished notes |
+| Setup | The same, from an empty folder to the finished notes. In Windows also with the real download of Path of Building |
 | The way it works with one real player | A private forerunner coaches one Monk in Windows. This version shares its ideas and many of its parts, but **nobody has played with it yet** |
-| The automatic import in Linux | Only on GitHub's computers: the timer starts in the Linux port of Path of Building and answers. Nobody has logged in there |
+| The automatic import | On GitHub's computers, without a login: Path of Building starts without a window, the timer inside answers "log in once", and it closes again. In Windows and LINUXSTATE. A real import with this version has not happened yet, the forerunner does the same in Windows every five minutes |
 | The Linux port with a real login, the folders under Steam and Proton, a window on a Linux desktop | **Not tested.** Written from documentation. Setup shows what it found and lets you correct it |
 | The phone | Tested with a browser that pretends to be a phone, not with a real one |
 | Other classes than the four, and rare mechanics | The numbers are Path of Building's, so they should hold. If an advice sounds wrong, it may be: ask the coach for the number behind it |

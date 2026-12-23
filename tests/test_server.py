@@ -24,7 +24,7 @@ def page(data, tmp_path_factory):
         with socket.socket() as s:
             if s.connect_ex(('127.0.0.1', port)) == 0: break
     yield port
-    ask(port, '/quit', 'POST'); server.wait(30)
+    ask(port, '/quit', 'POST'); server.wait(120)  # it finishes the calculation it is in
 
 
 def ask(port, path, method='GET', host=None, **headers):

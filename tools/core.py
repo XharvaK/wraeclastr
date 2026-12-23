@@ -37,6 +37,22 @@ def read_json(path, default):
     except (OSError, ValueError): return default
 
 
+_stamps = {}
+
+
+def stamp(path):
+    """When a file of data/ was made, 0 when it is not there. Asked once a second at most: the tree is looked up a million times in a scan."""
+    at, was = _stamps.get(path, (0, 0)); now = time.monotonic()
+    if not was or now - at > 1:
+        try: was = os.stat(path).st_mtime_ns
+        except OSError: was = 0
+        _stamps[path] = now, was
+    return was
+
+
+def made_new(): _stamps.clear()  # whoever writes one of those files says so
+
+
 def write_text(path, text):
     """All or nothing, so that a reader never sees half a file."""
     os.makedirs(os.path.dirname(path), exist_ok=True)

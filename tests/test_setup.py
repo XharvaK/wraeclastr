@@ -50,3 +50,33 @@ def test_somebody_who_types(place):
     code, said = run('witch', 'you', typed='Mia\n9\n1\n1\ny\n')
     assert code == 0, said
     assert 'a number from 1 to' in said and core.load_toml(str(folder / 'settings.toml'), core.SETTINGS_SHAPE)['you'] == dict(name='Mia', coach='claude-code', input='keyboard', time_zone='')
+
+
+LIST = [dict(id='a', name='Testus', realm='poe2', **{'class': 'Titan'}, league='Test League', level=82, experience=1), dict(id='b', name='Testor', realm='poe2', **{'class': 'Witch3'}, league='Test League', level=36, experience=1),
+        dict(id='c', name='Alt', realm='poe2', **{'class': 'Monk'}, league='Standard', level=3, experience=1)]
+
+
+@pytest.fixture
+def asked(data, tmp_path, monkeypatch):
+    """Setup's question about the character, with somebody who types and a Path of Building that answers with the list."""
+    import characters, core, setup
+    path = tmp_path / 'answer.json'; path.write_text(json.dumps(characters.made('warrior')), encoding='utf-8')
+    monkeypatch.setattr(core, 'answers', lambda: str(path)); monkeypatch.setattr(core, 'character', lambda: '')
+    opened = []
+
+    def open_pob(s): opened.append(1); path.write_text(json.dumps(dict(characters=LIST)), encoding='utf-8')
+    monkeypatch.setattr(setup, 'open_pob', open_pob)
+
+    def go(*typed):
+        said = iter(typed); monkeypatch.setattr('builtins.input', lambda *_: next(said))
+        return setup.who({}), len(opened)
+    return go
+
+
+def test_the_last_import_is_only_taken_after_a_yes(asked): assert asked('y') == ('Testus', 0)
+
+
+def test_one_of_several_characters(asked, capsys):
+    assert asked('n', '2') == ('Testor', 1), 'the highest level comes first'
+    text = capsys.readouterr().out
+    assert 'level 82' in text and 'level 36 Witch, Test League' in text and 'Standard' in text

@@ -178,7 +178,7 @@ def build(say=print):
     db.commit()
     count = {t: db.execute(f'SELECT count(*) FROM {t}').fetchone()[0] for t in ('nodes', 'edges', 'gems', 'support_compat', 'bases', 'uniques', 'areas')}
     db.close()
-    os.replace(new, core.DB)
+    os.replace(new, core.DB); core.made_new()
     say('Reference database: ' + ', '.join(f"{n} {t.replace('support_compat', 'fits of supports').replace('edges', 'connections').replace('nodes', 'passives')}" for t, n in count.items()) + '.')
     return count
 

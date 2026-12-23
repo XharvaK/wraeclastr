@@ -79,7 +79,7 @@ def best_base(kind, level, have, sub=None):
     """The strongest ordinary base of that type somebody of this level can wear."""
     fit = [b for b in bases().values() if b['type'] == kind and not b['hidden'] and not SPECIAL.search(b['name']) and can_wear(b, level, have) and (sub is None or (b.get('subtype') or '') == sub)]
     if not fit and sub and '/' in sub: return best_base(kind, level, have, sub.split('/')[0])  # mixed bases start a little later
-    return max(fit, key=lambda b: (defence(b), b['level']), default=None)
+    return max(fit, key=lambda b: (defence(b), b['level'], b['name']), default=None)
 
 
 def weapon_bases(it, level, have):
@@ -87,7 +87,7 @@ def weapon_bases(it, level, have):
     now = base_of(it); kind = weapon_type(now)
     if not kind or not dps(now): return []
     fit = [b for b in bases().values() if weapon_type(b) == kind and not b['hidden'] and not SPECIAL.search(b['name']) and b['level'] <= level + 1 and can_wear(dict(b, level=0), level, have) and dps(b) > 1.03 * dps(now)]
-    return sorted(((b, round(100 * (dps(b) / dps(now) - 1))) for b in fit), key=lambda x: -x[1])
+    return sorted(((b, round(100 * (dps(b) / dps(now) - 1))) for b in fit), key=lambda x: (-x[1], x[0]['name']))
 
 
 def category(slot, c):

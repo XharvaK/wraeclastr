@@ -33,7 +33,7 @@ def rows(sql, *args):
 
 
 def _tree():
-    at = os.stat(core.DB).st_mtime_ns if os.path.exists(core.DB) else connect()
+    at = core.stamp(core.DB) or connect()
     if _kept.get('at') != at:
         nodes, adj = {}, defaultdict(set)
         for i, name, stats, notable, keystone, mastery, socket, attribute, quest, asc, asc_id, start, lock, x, y, other, choices in rows('SELECT * FROM nodes'):

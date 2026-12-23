@@ -47,6 +47,7 @@ def main():
     script = os.path.normpath(os.path.join(ROOT, 'tools', TOOLS[what] + '.py'))
     exe = sys.executable if what == 'setup' else python()
     env = dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONUTF8='1')
+    if os.name != 'nt': os.execve(exe, [exe, script, *sys.argv[2:]], env)  # one process, so whoever stops a watcher really stops it
     try: return subprocess.call([exe, script, *sys.argv[2:]], env=env)
     except KeyboardInterrupt: return 130
 
