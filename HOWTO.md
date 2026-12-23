@@ -107,6 +107,7 @@ Areas far above the character's level belong to another character and do not cou
 
 - "15% reduced" of something is "-15% increased" there: a most, on a number below zero.
 - Some lines have a twin with the same words on other items ("increased Attack Speed" of a weapon and of gloves). Sorting only works by the one that is really there. Path of Building's modifiers say which one rolls where.
+- The search only asks for what the character can wear: level and Attributes (`req_filters`), one travel passive included. What asks for nothing is found as well.
 - When a piece holds up several Attributes at once, the search asks how many of them it has to carry. Otherwise most of what is read cannot be worn.
 - The list of lines comes from Path of Building. Only when a word is not in there the market is asked for its own, once a day at most.
 - `lines()` in `tools/character.py` is the only place that reads the lines of an item, whatever the game calls their kind.

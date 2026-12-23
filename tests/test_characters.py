@@ -90,7 +90,7 @@ def test_hunt(reports, kind):
 def test_hunt_for_a_line(reports, kind):
     """A caster and a wand, minions and Spirit on a body armour, a quiver, boots against slows: the wish is looked for where that item has it."""
     h = reports[kind]['wish']; card = h['cards'][0]
-    assert [k['name'] for k in h['cards']] == ['Find 1'] and h['broke'].get('too high a level'), 'the one with the wish that can be worn'
+    assert [k['name'] for k in h['cards']] == ['Find 1'] and not any('id3' in x[1] for x in h['calls']), 'the one with the wish that can be worn, the other one is not even read'
     asked = [s for x in h['calls'] if x[0] == 'POST' for g in x[2]['query']['stats'] for s in g['filters']]
     assert any(s['id'].startswith('explicit.stat_') for s in asked) and 'spirit' not in str([x[2]['query']['filters'].get('equipment_filters') for x in h['calls'] if x[0] == 'POST'])
     wish = dict(sorceress='45% more Spell Damage', witch='48 Spirit', ranger='250 to Accuracy Rating', warrior='22% reduced Slowing Potency of Debuffs on You')[kind]

@@ -155,6 +155,18 @@ def test_several_attributes_at_once(m, at, monkeypatch):
     assert s('POST', '/x', m.hunt.query(dict(category='accessory.ring', ask=100), C, least))['result'] == ['id3', 'id4']
 
 
+def test_only_what_can_be_worn_is_asked_for(m):
+    """A Witch gets no plate armour to read, and still what asks for no Attribute at all."""
+    c, _ = needy(m); chest = next(i for i in c['equipment'] if i['inventoryId'] == 'BodyArmour'); before = m.totals.numbers(c, 'Witch', 3)
+    can = m.hunt.can_carry(c, 'Witch', 3, before, chest); have = before['attributes'][0]['have']
+    assert have['Strength'] <= can['str'] <= have['Strength'] + 10 and set(can) == {'str', 'dex', 'int'}
+    plate = m.gear.best_base('Body Armour', 60, dict(Str=300, Dex=0, Int=0), 'Armour')['name']; assert m.gear.needs(m.gear.bases()[plate])['Str'] > can['str']
+    make = lambda n, base, **more: m.stall.listing(n, 'armour.chest', base, 'BodyArmour', ('+48 to Spirit',), **more)
+    stock = [make(1, plate), make(2, chest['baseType']), make(3, chest['baseType'], requirements=[]), make(4, chest['baseType'], requirements=[m.characters.pretend.prop('Level', 99)])]
+    body = m.hunt.query(dict(category='armour.chest', ask=100, can=can), c, {'spirit': 40})
+    assert m.stall.Stall(*stock)('POST', '/x', body)['result'] == ['id2', 'id3']
+
+
 # ---------- reading an item ----------
 
 def test_every_line_of_an_item_counts(m):

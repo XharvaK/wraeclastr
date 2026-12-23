@@ -206,11 +206,18 @@ def floors(c, cls, act, before, worn, slot, category):
     return {k: x for k, x in out.items() if x > 0 and (isinstance(k, tuple) or where(k, category))}
 
 
+def can_carry(c, cls, act, before, worn):
+    """The most of each Attribute an item may ask for, one travel passive included. Without it most of what is read has the wrong base: of 60 body
+    armours for a Witch 45 wanted Strength or Dexterity. The market also finds what asks for nothing."""
+    off = totals.numbers({**c, 'equipment': [x for x in c.get('equipment') or [] if x is not worn]}, cls, act)
+    return {k.lower(): max(totals.least(before, a), totals.least(off, a)) + ONE_NODE for k, a in totals.SHORT.items()} if any(s['have'] for s in before['attributes']) else {}
+
+
 def query(spec, c, least, sort=None):
     """One search. least: {word: the least of it, or (words): how many of them there have to be}. sort: the word to have the most of first,
     without it the cheapest first."""
     f = {'type_filters': {'filters': {'category': {'option': spec['category']}}}, 'trade_filters': {'filters': {'price': {'max': spec['ask']}}},  # no currency named: every one of them, counted in Exalted by the market
-         'req_filters': {'filters': {'lvl': {'max': c['level'], **({'min': spec['min_level']} if spec.get('min_level') else {})}}}}
+         'req_filters': {'filters': {'lvl': {'max': c['level'], **({'min': spec['min_level']} if spec.get('min_level') else {})}, **{k: {'max': n} for k, n in spec.get('can', {}).items()}}}}
     printed, stats, by = {}, [{'type': 'and', 'filters': []}], {None: {'price': 'asc'}}
     for k, v in least.items():
         if isinstance(k, tuple):
@@ -355,6 +362,7 @@ def hunt(spec=None):
     before = totals.numbers(c, cls, ahead); slot, category = gear.SLOTS[spec['slot']][0], spec['category']
     worn = next((x for x in (c.get('jewels') if slot == 'PassiveJewels' else c.get('equipment')) or [] if x.get('inventoryId') == slot), None)
     spec['want'] = spec['want'] or [w for w in wishes(c, slot, before) if where(w, category)] or ['life']
+    spec['can'] = can_carry(c, cls, ahead, before, worn)
     least = {**({} if spec.get('unique') else floors(c, cls, ahead, before, worn, slot, category)), **spec['must']}
     found, total, every, asked = gather(spec, c, least, worn)
     rated, broke = [], collections.Counter()

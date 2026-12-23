@@ -87,6 +87,8 @@ class Stall:
         if 'category' in kind and kind['category']['option'] != x['category'] or 'type' in q and q['type'] != it['baseType'] or 'name' in q and q['name'] != it['name']: return False
         if 'option' in f['trade_filters']['price'] and f['trade_filters']['price']['option'] != price['currency'] or not within(price['amount'], {k: v for k, v in f['trade_filters']['price'].items() if k != 'option'}): return False
         if not all(within(printed(it, k), v) for k, v in f.get('equipment_filters', {}).items()): return False
+        asks = {r['name'].lower().replace('level', 'lvl'): int(r['values'][0][0]) for r in it['requirements']}
+        if not all(within(asks.get(k, 0), v) for k, v in f.get('req_filters', {}).items()): return False  # what asks for nothing is found as well
         for g in q['stats']:
             hits = [within(number(it, s['id']), s.get('value', {})) for s in g['filters']]
             if g['type'] not in ('and', 'count'): raise AssertionError('the site refuses that without a login: Query is too complex')
