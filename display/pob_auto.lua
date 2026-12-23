@@ -6,8 +6,9 @@
 -- WRAECLASTR_AUTO is the folder for the two text files below. With WRAECLASTR_HIDDEN=1 nobody sees it (display/hidden.py): then it loads
 -- no pictures, never saves anything but a renewed login, and closes when the page asks or has been gone for five minutes.
 --
--- want.txt    written by the page:    alive, every, character, request, quit  (one key=value per line)
--- status.txt  written by this script: beat, state, note, last_try, last_ok
+-- want.txt    written by the page:    alive, every, character, request, characters, login, quit  (one key=value per line)
+-- status.txt  written by this script: beat, state, busy, note, and when it last tried and did an import, a list, a login
+-- login.txt   written by this script: the address where the player logs in. sync.py takes it away at once and opens it in their browser
 --
 -- Windows hands this file to Path of Building as an argument. On Linux it stands as Launch.lua in a folder of links to the real one,
 -- where the real Launch.lua is called Launch_pob.lua (display/hidden.py makes that folder).
@@ -26,6 +27,27 @@ if HIDDEN then
 	function image:SetLoadingPriority() end
 	function image:ImageSize() return 1, 1 end
 	DrawImage, DrawImageQuad = function() end, function() end
+
+	-- The login. Path of Building waits for the answer of the website in a script of its own and opens the browser itself. From here nobody
+	-- would see that browser, so the address goes to the page or to setup, and nothing about it into the clipboard or a log.
+	function OpenURL(url)
+		if not url:find("^https://www%.pathofexile%.com/oauth/authorize%?") then return end
+		local f = io.open(AUTO .. "login.txt", "w")
+		if f then f:write(url, "\n") f:close() end
+	end
+	function Copy() end
+	function SetForeground() end
+	local print = ConPrintf
+	function ConPrintf(fmt, ...)
+		local ok, text = pcall(string.format, fmt, ...)
+		if ok and not text:lower():find("oauth") then print("%s", text) end
+	end
+	local launchSub = LaunchSubScript
+	function LaunchSubScript(text, ...)
+		-- One minute is short for somebody who has to find a password first.
+		if text:find("OAuth", 1, true) and text:find("socket", 1, true) then text = text:gsub("os%.time%(%) %+ 60", "os.time() + 300", 1) end
+		return launchSub(text, ...)
+	end
 end
 
 if WINDOWS then
@@ -64,8 +86,10 @@ local startedAt = os.time()
 
 local MIN_GAP = 20 -- seconds between two downloads, whoever asks
 local nextTick, nextBeat = 0, 0
-local lastTry, lastOk, lastRequest, renewFails = 0, 0, os.time(), 0
-local busySince
+local lastTry, lastOk, renewFails = 0, 0, 0
+local lastList, lastListOk, lastSign, lastSignOk = 0, 0, 0, 0
+local heard = { request = startedAt - 1, characters = startedAt - 1, login = startedAt - 1 } -- the last wish of each kind that was taken up
+local busySince, signing
 local state, note = "starting", ""
 
 local function readWant()
@@ -85,40 +109,46 @@ local function tell(newState, newNote)
 	state, note = newState or state, newNote or (newState and "" or note)
 	local f = io.open(AUTO .. "status.txt", "w")
 	if f then
-		f:write(string.format("beat=%d\nstate=%s\nnote=%s\nlast_try=%d\nlast_ok=%d\n", os.time(), state, (note:gsub("[\r\n]+", " ")), lastTry, lastOk))
+		f:write(string.format("beat=%d\nstate=%s\nbusy=%d\nnote=%s\nlast_try=%d\nlast_ok=%d\nlast_list=%d\nlast_list_ok=%d\nlast_sign=%d\nlast_sign_ok=%d\n",
+			os.time(), state, busySince and 1 or 0, (note:gsub("[\r\n]+", " ")), lastTry, lastOk, lastList, lastListOk, lastSign, lastSignOk))
 		f:close()
 	end
 	nextBeat = GetTime() + 5000
 end
 
-local function download(main, name)
-	main.api:DownloadCharacter("poe2", name, function(body, errMsg, updateSettings)
+-- As after a click on its own button: Path of Building writes the login into its own settings.
+local function keepLogin(main)
+	main.lastToken, main.lastRefreshToken, main.tokenExpiry = main.api.authToken, main.api.refreshToken, main.api.tokenExpiry
+	main:SaveSettings()
+end
+
+local function ready()
+	local main = launch.main
+	if not main.api then
+		main.api = new("PoEAPI"):PoEAPI(main.lastToken, main.lastRefreshToken, main.tokenExpiry)
+	end
+	return main, main.api.authToken and main.api.refreshToken
+end
+
+-- download(callback) asks the server of the game for a character or for the list of them, done() notes the time when that worked.
+local function fetch(download, done)
+	local main, login = ready()
+	if not login then
+		return tell("login", "Path of Building needs you to log in once")
+	end
+	busySince = os.time()
+	local function answer(body, errMsg, updateSettings)
 		busySince = nil
-		if updateSettings then
-			main.lastToken, main.lastRefreshToken, main.tokenExpiry = main.api.authToken, main.api.refreshToken, main.api.tokenExpiry
-			main:SaveSettings()
-		end
+		if updateSettings then keepLogin(main) end
 		if errMsg == main.api.ERROR_NO_AUTH then
 			tell("login", "Path of Building needs you to log in again")
 		elseif errMsg then
 			tell("error", tostring(errMsg))
 		else
-			lastOk = os.time()
+			done()
 			tell("ok")
 		end
-	end)
-end
-
-local function import(name)
-	local main = launch.main
-	if not main.api then
-		main.api = new("PoEAPI"):PoEAPI(main.lastToken, main.lastRefreshToken, main.tokenExpiry)
 	end
-	lastTry = os.time()
-	if not (main.api.authToken and main.api.refreshToken) then
-		return tell("login", "Path of Building needs you to log in once")
-	end
-	busySince = os.time()
 	-- Renew an old login first. Its own download forgets the login when this fails, even if only the internet was down.
 	main.api:ValidateAuth(function(valid, renewed)
 		if not valid then
@@ -129,11 +159,40 @@ local function import(name)
 			return tell("error", "could not renew the login, trying again")
 		end
 		renewFails = 0
-		if renewed then
-			main.lastToken, main.lastRefreshToken, main.tokenExpiry = main.api.authToken, main.api.refreshToken, main.api.tokenExpiry
-			main:SaveSettings()
+		if renewed then keepLogin(main) end
+		download(main.api, answer)
+	end)
+end
+
+local function import(name)
+	lastTry = os.time()
+	fetch(function(api, answer) api:DownloadCharacter("poe2", name, answer) end, function() lastOk = os.time() end)
+end
+
+local function list()
+	lastList = os.time()
+	fetch(function(api, answer) api:DownloadCharacterList("poe2", answer) end, function() lastListOk = os.time() end)
+end
+
+-- The player signs in on the website of the game. Path of Building forgets its old login when that fails, so a good one is left alone.
+local function signIn()
+	local main, login = ready()
+	lastSign = os.time()
+	if login and state ~= "login" then
+		lastSignOk = os.time()
+		return tell()
+	end
+	signing = os.time()
+	tell("signing", "waiting for the login on the website of the game")
+	main.api:FetchAuthToken(function(_, errMsg)
+		signing = nil
+		if main.api.authToken and main.api.refreshToken then
+			keepLogin(main)
+			lastSignOk, renewFails = os.time(), 0
+			tell("ok")
+		else
+			tell("login", errMsg and "the login did not work: " .. tostring(errMsg) or "the login did not work")
 		end
-		download(main, name)
 	end)
 end
 
@@ -143,7 +202,13 @@ local function tick()
 		busySince = nil
 		tell("error", "no answer from the game server")
 	end
+	if signing and now - signing > 330 then
+		signing = nil
+		tell("login", "nobody logged in")
+	end
 	local want = readWant()
+	local function wish(kind) return type(want[kind]) == "number" and want[kind] > heard[kind] end
+	local name = want.character and want.character ~= "" and tostring(want.character)
 	if HIDDEN and not busySince and ((tonumber(want.quit) or 0) > startedAt or now - math.max(tonumber(want.alive) or 0, startedAt) > 300) then
 		tell("off", "closed")
 		return Exit()
@@ -151,10 +216,17 @@ local function tick()
 	local every = tonumber(want.every) or 300
 	-- On the clock (minute 0, 5, 10 and so on), so the coach can look exactly one minute later.
 	local due = type(want.alive) == "number" and now - want.alive < 90 and math.floor(now / every) > math.floor(lastTry / every)
-	local asked = type(want.request) == "number" and want.request > lastRequest
-	if not busySince and (due or asked) and now - lastTry >= MIN_GAP and want.character then
-		if asked then lastRequest = want.request end
-		import(tostring(want.character))
+	if busySince or signing then
+		if GetTime() >= nextBeat then tell() end
+	elseif wish("login") then
+		heard.login = want.login
+		signIn()
+	elseif wish("characters") then
+		heard.characters = want.characters
+		list()
+	elseif name and (due or wish("request")) and now - lastTry >= MIN_GAP then
+		if wish("request") then heard.request = want.request end
+		import(name)
 	elseif GetTime() >= nextBeat then
 		tell()
 	end
@@ -218,7 +290,7 @@ function launch:OnFrame()
 		nextTick = GetTime() + 1000
 		local ok, err = pcall(tick)
 		if not ok then
-			busySince = nil
+			busySince, signing = nil, nil
 			pcall(tell, "error", tostring(err))
 		end
 	end

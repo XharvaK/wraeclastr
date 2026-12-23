@@ -101,20 +101,25 @@ def write_text(path, text):
 def write_json(path, value, **how): write_text(path, json.dumps(value, ensure_ascii=False, **how))
 
 
+def grab(path):
+    """The open file while nobody else holds it, None when somebody does. The system holds the lock, so it is gone the moment its program is,
+    however that ended."""
+    f = open(path, 'a+b'); f.seek(0)
+    try:
+        if WINDOWS: import msvcrt; msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else: import fcntl; fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return f
+    except OSError: f.close()
+
+
 @contextlib.contextmanager
 def only_one(what, wait=100):
-    """The page and a coach may want the same slow thing at once: the second waits, and then finds it done. After that time it goes ahead anyway.
-    The system holds the lock, so it is gone the moment its program is, however that ended."""
+    """The page and a coach may want the same slow thing at once: the second waits, and then finds it done. After that time it goes ahead anyway."""
     end = time.time() + wait; os.makedirs(AUTO, exist_ok=True)
-    with open(os.path.join(AUTO, what + '.lock'), 'a+b') as f:
-        while time.time() < end:
-            f.seek(0)
-            try:
-                if WINDOWS: import msvcrt; msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
-                else: import fcntl; fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except OSError: time.sleep(.3)
-        yield
+    while not (held := grab(os.path.join(AUTO, what + '.lock'))) and time.time() < end: time.sleep(.3)
+    try: yield
+    finally:
+        if held: held.close()
 
 
 # ---------- the two TOML files ----------

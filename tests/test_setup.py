@@ -61,17 +61,14 @@ LIST = [dict(id='a', name='Testus', realm='poe2', **{'class': 'Titan'}, league='
 @pytest.fixture
 def asked(data, tmp_path, monkeypatch):
     """Setup's question about the character, with somebody who types and a Path of Building that answers with the list."""
-    import characters, core, setup
+    import characters, core, login, setup
     path = tmp_path / 'answer.json'; path.write_text(json.dumps(characters.made('warrior')), encoding='utf-8')
     monkeypatch.setattr(core, 'answers', lambda: str(path)); monkeypatch.setattr(core, 'character', lambda: '')
-    opened = []
-
-    def open_pob(s): opened.append(1); path.write_text(json.dumps(dict(characters=LIST)), encoding='utf-8')
-    monkeypatch.setattr(setup, 'open_pob', open_pob)
+    fetched = []; monkeypatch.setattr(login, 'characters', lambda *_: fetched.append(1) or path.write_text(json.dumps(dict(characters=LIST)), encoding='utf-8') and '')
 
     def go(*typed):
         said = iter(typed); monkeypatch.setattr('builtins.input', lambda *_: next(said))
-        return setup.who({}), len(opened)
+        return setup.who({}, lambda: ''), len(fetched)
     return go
 
 

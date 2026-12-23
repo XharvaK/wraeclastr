@@ -1,19 +1,22 @@
-"""Path of Building without a window, for the automatic import. Only display/server.py uses it.
+"""Path of Building as a service in the background: the only place that starts, watches and ends it. Nothing here ever opens a window of it.
 
-It is the real program with the player's own login and one timer more (pob_auto.lua). Opened by hand, Path of Building is not touched by any
-of this.
+It is the real program with the player's own login and one timer more (pob_auto.lua). The page keeps one running for the imports, setup and
+coach.py login borrow it for a minute. One rule: never two for the same folder, because they would share one login. When the player opens
+Path of Building by hand, or another tool runs it from this folder, ours steps aside and comes back after.
   Windows: on a desktop of its own that no screen shows, so it has no window and no taskbar button and can never take the focus from the
-           game. When the page ends, for whatever reason, Windows closes it too.
-  Linux:   the native port (rusty-path-of-building) in a virtual screen (Xvfb), started from a folder of links to the real one. NOT TESTED
-           on a real PC yet. When it does not answer, the page says so and imports go by hand.
+           game. When the program that started it ends, for whatever reason, Windows closes it too.
+  Linux:   the native port (rusty-path-of-building) in a virtual screen (Xvfb), started from a folder of links to the real one. A small
+           keeper stands beside it and ends it when the program that started it is gone. NOT TESTED on a real PC yet. When it does not
+           answer, the page says so and imports go by hand.
 """
-import glob, os, shutil, signal, subprocess, sys, time
+import contextlib, glob, hashlib, os, shutil, signal, subprocess, sys, tempfile, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
-import core  # noqa: E402
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'tools')]
+import core, pc, sync  # noqa: E402
 
 TIMER = os.path.join(HERE, 'pob_auto.lua')
+TAKEN = 'Path of Building is open already'
 
 
 def program():
@@ -29,25 +32,63 @@ def linux_command():
     return [found, 'poe2'] if found else []
 
 
+def command():
+    """What the service runs: the program and its arguments."""
+    return [program(), TIMER] if core.WINDOWS else ['xvfb-run', '-a', '-s', '-screen 0 1280x720x24', *linux_command()]
+
+
 def why_not():
-    """'' when the automatic import can run here, or what is missing."""
+    """'' when Path of Building can run without a window here, or what is missing."""
     if not os.path.exists(core.pob_file('Launch.lua')): return 'Path of Building is not set up yet'
     if core.WINDOWS: return '' if program() else 'the folder of Path of Building has no program in it, only its files'
     if not linux_command(): return 'the automatic import needs rusty-path-of-building as an ordinary program (the Flatpak cannot do it)'
     return '' if shutil.which('Xvfb') and shutil.which('xvfb-run') else 'the automatic import needs Xvfb (the package is called xvfb or xorg-server-xvfb)'
 
 
+def others(ours=0):
+    """Does a Path of Building run from this folder that is not ours? The player's own, or that of another tool."""
+    if core.WINDOWS: return bool(program()) and any(pid != ours for pid in pc.running(program()))
+    for pid, line in pc.programs():
+        if 'rusty-path-of-building' not in line.split(' ')[0] and 'rusty-path-of-building poe2' not in line: continue
+        try:
+            if not ours or os.getsid(pid) != ours: return True  # ours runs in a session of its own
+        except OSError: pass
+    return False
+
+
+def lock_file():
+    """One for each folder of Path of Building, wherever the page or setup was started from."""
+    return os.path.join(tempfile.gettempdir(), f"wraeclastr-{hashlib.sha256(os.path.normcase(os.path.realpath(core.pob_folder())).encode()).hexdigest()[:16]}.lock")
+
+
 def environment(): return dict(os.environ, WRAECLASTR_AUTO=core.AUTO, WRAECLASTR_HIDDEN='1')
 
 
 class Common:
+    def __init__(self): self.process = self.held = None; self.pid = self.since = 0
+
+    def start(self):
+        """True when it runs. False when somebody else runs one from this folder."""
+        if self.running(): return True
+        self.held = self.held or core.grab(lock_file())
+        if not self.held or others(): self.let_go(); return False
+        line = command(); sys.audit('wraeclastr.start', line)  # the tests listen to this
+        try: self.launch(line)
+        except Exception: self.let_go(); raise
+        self.since = time.time()
+        return True
+
+    def let_go(self):
+        if self.held: self.held.close(); self.held = None
+
     def stop(self, ask, wait=6):
         """ask() tells Path of Building to close by itself, which it does between two downloads. Only when it does not listen it is ended."""
-        if not self.running(): return
-        ask()
-        end = time.time() + wait
-        while self.running() and time.time() < end: time.sleep(0.2)
-        if self.running(): self.end()
+        if self.running():
+            ask()
+            end = time.time() + wait
+            while self.running() and time.time() < end: time.sleep(0.2)
+            if self.running(): self.end()
+        self.let_go()
 
 
 if core.WINDOWS:
@@ -70,33 +111,32 @@ if core.WINDOWS:
     k32.CreateJobObjectW.restype = H; k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
     k32.SetInformationJobObject.argtypes = [H, ctypes.c_int, ctypes.c_void_p, D]
     k32.AssignProcessToJobObject.argtypes = [H, H]
-    k32.WaitForSingleObject.argtypes = [H, D]; k32.TerminateProcess.argtypes = [H, wintypes.UINT]; k32.CloseHandle.argtypes = [H]
+    k32.WaitForSingleObject.argtypes = [H, D]; k32.TerminateProcess.argtypes = [H, wintypes.UINT]; k32.CloseHandle.argtypes = [H]; k32.ResumeThread.argtypes = [H]
     k32.CreateProcessW.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, ctypes.c_void_p, ctypes.c_void_p, wintypes.BOOL, D, ctypes.c_void_p, wintypes.LPCWSTR, ctypes.POINTER(STARTUP), ctypes.POINTER(PROCESS)]
     u32.CreateDesktopW.restype = H; u32.CreateDesktopW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, ctypes.c_void_p, D, D, ctypes.c_void_p]
 
     class Hidden(Common):
-        def __init__(self): self.process = self.desktop = self.job = None; self.pid = self.since = 0
+        desktop = job = None
 
         def running(self): return bool(self.process) and k32.WaitForSingleObject(self.process, 0) == 258  # still going
 
-        def start(self):
-            if self.running(): return
+        def launch(self, line):
             self.desktop = self.desktop or u32.CreateDesktopW(DESKTOP, None, None, 0, 0x10000000, None)
             if not self.desktop: raise ctypes.WinError(ctypes.get_last_error())
             if not self.job:
                 self.job, limits = k32.CreateJobObjectW(None, None), LIMITS(flags=0x2000)  # closing the job closes Path of Building
                 if not k32.SetInformationJobObject(self.job, 9, ctypes.byref(limits), ctypes.sizeof(limits)): raise ctypes.WinError(ctypes.get_last_error())
-            s, p, exe = STARTUP(desktop=DESKTOP), PROCESS(), program()
+            s, p = STARTUP(desktop=DESKTOP), PROCESS()
             s.cb = ctypes.sizeof(s)
-            line = ctypes.create_unicode_buffer(f'"{exe}" "{TIMER}"')
             block = ctypes.create_unicode_buffer(''.join(f'{k}={v}\0' for k, v in sorted(environment().items(), key=lambda x: x[0].upper())) + '\0')
-            if not k32.CreateProcessW(exe, line, None, None, False, 0x4000 | 0x400, block, core.pob_folder(), ctypes.byref(s), ctypes.byref(p)): raise ctypes.WinError(ctypes.get_last_error())  # below normal priority
-            k32.AssignProcessToJobObject(self.job, p.process)
+            # below normal priority, no console, and it waits with its first step until it belongs to the job
+            if not k32.CreateProcessW(line[0], ctypes.create_unicode_buffer(subprocess.list2cmdline(line)), None, None, False, 0x4000 | 0x400 | 0x8000000 | 0x4, block, core.pob_folder(), ctypes.byref(s), ctypes.byref(p)): raise ctypes.WinError(ctypes.get_last_error())
+            k32.AssignProcessToJobObject(self.job, p.process); k32.ResumeThread(p.thread)
             k32.CloseHandle(p.thread)
             if self.process: k32.CloseHandle(self.process)
-            self.process, self.pid, self.since = p.process, p.pid, time.time()
+            self.process, self.pid = p.process, p.pid
 
-        def end(self): k32.TerminateProcess(self.process, 0)
+        def end(self): k32.TerminateProcess(self.process, 0); k32.WaitForSingleObject(self.process, 5000)
 else:
     def links(folder):
         """A folder that looks like Path of Building's own, with the timer in front: its settings, its login and its import file stay the real ones."""
@@ -108,18 +148,56 @@ else:
         shutil.copyfile(TIMER, os.path.join(folder, 'Launch.lua'))
         return folder
 
-    class Hidden(Common):
-        def __init__(self): self.process = None; self.pid = self.since = 0
+    def keep(line):
+        """The keeper. Its input is a pipe that only the starting program holds: when that one is gone, however it ended, the pipe closes."""
+        signal.signal(signal.SIGTERM, lambda *_: None)  # it goes when its child has gone
+        child = subprocess.Popen(line, stdin=subprocess.DEVNULL)
 
+        def watch():
+            sys.stdin.buffer.read(); os.killpg(0, signal.SIGTERM); time.sleep(4); os.killpg(0, signal.SIGKILL)
+        threading.Thread(target=watch, daemon=True).start()
+        return child.wait()
+
+    class Hidden(Common):
         def running(self): return bool(self.process) and self.process.poll() is None
 
-        def start(self):
-            if self.running(): return
+        def launch(self, line):
             env = dict(environment(), WINIT_UNIX_BACKEND='x11'); env.pop('WAYLAND_DISPLAY', None)
             with open(os.path.join(core.AUTO, 'timer.log'), 'w', encoding='utf-8') as log:
-                self.process = subprocess.Popen(['xvfb-run', '-a', '-s', '-screen 0 1280x720x24', *linux_command()], cwd=links(os.path.join(core.DATA, 'timer')), env=env, stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
-            self.pid, self.since = self.process.pid, time.time()
+                self.process = subprocess.Popen([sys.executable, os.path.abspath(__file__), '--keep', *line], cwd=links(os.path.join(core.DATA, 'timer')), env=env, stdout=log, stderr=log, stdin=subprocess.PIPE, start_new_session=True)
+            self.pid = self.process.pid
 
         def end(self):
-            try: os.killpg(self.process.pid, signal.SIGTERM)  # the virtual screen goes with it
-            except ProcessLookupError: pass
+            for how in (signal.SIGTERM, signal.SIGKILL):
+                try: os.killpg(self.pid, how)  # the virtual screen goes with it
+                except ProcessLookupError: return
+                with contextlib.suppress(subprocess.TimeoutExpired): self.process.wait(4); return
+
+
+@contextlib.contextmanager
+def borrowed(patience=90):
+    """For a job outside the page. Gives a function: call it when Path of Building is needed, it says '' or why that does not work here. It uses the
+    one of the page when that runs, otherwise one of its own that ends with the block."""
+    mine, known = Hidden(), []
+
+    def start():
+        if why := why_not(): return why
+        if not mine.running() and sync.status()['state'] not in ('off', 'manual'): return ''  # the page has one
+        sync.display_is_open()
+        if not mine.start(): return TAKEN
+        end = time.time() + patience
+        while mine.running() and time.time() < end:
+            s = sync.status()
+            if s['beat'] >= int(mine.since) and s['state'] not in ('off', 'manual'): return ''
+            time.sleep(.25)
+        said = sync.last_words(mine.since)
+        return f"Path of Building does not answer without a window here{f' ({said})' if said else ''}"
+
+    def once():
+        if known[-1:] in ([], [TAKEN]): known.append(start())  # that one may have been closed since
+        return known[-1]
+    try: yield once
+    finally: mine.stop(sync.ask_quit)
+
+
+if __name__ == '__main__' and sys.argv[1:2] == ['--keep']: sys.exit(keep(sys.argv[2:]))

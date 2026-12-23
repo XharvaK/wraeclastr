@@ -44,7 +44,7 @@ def version():
 
 
 HELLO = f'wraeclastr {version()}'
-lock = threading.Lock()
+lock, signing = threading.Lock(), threading.Lock()
 engine, stop = hidden.Hidden(), threading.Event()
 cache = dict(stamp=None, body=b'', last_ask=time.time(), page='')
 
@@ -67,7 +67,7 @@ def state():
     """Rebuilt when the import, the plan, the market cards or a status changed."""
     with lock:
         cache['last_ask'] = time.time()
-        snaps, a = imports.snapshots(), sync.status(); mine = pc.pob_open(engine.pid)
+        snaps, a = imports.snapshots(), sync.status(); mine = hidden.others(engine.pid)
         stamp = (mtime(core.answers()), mtime(core.PLAN) + mtime(core.PROFILE) + mtime(core.SETTINGS), mtime(now.MARKET) + mtime(now.MAPCARD), mtime(now.CLOSED) + mtime(now.AWAY) + mtime(engine_.STATS), snaps[-1] if snaps else '',
                  a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER), mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.STATE) + mtime(prices.FILE))
         if stamp != cache['stamp']:
@@ -113,6 +113,17 @@ def search_market(key):
         except Exception as e: log(f'market: {type(e).__name__}: {e}'); tell('The market search failed. Try again in a few minutes.')
     tell(f"Looking for a better {line['hunt']['slot']}", True)
     threading.Thread(target=go, daemon=True).start()
+
+
+def log_in():
+    """The button "Log in": the browser of the player opens on this PC, Path of Building waits for the answer. One at a time."""
+    if sync.status()['state'] != 'login' or not signing.acquire(blocking=False): return
+    try:
+        why = sync.sign_in(pc.open_link)
+        if why: log(f'the login: {why}')
+        else: sync.ask_soon()
+    except Exception as e: log(f'the login: {type(e).__name__}: {e}')
+    finally: signing.release()
 
 
 def look_at_filter():
@@ -164,7 +175,7 @@ def put_away(key):
 # ---------- who may ask what ----------
 
 TREE = {'tree/tree.json': 'application/json', **{f'tree/{n}.webp': 'image/webp' for n in ('icons', 'glows', 'frames', 'hero', 'medals')}}  # made by tools/tree_art.py
-POST = re.compile(r"(?:act/([1-7])|open/([1-3])|(close|pob|quit|filter)|(away|hunt)/([\w%.:~!*()'-]{1,400})|step/(\d{1,2}))")
+POST = re.compile(r"(?:act/([1-7])|open/([1-3])|(close|pob|login|quit|filter)|(away|hunt)/([\w%.:~!*()'-]{1,400})|step/(\d{1,2}))")
 
 
 def phone_on():
@@ -220,11 +231,12 @@ class Handler(BaseHTTPRequestHandler):
         if not who: return self.drop()
         if self.headers.get('X-Display') != '1': return self.reply(403)  # the header keeps other websites from pressing buttons here
         m = POST.fullmatch(who[0])
-        if not m or who[1] and (m[2] or m[3] in ('quit', 'pob')): return self.reply(404)  # those three are for this PC
+        if not m or who[1] and (m[2] or m[3] in ('quit', 'pob', 'login')): return self.reply(404)  # those four are for this PC
         try:
             if m[3] == 'quit': stop.set(); return self.reply(200, b'{}')  # a newer page takes over
             if m[3] == 'pob':
-                if not pc.pob_open(engine.pid) and sync.automatic(): engine.start()
+                if sync.automatic(): engine.start()
+            elif m[3] == 'login': threading.Thread(target=log_in, daemon=True).start()
             else:
                 with lock:
                     if m[1]: set_act(int(m[1]))
@@ -245,10 +257,10 @@ class Handler(BaseHTTPRequestHandler):
 # ---------- while the page is open ----------
 
 def keep_syncing(turn):
-    """Keep the hidden Path of Building running and step aside for the player's own. turn remembers when to try again."""
+    """Keep the hidden Path of Building running and step aside for any other of the same folder. turn remembers when to try again."""
     if not sync.automatic(): return
-    if pc.pob_open(engine.pid):
-        if engine.running(): log('Path of Building was opened by hand, so the hidden one closes'); engine.stop(sync.ask_quit)
+    if hidden.others(engine.pid):
+        if engine.running(): log('Another Path of Building was opened from this folder, so the hidden one closes'); engine.stop(sync.ask_quit)
     elif engine.running():
         if time.time() - engine.since > ANSWERS and sync.status()['state'] == 'off':  # it runs, but the timer inside never spoke
             engine.stop(sync.ask_quit); turn['silent'] += 1
@@ -259,7 +271,7 @@ def keep_syncing(turn):
         turn['again'] = time.time() + 60
         why = hidden.why_not()
         if why: sync.give_up(why); return log(f'imports go by hand: {why}')
-        engine.start(); log('started Path of Building without a window')
+        if engine.start(): log('started Path of Building without a window')
 
 
 def keep_going():

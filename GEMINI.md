@@ -65,7 +65,7 @@ Run `coach.py now`. It fetches the character when it can, then says in a few lin
 Add `--show` with `road`, `skills`, `gear`, `slots`, `notables`, `todo`, `changes` or `all`. Never ask for something `NOW.md`, `HANDOFF.md` or a screenshot
 already answers, and never add up resistances, Spirit or Attributes by hand: the numbers are there.
 
-When it says that imports go by hand, ask for one click in Path of Building only when the answer depends on something new.
+When it says that imports go by hand, ask for one click in Path of Building only when the answer depends on something new. When it says that the import needs a login, tell the player once: "Log in" on the page, on GGG's own website.
 
 If something changed, react to that first, in one line, like someone who saw it happen: what the player did and what it does for them. Then answer the question. If nothing
 changed, do not mention it.

@@ -54,7 +54,7 @@ def pobs(): return [p for p in _unique(p for p in pob_places() if p and os.path.
 
 
 def pob_command(folder=''):
-    """How to open Path of Building with a window: a list for subprocess. [] when nothing here can."""
+    """How Path of Building is started: a list for display/hidden.py, the only one that does. [] when nothing here can."""
     if core.WINDOWS: return next(([p] for p in sorted(glob.glob(os.path.join(folder, 'Path of Building*.exe')))), [])
     if FLATPAK in folder and shutil.which('flatpak'): return ['flatpak', 'run', FLATPAK, 'poe2']
     if own := shutil.which('rusty-path-of-building'): return [own, 'poe2']

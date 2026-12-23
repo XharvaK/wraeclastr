@@ -4,7 +4,7 @@
 
 Without WRAECLASTR_POB the tests that need the engine are skipped, unless CI is set: there they have to run.
 """
-import glob, hashlib, json, os, subprocess, sys
+import glob, hashlib, json, os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -14,6 +14,19 @@ DATA = os.environ.setdefault('WRAECLASTR_DATA', os.path.join(ROOT, '.pytest_cach
 os.environ.setdefault('WRAECLASTR_PLAYER', os.path.join(DATA, 'nobody'))  # never the player folder of whoever runs the tests
 sys.path[:0] = [HERE, ROOT, os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'display'), os.path.join(ROOT, 'db')]
 KINDS = ('sorceress', 'witch', 'ranger', 'warrior')
+GUARD = os.path.join(HERE, 'guard')
+NOTE = os.environ['WRAECLASTR_GUARD'] = os.path.join(tempfile.mkdtemp(prefix='wraeclastr-'), 'windows.txt')
+os.environ['PYTHONPATH'] = os.pathsep.join(filter(None, [GUARD, os.environ.get('PYTHONPATH')]))
+exec(compile(open(os.path.join(GUARD, 'sitecustomize.py'), encoding='utf-8').read(), 'guard', 'exec'), dict(__name__='guard'))  # and in this program
+
+
+@pytest.fixture(autouse=True)
+def no_window():
+    """Whatever wanted to open a window during a test makes it fail, also when nobody saw the error. See guard/sitecustomize.py."""
+    yield
+    if not os.path.exists(NOTE): return
+    with open(NOTE, encoding='utf-8') as f: said = f.read()
+    os.remove(NOTE); pytest.fail(f'this wanted to open a window:\n{said}')
 
 
 @pytest.fixture(scope='session')

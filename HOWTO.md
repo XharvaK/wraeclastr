@@ -46,11 +46,14 @@ acts in it (https://www.pathofexile.com/developer/docs). So:
 Path of Building writes every answer of the game's server into one file, `poe_api_response.json` in its folder. `imports.py` watches it and keeps an import only when it is a full one of the character
 that is played. Anything else is named and left alone.
 
-- **By itself** (`[pob] sync = "auto"`): while the page is open it runs Path of Building without a window (`display/hidden.py`) with a timer added (`display/pob_auto.lua`): every five minutes, and some seconds after a town, a level or a death.
-  No file of Path of Building is changed. It costs one or two percent of a processor core and about 650 MB of memory (measured in Windows). When the player opens Path of Building, the hidden one closes, because the two would share one login.
-- **By hand:** in Path of Building, `Import/Export Build`, choose the character, `Passive Tree and Jewels` or `Items and Skills`. One click is enough, both fetch everything. The page follows within seconds.
+- **By itself** (`[pob] sync = "auto"`): while the page is open, Path of Building runs in the background without a window, with a timer added (`display/pob_auto.lua`): every five minutes, and some seconds after a town, a level or a death.
+  No file of Path of Building is changed. It costs one or two percent of a processor core and about 650 MB of memory (measured in Windows). 
+- **One service, one place.** Only `display/hidden.py` starts, watches and ends Path of Building, and never with a window. The page keeps one running. Setup and `coach.py login` borrow that one, or start one for the minute they need it. Never two for the same folder,
+  because they would share one login: when the player opens it by hand, or another tool runs it from there, ours steps aside and comes back after. It ends with the page, also when the page crashes.
+- **By hand**, where that does not work or is not wanted: the player opens Path of Building, `Import/Export Build`, choose the character, `Passive Tree and Jewels` or `Items and Skills`. One click is enough, both fetch everything. The page follows within seconds.
 - The game's server runs behind the game: a level can take three to ten minutes to arrive. The log is faster, so the page shows a new level at once and the rest later.
-- **Login:** it lasts for weeks. When it ran out, the page says so: open Path of Building, `Authorize with Path of Exile`, close it.
+- **Login:** it lasts for weeks. When it ran out, the page has a button "Log in for the import", and `coach.py login` does the same. The browser of the player opens the website of the game, Path of Building waits up to five minutes for its answer and keeps the login in
+  its own settings. The address passes through `player/auto/login.txt` for a moment and is never logged. Run `coach.py login` only when the player is ready for a browser window. If it fails: open Path of Building, `Authorize with Path of Exile`, close it.
 
 ### In Linux
 
@@ -136,6 +139,7 @@ Areas far above the character's level belong to another character and do not cou
 |---|---|
 | "Setup has not run here yet" | `coach.py setup` |
 | The page says "Start the sync" | Click it. When nothing happens within a minute: `player/auto/display.log` |
+| "Path of Building is open, sync waits" | One runs from the same folder, with a window or without. When it is closed, the sync comes back by itself |
 | The act is wrong | It follows the game's log. Wrong log: `coach.py setup game`. Otherwise `"act": 3` in `plan.json` |
 | Levels and deaths do not show up | They are read from English log lines. With the game in another language only areas are seen |
 | "the last import was X, not Y" | Import the right character in Path of Building, or `coach.py setup character` |

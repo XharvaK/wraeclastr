@@ -62,7 +62,11 @@ def test_no_other_website_and_no_neighbour(page):
     assert ask(page, '/state.json', host=phone)[0] == 0, 'no answer without the secret'
     assert ask(page, '/wrong-secret-of-some-length/state.json', host=phone)[0] == 0
     assert ask(page, f'/{SECRET}/state.json', host=phone)[0] == 200
-    assert ask(page, f'/{SECRET}/quit', 'POST', host=phone)[0] == 404 and ask(page, f'/{SECRET}/pob', 'POST', host=phone)[0] == 404, 'a phone cannot start or stop programs'
+    assert ask(page, f'/{SECRET}/quit', 'POST', host=phone)[0] == 404 and ask(page, f'/{SECRET}/pob', 'POST', host=phone)[0] == 404 and ask(page, f'/{SECRET}/login', 'POST', host=phone)[0] == 404, 'a phone cannot start or stop programs or open a login'
+
+
+def test_the_login_button_without_need(page):
+    assert ask(page, '/login', 'POST')[0] == 200 and ask(page, '/login', 'POST', **{'X-Display': '0'})[0] == 403, 'nothing opens: conftest.py would see it'
 
 
 def test_buttons_need_the_header(page):

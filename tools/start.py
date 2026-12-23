@@ -19,7 +19,7 @@ What you do now, as the coach:
 1. Say hello in one or two lines: this is a coach for Path of Exile 2, and it needs a few minutes to get to know the player and the PC.
 2. Setup asks questions, so the player runs it in a terminal in this folder, not you:   {core.CMD.rsplit(' ', 1)[0]} setup.py
    (or a double click on setup.bat in Windows, ./setup.sh in Linux)
-3. While it runs, stay around for questions. It asks before every download, the login happens in Path of Building and nobody here sees it.
+3. While it runs, stay around for questions. It asks before every download. The login happens on the website of the game in their browser, and nobody here sees it.
 4. When the player says it is done, run  {core.CMD} start  again.'''
 
 

@@ -41,7 +41,7 @@ It takes five to ten minutes. It looks for the game, its log and Path of Buildin
 | NeverSink's loot filter | GitHub | about 2 MB |
 | A copy of the PoE 2 wiki, optional | poe2wiki.net | about 20 MB, 15 minutes in the background |
 
-Then you log in inside Path of Building, pick your character, and check how setup read your build. Run it again whenever you change your mind: `setup.bat`, or only a part, like `python setup.py display`. Another character comes in with `python setup.py character`, and `coach.py play "Name"` goes from one to the other. Each keeps its own notes, plan and imports.
+Then you log in on the website of the game, in your own browser, pick your character from the list, and check how setup read your build. Path of Building works in the background for all of that: **you never see a window of it.** Run it again whenever you change your mind: `setup.bat`, or only a part, like `python setup.py display`. Another character comes in with `python setup.py character`, and `coach.py play "Name"` goes from one to the other. Each keeps its own notes, plan and imports.
 
 ## Play
 
@@ -52,7 +52,8 @@ The page can be full screen on a second monitor, a small window that stays behin
 ## What you should know
 
 - **It never plays for you.** No key presses, no clicks in the game, no reading of its memory, no changed game files. It reads the text log the game writes, which Grinding Gear Games allows when you know about it. Now you do.
-- **Your login stays in Path of Building.** You log in there, on GGG's website. Nothing in this project opens the file where Path of Building keeps it.
+- **Your login stays in Path of Building.** You log in on GGG's website, in your own browser, and Path of Building keeps what comes back. Nothing in this project opens the file where it does, and the address of the login goes into your browser and nowhere else.
+- **Path of Building runs in the background, without a window.** It starts with the page and ends with it. Open your own whenever you like: the one in the background steps aside and comes back after.
 - **The market hunt is outside GGG's rules for tools.** It searches with the trade site's own address, which GGG does not offer to tools. It is slow on purpose, runs only when you click or ask, and never buys or writes to anybody. It is off until you switch it on in setup, and whether you do is up to you.
 - **What leaves your PC:** your AI assistant sees what the coach reads, so your character, your notes and your game's areas go to the company behind it, under your agreement with them. Path of Building talks to GGG's server for the import. If you switched the market
   hunt on, the trade site gets the searches. poe.ninja is asked for prices: when a loot filter is written for a trade league, for a hunt, and once a day in maps, together with the headlines of maxroll.gg. GitHub and the wiki get the downloads above. No request carries your name, account or character. Nothing is sent to the makers of this project, and there is no telemetry.
@@ -67,13 +68,13 @@ The page can be full screen on a second monitor, a small window that stays behin
 | The market hunt | Against a pretend market that judges a search like the real one, for casters, minions, bows and melee. And one real hunt on December 24, 2026: a body armour with Spirit for a made-up Witch, two finds with working links |
 | Setup | The same, from an empty folder to the finished notes. In Windows also with the real download of Path of Building |
 | The way it works with one real player | A private forerunner coaches one Monk in Windows. This version shares its ideas and many of its parts, but **nobody has played with it yet** |
-| The automatic import | On GitHub's computers, without a login: Path of Building starts without a window, the timer inside answers "log in once", and it closes again. In Windows and in Ubuntu, there with rusty-path-of-building 0.3.7 built with its own LuaJIT. A real import with this version has not happened yet, the forerunner does the same in Windows every five minutes |
+| The automatic import | On GitHub's computers, without a login: Path of Building starts without a window, says that it needs a login, prepares one up to the address for the browser, and closes again. In Windows and in Ubuntu, there with rusty-path-of-building 0.3.7 built with its own LuaJIT. **Nobody has logged in this way yet**, and a real import with this version has not happened. The forerunner imports in Windows every five minutes with the same timer |
 | The Linux port with a real login, the folders under Steam and Proton, a window on a Linux desktop | **Not tested.** Written from documentation. Setup shows what it found and lets you correct it |
 | The phone | Tested with a browser that pretends to be a phone, not with a real one |
 | Other classes than the four, and rare mechanics | The numbers are Path of Building's, so they should hold. If an advice sounds wrong, it may be: ask the coach for the number behind it |
 
-**If you are the first one in Linux**, these five things are worth a look, in this order: does setup find the game's log (it changes while you play), does Path of Building log in, does an import by hand reach the page,
-does the import come by itself after that, and does the page open where you want it. `player/auto/display.log` and `player/auto/timer.log` say what happened. Neither holds your login.
+**If you are the first one in Linux**, these five things are worth a look, in this order: does setup find the game's log (it changes while you play), does the login in your browser work (`coach.py login`), does the import come by itself after that,
+does an import by hand reach the page, and does the page open where you want it. `player/auto/display.log` and `player/auto/timer.log` say what happened. Neither holds your login.
 
 ## Commands
 
@@ -87,6 +88,7 @@ coach.py numbers            Life, resistances and the biggest hits you survive
 coach.py tree               which passives near your tree help most
 coach.py filter             the loot filter for this character
 coach.py share              a build code for a friend
+coach.py login              log in for the imports again, it lasts for weeks
 coach.py update             after an update of Path of Building
 ```
 

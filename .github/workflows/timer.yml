@@ -1,11 +1,12 @@
 # The two things that must not run on the PC of somebody who plays: a first setup that really downloads Path of Building, and the hidden Path
-# of Building with our timer. There is no login here, so the timer's answer has to be "log in once". A real import needs a player.
+# of Building with our timer. There is no login here, so the timer's answer has to be "log in once", and a login is tried up to the address that
+# a browser would open. The login itself and a real import need a player.
 name: timer
 
 on:
   push:
     branches: [main]
-    paths: [setup.py, setup.bat, requirements.txt, display/**, tools/sync.py, tools/finder.py, tests/timer.py, tests/play.py, .github/workflows/timer.yml]
+    paths: [setup.py, setup.bat, requirements.txt, display/**, tools/sync.py, tools/finder.py, tools/login.py, tests/timer.py, tests/play.py, .github/workflows/timer.yml]
   workflow_dispatch:
 
 permissions:

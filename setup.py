@@ -36,10 +36,16 @@ class Later(Exception):
 def title(text): say(f'\n--- {text} ' + '-' * max(3, 74 - len(text)))
 
 
+def given(key, question, default):
+    """What the file of --answers says. With "strict": true in it, a question that it does not know ends setup. null is the default."""
+    if answers.get('strict') and key not in answers: sys.exit(f'The file with the answers says nothing about "{key}": {question}')
+    return default if answers.get(key) is None else answers[key]
+
+
 def ask(key, question, default='', valid=None):
     """A line of text. Enter takes the default."""
     while True:
-        if answers is not None: got = str(answers.get(key, default)); say(f'{question} {got}')
+        if answers is not None: got = str(given(key, question, default)); say(f'{question} {got}')
         else:
             try: got = input(f'{question}' + (f' [{default}] ' if default not in ('', None) else ' ')).strip() or str(default or '')
             except EOFError: sys.exit('\nSetup needs somebody who answers its questions. Run it in a terminal.')
@@ -50,7 +56,7 @@ def ask(key, question, default='', valid=None):
 
 
 def yes(key, question, default=True):
-    if answers is not None: got = answers.get(key, default); say(f"{question} {'yes' if got else 'no'}"); return got in (True, 'yes', 'y', 'true')
+    if answers is not None: got = given(key, question, default) in (True, 'yes', 'y', 'true'); say(f"{question} {'yes' if got else 'no'}"); return got
     while True:
         got = ask(key, f"{question} ({'Y/n' if default else 'y/N'})").lower()
         if not got: return default
@@ -209,15 +215,6 @@ def data(s):
     say('Ready.')
 
 
-def open_pob(s):
-    import pc
-    if pc.pob_open(): return True
-    command = s['pob']['start'] or finder.pob_command(s['pob']['folder'])
-    if not command: say('Please open Path of Building yourself.'); return False
-    if yes('open_pob', 'Shall I open Path of Building now?'): subprocess.Popen(command, cwd=s['pob']['folder'] if core.WINDOWS else None, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **({} if core.WINDOWS else dict(start_new_session=True)))
-    return True
-
-
 def wait_for(what, minutes, done):
     """done() until it says something. Ctrl+C leaves."""
     say(f'{what} (I am watching. Ctrl+C to stop)'); end = time.time() + minutes * 60
@@ -240,33 +237,69 @@ def in_file(path):
 def about(c): return f"{c['name']}, level {c['level']} {re.sub(r'[0-9]+[a-z]?$', '', c['cls'])}, {c['league']}"
 
 
-def who(s):
-    """The name of the character to coach, picked by the player from what Path of Building got from the game's server. Never a guess."""
-    path = core.answers(); kind, seen = in_file(path); now = core.character(); wish = (answers or {}).get('character')
+def by_hand(why, steps, what, done):
+    """Where Path of Building cannot work in the background, the player opens it. Setup never does. What done() found, or None."""
+    say(f"\nThis goes by hand, because {why}. Please open Path of Building yourself:\n{steps}\nClose it when setup says it has what it needs.")
+    return wait_for(what, 15, done) if answers is None else None
+
+
+LOG_IN = '  1. Click "New", then "Import/Export Build" at the top left.\n  2. The first time: click "Authorize with Path of Exile" and allow it in your browser. That is the website of the game, and nobody here sees it.'
+
+
+def who(s, start):
+    """The name of the character to coach, picked by the player from what Path of Building got from the game's server. Never a guess.
+    start() brings Path of Building up in the background and says '' or why it cannot."""
+    import login
+    path = core.answers(); kind, seen = in_file(path); now = core.character(); wish = (answers or {}).get('character'); again = f"Go on later with:  {core.CMD.replace('coach.py', 'setup.py')} character"
     if kind == 'one' and (wish == seen['name'] or not wish and yes('this_character', f"The last import in Path of Building is {about(seen)}. Is that the one?", seen['name'] == now or not now)): return seen['name']
     if kind != 'list':
-        say('\nNow Path of Building fetches your characters. You log in there, on the website of the game, and nobody here sees it:\n  1. In Path of Building, click "New", then "Import/Export Build" at the top left.\n  2. The first time: click "Authorize with Path of Exile" and allow it in your browser.\n  3. Click "Start". Your characters appear.')
-        open_pob(s); before = core.read_json(path, None)
-        def listed():
-            k, x = in_file(path)
-            return (k, x) if k == 'list' or k == 'one' and core.read_json(path, None) != before else None
-        got = wait_for('Waiting for the list of your characters...', 15, listed) if answers is None else None
-        if not got: raise Later(f"Path of Building has not fetched a character yet. When you have logged in there, go on with:  {core.CMD.replace('coach.py', 'setup.py')} character")
-        kind, seen = got
-        if kind == 'one': return seen['name'] if yes('this_character', f'That was {about(seen)}. Is that the one?') else who(s)
+        why = start() or login.characters(say, lambda: yes('login', 'Open it now?'))
+        if why:
+            before = core.read_json(path, None)
+
+            def listed():
+                k, x = in_file(path)
+                return (k, x) if k == 'list' or k == 'one' and core.read_json(path, None) != before else None
+            got = by_hand(why, LOG_IN, 'Waiting for the list of your characters...', listed)
+            if not got: raise Later(f'There is no list of your characters yet. {again}')
+            kind, seen = got
+            if kind == 'one': return seen['name'] if yes('this_character', f'That was {about(seen)}. Is that the one?') else who(s, start)
+        else: kind, seen = in_file(path)
+        if kind != 'list': raise Later(f'The account you logged in with has no character in Path of Exile 2. {again}')
     order = sorted(seen, key=lambda c: (c['name'] != now, -c['level']))
     return wish if wish in [c['name'] for c in order] else choose('character', 'Which character do you want to be coached?', {c['name']: about(c) for c in order}, now if now in [c['name'] for c in order] else None)
+
+
+def bring(s):
+    """The character that is coached from now on, and a full import of it in core.answers()."""
+    import hidden, imports, sync
+    path = core.answers()
+    with hidden.borrowed() as service:
+        said = []
+
+        def start():
+            if not said:
+                say('\nPath of Building asks the server of the game for your characters. It does that in the background, you will not see a window of it.')
+                said.append(yes('fetch', 'Go ahead?'))
+            if not said[0]: return 'you want it that way'
+            why = service()
+            if why != hidden.TAKEN or answers is not None: return why
+            wait_for('Path of Building is open right now, and two of them would share one login. Please close it, then I go on.', 10, lambda: not hidden.others())
+            return service()
+        name = who(s, start)
+        if not imports.why_not_usable(path, name): return name
+        say(f'\nNow {name}, with everything it wears and has learned.')
+        why = start() or sync.import_of(name)
+    if why and not by_hand('Path of Building needs a login first' if why == 'login' else why, f'{LOG_IN}\n  3. Choose {name} from the list and click "Passive Tree and Jewels".', f'Waiting for {name}...', lambda: not imports.why_not_usable(path, name)) or imports.why_not_usable(path, name):
+        raise Later(f"{name} was not imported yet: {imports.why_not_usable(path, name)}. Go on later with:  {core.CMD.replace('coach.py', 'setup.py')} character")
+    return name
 
 
 def character_part(s):
     title('Your character')
     if not s['pob']['folder'] or not os.path.exists(core.DB): raise Later('That needs Path of Building and the database first.')
     import acts, character, draft, gamelog, imports, now, roster
-    name = who(s); path = core.answers()
-    if imports.why_not_usable(path, name):
-        say(f'\nNow the import itself. In Path of Building, still in "Import/Export Build": choose {name} from the list and click "Passive Tree and Jewels".')
-        open_pob(s)
-        if answers is not None or not wait_for(f'Waiting for {name}...', 15, lambda: not imports.why_not_usable(path, name)): raise Later(f"{name} was not imported yet: {imports.why_not_usable(path, name)}. Go on later with:  {core.CMD.replace('coach.py', 'setup.py')} character")
+    name = bring(s); path = core.answers()
     c = character.load(path); say(f"\nThat is {name}, level {c['level']} {character.ascendancy_of(c) or character.class_of(c)}. I look at what it wears and does.")
     session = gamelog.session(); act = acts.current({}, c, session['stays'] if session else ()); was = core.character(); roster.take(name)
     old = core.profile() if core.character() else None
@@ -326,7 +359,7 @@ def sync_part(s):
     import hidden
     why = hidden.why_not()
     if why: s['pob']['sync'] = 'manual'; return say(f'Imports go by hand here: {why}.\nThat is one click in Path of Building ("Import/Export Build") whenever something changed, and the page follows within seconds.')
-    say('While the page is open, Path of Building can fetch your character by itself: every five minutes, after a level, a death and in town. It runs without a window, with the login you gave it, and closes with the page.' + ('' if core.WINDOWS else ' On Linux this is new and hardly tested. When it does not answer within two minutes, the page says so and imports go by hand.'))
+    say('While the page is open, Path of Building can fetch your character by itself: every five minutes, after a level, a death and in town. It runs in the background without a window, with the login you gave it, and ends with the page.' + ('' if core.WINDOWS else ' On Linux this is new and hardly tested. When it does not answer within two minutes, the page says so and imports go by hand.'))
     s['pob']['sync'] = 'auto' if yes('sync', 'Do that?', s['pob']['sync'] == 'auto') else 'manual'
 
 

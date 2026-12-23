@@ -22,6 +22,7 @@
   coach.py filter             the loot filter for this character
   coach.py share              a build code to paste into Path of Building or send to a friend
   coach.py sync               one import now
+  coach.py login              log in for the imports, on the website of the game in the player's browser
   coach.py profile            draft the build profile again from the last import (after a respec)
   coach.py update             after an update of Path of Building or a new patch
   coach.py prices, farm, log  what orbs are worth, what is worth picking up, what the game's log says
@@ -32,7 +33,7 @@ import os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TOOLS = {'start': 'start', 'now': 'now', 'hunt': 'hunt', 'waystone': 'waystone', 'db': 'reference', 'wiki': 'wiki', 'tree': 'tree_scan', 'worth': 'worth', 'numbers': 'engine', 'filter': 'loot_filter', 'share': 'share',
-         'sync': 'imports', 'profile': 'draft', 'update': 'update', 'art': 'tree_art', 'prices': 'prices', 'farm': 'farm', 'log': 'gamelog', 'characters': 'roster', 'play': 'roster', 'display': '../display/server', 'setup': '../setup'}
+         'sync': 'imports', 'login': 'login', 'profile': 'draft', 'update': 'update', 'art': 'tree_art', 'prices': 'prices', 'farm': 'farm', 'log': 'gamelog', 'characters': 'roster', 'play': 'roster', 'display': '../display/server', 'setup': '../setup'}
 
 
 def python():

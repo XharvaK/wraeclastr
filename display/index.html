@@ -229,7 +229,8 @@ function fresh(){
   put('here',inGame()?`<b>${esc(h.name)}</b>${h.town?'':`, area level ${h.level}, ${span(t-(h.began??h.since))}`}${!h.town&&h.deaths?`<em>${plural(h.deaths,'death')} here</em>`:''}`:S.session?'The game is not running':'');
   const late=t-S.import_time,a=S.auto.state; /* one failed try is nothing to see: the next one comes in minutes */
   const sync=S.pob==='open'&&a!=='manual'?'Path of Building is open, sync waits'
-    :a==='login'?'Open Path of Building, log in on its Import tab, close it'
+    :a==='login'?(PHONE?'The import needs a login, on your PC':'<button data-post="/login">Log in for the import</button>')
+    :a==='signing'?'Log in in your browser, on the website of the game'
     :a==='manual'?(inGame()&&late>1500?`Last import ${ago(S.import_time)}, one click in Path of Building`:'')
     :S.pob==='closed'?(PHONE?'':'<button data-post="/pob">Start the sync</button>')
     :inGame()&&late>780?`Last sync ${ago(S.import_time)}`:'';

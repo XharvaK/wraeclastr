@@ -10,12 +10,15 @@ Everything of that kind is in two small files that setup writes and you can read
 
 1. **It never acts in the game.** No key presses, no changed game files, no reading of the game's memory. It reads the log, which
    Grinding Gear Games allows when the player knows about it, and it writes a loot filter when you ask for one.
-2. **It never sees your login.** You log in inside Path of Building. No script opens the file where Path of Building keeps the login.
-3. **It ships nothing that belongs to others.** No game art, no Path of Building files, no wiki text, no database. Setup makes them
+2. **It never sees your login.** You log in on the website of the game, in your own browser, and Path of Building keeps the login. No script
+   opens the file where it does, and the address of the login goes into that browser and nowhere else.
+3. **Path of Building is a service in the background.** Nothing here opens a window of it, not even setup. One file starts it
+   (`display/hidden.py`), one runs at a time for a folder, and it ends with whoever started it. A window in front of a game costs a life.
+4. **It ships nothing that belongs to others.** No game art, no Path of Building files, no wiki text, no database. Setup makes them
    on your PC, from your own copy.
-4. **Numbers come from Path of Building's engine**, not from a table somebody typed for one build.
-5. **The campaign counts as much as the endgame.** Every tool asks "which act?" first.
-6. **Patch 1.0 only.** Early Access data is wrong in too many places.
+5. **Numbers come from Path of Building's engine**, not from a table somebody typed for one build.
+6. **The campaign counts as much as the endgame.** Every tool asks "which act?" first.
+7. **Patch 1.0 only.** Early Access data is wrong in too many places.
 
 ## Folders
 
@@ -150,7 +153,7 @@ One page, served to this PC only. Where it shows is a choice in setup:
 |---|---|---|
 | Engine, coach, hunt, filter, waystones, tables | same code | same code |
 | Path of Building | official, 1.0 data | `rusty-path-of-building` (MIT) or the Flatpak runs it. The engine only needs its files |
-| Sync by itself | Path of Building on a hidden desktop with a timer | tried with the same timer in a virtual screen when one is there, otherwise import by hand |
+| Sync by itself, list of characters, login | Path of Building on a desktop of its own that no screen shows, with a timer. A job object ends it with its owner | the same timer in a virtual screen when one is there, with a small keeper that ends it with its owner. Otherwise import by hand |
 | Game's log and filter folder | registry, Steam libraries, usual folders | Steam libraries (native and Flatpak), the Proton folder of app 2694490 |
 | Page | Edge or Chrome in app mode, or the default browser | Chromium, Chrome or the default browser |
 
@@ -166,7 +169,11 @@ you switch it off. It only searches after a click or a question, keeps far below
 
 The tests need no game and no login. Characters of several classes and acts are made up in `tests/characters.py`, among them a
 caster and a minion build. GitHub runs them on Windows and Ubuntu, with Path of Building's source fetched for the run. A second workflow
-builds the Linux port of Path of Building and checks that the timer inside it answers.
+builds the Linux port of Path of Building and checks on both systems that the real program answers without a window, and that a login gets as far
+as the address for the browser. In the other tests a small program stands in for it (`tests/fake_pob.py`).
+
+No test may open a window, because somebody may be playing on that PC. `tests/guard/` stops every program that would, in each Python a test
+starts, and the test fails.
 
 `tests/gate.py` is for whoever publishes a copy that grew out of a private one: it looks for private words in every file, every old version
 and every commit message. The list of words stays outside the repository.

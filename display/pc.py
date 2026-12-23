@@ -33,7 +33,28 @@ if core.WINDOWS:
         return out
 
     def game_open(): return any(title == 'Path of Exile 2' for _, title, _ in windows())
-    def pob_open(ours=0): return any(title.endswith('Path of Building (PoE2)') and kind in ('GLFW30', 'SimpleGraphic Console Class') for _, title, kind in windows())  # ours is on a desktop of its own, so it is never in this list
+
+    class ENTRY(ctypes.Structure):
+        _fields_ = [('size', wintypes.DWORD), ('usage', wintypes.DWORD), ('pid', wintypes.DWORD), ('heap', ctypes.c_size_t), ('module', wintypes.DWORD), ('threads', wintypes.DWORD), ('parent', wintypes.DWORD),
+                    ('base', wintypes.LONG), ('flags', wintypes.DWORD), ('name', wintypes.WCHAR * 260)]
+
+    def running(exe):
+        """The process numbers of a program, by its full path. On every desktop, with a window or without."""
+        k, out, e = ctypes.WinDLL('kernel32'), [], ENTRY(size=ctypes.sizeof(ENTRY)); same = lambda p: os.path.normcase(os.path.realpath(p))
+        k.CreateToolhelp32Snapshot.restype = k.OpenProcess.restype = wintypes.HANDLE
+        k.CloseHandle.argtypes = [wintypes.HANDLE]; k.Process32FirstW.argtypes = k.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(ENTRY)]
+        k.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+        all_ = k.CreateToolhelp32Snapshot(2, 0); more = k.Process32FirstW(all_, ctypes.byref(e))
+        while more:
+            if e.name.lower() == os.path.basename(exe).lower():
+                h, path, n = k.OpenProcess(0x1000, False, e.pid), ctypes.create_unicode_buffer(1000), wintypes.DWORD(1000)
+                known = h and k.QueryFullProcessImageNameW(h, 0, path, ctypes.byref(n))
+                if h: k.CloseHandle(h)
+                if not known or same(path.value) == same(exe): out.append(e.pid)  # one we may not look into counts, to be on the safe side
+            more = k.Process32NextW(all_, ctypes.byref(e))
+        k.CloseHandle(all_)
+        return out
+
     def our_window(): return next((h for h, title, kind in windows() if title.startswith(TITLE) and kind.startswith('Chrome_WidgetWin')), None)
 else:
     def programs():
@@ -47,16 +68,6 @@ else:
         return out
 
     def game_open(): return any('PathOfExile' in line and '.exe' in line for _, line in programs())
-
-    def pob_open(ours=0):
-        """The one the player opened. Ours runs in a session of its own."""
-        for pid, line in programs():
-            if 'rusty-path-of-building' not in line.split(' ')[0] and 'rusty-path-of-building poe2' not in line: continue
-            try:
-                if not ours or os.getsid(pid) != ours: return True
-            except OSError: pass
-        return False
-
     def our_window(): return any(BROWSER in line for _, line in programs())
 
 
