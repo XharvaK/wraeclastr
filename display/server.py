@@ -150,8 +150,8 @@ def open_card(n):
 
 
 def set_act(act):
-    plan = core.read_json(core.PLAN, None)
-    if isinstance(plan, dict): core.write_json(core.PLAN, {**plan, 'act': act}, indent=1)
+    plan = core.read_json(core.PLAN, None) if os.path.exists(core.PLAN) else {}
+    if isinstance(plan, dict): core.write_json(core.PLAN, {**plan, 'act': act}, indent=1)  # one with a typo in it is the coach's to mend
 
 
 def put_away(key):

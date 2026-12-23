@@ -38,14 +38,10 @@ def test_two_characters_one_after_the_other(place):
 
 
 def test_the_wrong_character_is_not_taken(place):
-    folder, run = place
-    before = (folder / 'build.toml').read_text(encoding='utf-8') if (folder / 'build.toml').exists() else ''
-    code, said = run('witch', 'character', this_character=False); wrong = run('ranger', 'character')[0]
-    assert wrong == 0
-    with open(folder.parent / 'said.json', encoding='utf-8') as f: d = json.load(f)
-    d['character'] = 'Somebody Else'; (folder.parent / 'said.json').write_text(json.dumps(d), encoding='utf-8')
-    r = subprocess.run([sys.executable, os.path.join(ROOT, 'setup.py'), '--go-on', 'character', '--answers', str(folder.parent / 'said.json')], capture_output=True, text=True, encoding='utf-8', env=dict(os.environ, WRAECLASTR_PLAYER=str(folder), PYTHONUTF8='1'), timeout=120)
-    assert r.returncode == 1 and 'Somebody Else' not in (folder / 'build.toml').read_text(encoding='utf-8'), r.stdout
+    """The player asks for one character, the last import is another one. Nothing may change."""
+    folder, run = place; profile = folder / 'build.toml'; before = profile.read_text(encoding='utf-8') if profile.exists() else ''
+    code, said = run('witch', 'character', character='Somebody Else')
+    assert code == 1 and (profile.read_text(encoding='utf-8') if profile.exists() else '') == before, said
 
 
 def test_somebody_who_types(place):

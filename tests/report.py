@@ -70,7 +70,8 @@ with part('filter'):
     except SystemExit as e: out['filter'] = dict(missing=str(e))
 with part('hunt'):
     core.write_json(prices.FILE, dict(at=9e12, league=prices.league(), divine=250, stack={}, uniques=[], missing=[]))
-    calls = market('Ring', 'Iron Ring', ('+45 to maximum Life', '+28% to Fire Resistance', '+25% to Lightning Resistance', '+20% to Cold Resistance'), ('+10 to maximum Mana',))
+    good = ('+45 to maximum Life', '+28% to Fire Resistance', '+25% to Lightning Resistance', '+20% to Cold Resistance') if act < core.ENDGAME else ('+118 to maximum Life', '+42% to Fire Resistance', '+41% to Lightning Resistance', '+40% to Cold Resistance')
+    calls = market('Ring', 'Iron Ring', good, ('+10 to maximum Mana',))
     f = hunt.hunt(dict(slot='ring')); out['hunt'] = dict(cards=f['cards'], note=f['note'], spec=f['spec'], calls=calls)
 with part('waystone'): out['waystone'] = said(waystone, 'Monsters deal 25% of Damage as Extra Lightning', 'Players have 20% less Recovery Rate of Life and Energy Shield', 'Something nobody has ever read', '--mods', '6', '--revives', '1')
 with part('tree'): out['tree'] = said(tree_scan, '--points', '4')

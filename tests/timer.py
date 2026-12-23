@@ -1,8 +1,9 @@
-"""Linux only: does the hidden Path of Building start with the timer, answer, and close again? Without a login the right answer is "login".
+"""Does the hidden Path of Building start with the timer, answer, and close again? Without a login the right answer is "login".
 
-    WRAECLASTR_POB=... python tests/linux_timer.py <empty folder>
+    WRAECLASTR_POB=... python tests/timer.py <empty folder>
 
-It needs rusty-path-of-building, Xvfb and any Vulkan driver, a software one is enough. .github/workflows/linux-timer.yml sets all that up.
+Not for a PC where somebody plays with the page open: two Paths of Building would share one login. In Linux it needs rusty-path-of-building,
+Xvfb and any Vulkan driver, a software one is enough. .github/workflows/timer.yml runs it on both systems.
 """
 import os, sys, time
 

@@ -48,10 +48,12 @@ jobs:
           path: pob
           key: pob-${{ env.POB }}-${{ runner.os }}
       - if: steps.pob.outputs.cache-hit != 'true'
+        env:
+          MSYS_NO_PATHCONV: '1' # or Git Bash turns the patterns into folders of Windows
         run: |
           git -c advice.detachedHead=false clone --quiet --depth 1 --filter=blob:none --sparse --branch "$POB" https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2 pob
           git -C pob sparse-checkout set --no-cone '/*' '!/*/' '/src/' '/runtime/lua/' '!/src/TreeData/0_*' '!/src/TreeData/legion' '!/src/Export/'
-          rm -rf pob/.git
+          rm -rf pob/.git && test -f pob/src/Launch.lua && test -f pob/src/TreeData/1_0/tree.json
       - run: python -m pip install --quiet -r wraeclastr/requirements.txt pytest
       - name: Where things are
         run: |

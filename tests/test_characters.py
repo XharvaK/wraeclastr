@@ -3,7 +3,7 @@ import re
 
 import pytest
 
-import characters
+import acts, characters
 from conftest import KINDS
 
 each = pytest.mark.parametrize('kind', KINDS)
@@ -82,7 +82,7 @@ def test_hunt(reports, kind):
     assert h['cards'][0]['link'].startswith('https://www.pathofexile.com/trade2/search/poe2/')
     search = h['calls'][0][2]['query']; price = search['filters']['trade_filters']['filters']['price']
     assert search['status']['option'] == 'securable', 'instant buyout only'
-    assert price['max'] <= (10 if characters.ACT[kind] < 7 else 1000), 'an act has a small budget'
+    assert price['max'] <= (3 * acts.BUDGET[characters.ACT[kind]] if characters.ACT[kind] < 7 else 1000), 'an act has a small budget'  # the act ahead counts
     assert all(method in ('GET', 'POST') and '/api/trade2/' in path for method, path, _ in h['calls'])
 
 

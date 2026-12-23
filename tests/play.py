@@ -53,8 +53,9 @@ def answers(kind, base, **more):
     os.makedirs(at('filters'), exist_ok=True)
     with open(at('answer.json'), 'w', encoding='utf-8') as f: json.dump(c, f)
     with open(at('Client.txt'), 'w', encoding='utf-8') as f: f.write(log_text(kind, c['character']['name'], 1.78e9))
-    said = dict(name='Sam', coach='codex', input='gamepad', clock_of_pc=False, time_zone='Europe/Paris', download_packages=True, pob_folder=os.environ['WRAECLASTR_POB'], pob_answers=at('answer.json'), log=at('Client.txt'),
-                filters=at('filters'), character=c['character']['name'], display='window', sync=False, market=False, install_filter=False, **more)
+    said = dict(name='Sam', coach='codex', input='gamepad', clock_of_pc=False, time_zone='Europe/Paris', download_packages=True, pob_answers=at('answer.json'), log=at('Client.txt'),
+                filters=at('filters'), character=c['character']['name'], display='window', sync=False, market=False, install_filter=False); said.update(more)
+    said.update(dict(pob_folder=os.environ['WRAECLASTR_POB']) if os.environ.get('WRAECLASTR_POB') else dict(download_pob=True))  # a PC that has nothing gets it from GitHub
     with open(at('said.json'), 'w', encoding='utf-8') as f: json.dump(said, f)
     return at('said.json')
 
