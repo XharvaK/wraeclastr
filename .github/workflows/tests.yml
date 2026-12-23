@@ -77,10 +77,22 @@ jobs:
           wait $characters || rest=1
           cat "$RUNNER_TEMP/characters.txt"
           exit ${rest:-0}
-      - name: Setup, the way a player runs it
+      - name: Answers for a first run, in a folder with a space
         working-directory: wraeclastr
         run: |
           "$PY" tests/play.py --answers ranger "$RUNNER_TEMP/first run"
-          export WRAECLASTR_PLAYER="$RUNNER_TEMP/first run/player"
-          if [ "$RUNNER_OS" = Windows ]; then cmd //c ".\\setup.bat --answers \"$(cygpath -w "$RUNNER_TEMP/first run/said.json")\" < NUL"; else ./setup.sh --answers "$RUNNER_TEMP/first run/said.json"; fi
-          test -d .venv && python coach.py now --show gear && git status --short | (! grep .)
+          echo "WRAECLASTR_PLAYER=$RUNNER_TEMP/first run/player" >> "$GITHUB_ENV"
+      - name: Setup, the way a player runs it (Windows)
+        if: runner.os == 'Windows'
+        working-directory: wraeclastr
+        shell: cmd
+        run: setup.bat --answers "%RUNNER_TEMP%\first run\said.json" < NUL
+      - name: Setup, the way a player runs it (Linux)
+        if: runner.os != 'Windows'
+        working-directory: wraeclastr
+        run: ./setup.sh --answers "$RUNNER_TEMP/first run/said.json"
+      - name: The coach's first look
+        working-directory: wraeclastr
+        run: |
+          test -d .venv && python coach.py now --show gear
+          test -z "$(git status --short)"

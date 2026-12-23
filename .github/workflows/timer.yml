@@ -24,21 +24,23 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
-      - name: First setup on a PC that has nothing, with the download of Path of Building
+      - name: Answers of somebody who has nothing yet
         shell: bash
-        env:
-          WRAECLASTR_PLAYER: ${{ runner.temp }}/player
-          PYTHONUTF8: '1'
         run: |
-          said="$(cygpath -w "$RUNNER_TEMP/first run/said.json")"
+          echo "WRAECLASTR_PLAYER=$RUNNER_TEMP/player" >> "$GITHUB_ENV"
+          echo "PYTHONUTF8=1" >> "$GITHUB_ENV"
           python tests/play.py --answers witch "$RUNNER_TEMP/first run"
-          cmd //c ".\\setup.bat packages you pob data --answers \"$said\" < NUL"
-          python tests/play.py --answers witch "$RUNNER_TEMP/first run"
-          cmd //c ".\\setup.bat --answers \"$said\" < NUL"
+      - name: First parts of setup, with the download of Path of Building
+        shell: cmd
+        run: setup.bat packages you pob data --answers "%RUNNER_TEMP%\first run\said.json" < NUL
+      - name: Now a character can be made up
+        shell: bash
+        run: python tests/play.py --answers witch "$RUNNER_TEMP/first run"
+      - name: The whole setup
+        shell: cmd
+        run: setup.bat --answers "%RUNNER_TEMP%\first run\said.json" < NUL
       - name: Does the timer answer
         shell: bash
-        env:
-          PYTHONUTF8: '1'
         run: |
           export WRAECLASTR_POB="$(.venv/Scripts/python -c 'import sys; sys.path.insert(0, "tools"); import finder; print(finder.MINE)')"
           .venv/Scripts/python tests/timer.py "$RUNNER_TEMP/timer"
