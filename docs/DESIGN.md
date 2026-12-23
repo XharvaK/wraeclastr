@@ -18,7 +18,7 @@ Everything of that kind is in two small files that setup writes and you can read
    on your PC, from your own copy.
 5. **Numbers come from Path of Building's engine**, not from a table somebody typed for one build.
 6. **The campaign counts as much as the endgame.** Every tool asks "which act?" first.
-7. **Patch 1.0 only.** Early Access data is wrong in too many places.
+7. **1.0 and later, never Early Access.** The old data is wrong in too many places, also when it would fill a gap after a patch.
 
 ## Folders
 
@@ -152,13 +152,26 @@ One page, served to this PC only. Where it shows is a choice in setup:
 | | Windows | Linux |
 |---|---|---|
 | Engine, coach, hunt, filter, waystones, tables | same code | same code |
-| Path of Building | official, 1.0 data | `rusty-path-of-building` (MIT) or the Flatpak runs it. The engine only needs its files |
+| Path of Building | official, data from 1.0 on | `rusty-path-of-building` (MIT) or the Flatpak runs it. The engine only needs its files |
 | Sync by itself, list of characters, login | Path of Building on a desktop of its own that no screen shows, with a timer. A job object ends it with its owner | the same timer in a virtual screen when one is there, with a small keeper that ends it with its owner. Otherwise import by hand |
 | Game's log and filter folder | registry, Steam libraries, usual folders | Steam libraries (native and Flatpak), the Proton folder of app 2694490 |
 | Page | Edge or Chrome in app mode, or the default browser | Chromium, Chrome or the default browser |
 
 When a system cannot do something, the page and the coach say so and the manual way still works: import in Path of Building, and
 everything follows within seconds.
+
+## Patch day
+
+A patch changes the game some days before Path of Building knows it. So the coach does three things in this order: it reads the official notes, says once what they
+mean for each character, and keeps working with the old data while saying that it is old.
+
+- **Noticing costs nothing.** Steam's own file has a build number, the game's log has a line. Both are read when something is read anyway.
+- **A program matches the names, the coach judges the hits.** Names stand in the notes for other things too: 1.0.1 has dozens of ascendancy passives in a list about a
+  single unique. The program marks what looks alike and says why, and never hides it.
+- **Only the official notes.** GGG's page is empty for a script, so the coach reads it with its browser. Without the notes there is no brief.
+- **One brief for each patch**, remembered on the PC and not in a chat, because the next coach may be another one.
+- **Numbers before and after.** Every character is counted when the notes come in and again when Path of Building knows the patch, with the same import. Only what really moved gets a second brief.
+- **Path of Building is only changed where setup put it**, after one question that `settings.toml` remembers.
 
 ## The market
 

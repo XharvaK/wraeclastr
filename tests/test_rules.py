@@ -98,6 +98,7 @@ def touch(path): os.makedirs(os.path.dirname(path), exist_ok=True); open(path, '
 
 
 def test_linux_proton_and_a_second_drive(tmp_path, monkeypatch):
+    monkeypatch.delenv('WRAECLASTR_STEAM', raising=False)
     home, drive = tmp_path / 'home', tmp_path / 'games'
     monkeypatch.setattr(core, 'WINDOWS', False); monkeypatch.setattr(finder, 'HOME', str(home)); monkeypatch.delenv('WINEPREFIX', raising=False)
     steam = home / '.local/share/Steam/steamapps'; os.makedirs(steam)

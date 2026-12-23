@@ -12,6 +12,7 @@ import pytest
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 DATA = os.environ.setdefault('WRAECLASTR_DATA', os.path.join(ROOT, '.pytest_cache', 'wraeclastr'))
 os.environ.setdefault('WRAECLASTR_PLAYER', os.path.join(DATA, 'nobody'))  # never the player folder of whoever runs the tests
+os.environ['WRAECLASTR_STEAM'] = ''  # nor the Steam of this PC
 sys.path[:0] = [HERE, ROOT, os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'display'), os.path.join(ROOT, 'db')]
 KINDS = ('sorceress', 'witch', 'ranger', 'warrior')
 GUARD = os.path.join(HERE, 'guard')

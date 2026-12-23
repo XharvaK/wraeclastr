@@ -15,7 +15,7 @@ Facts come from the import and the game's log. Choices (next passives, goals, me
 import argparse, json, math, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'display')]
 import acts, character, core, engine, farm, gamelog, gear as gearing, imports, reference, roster, slots, sync, todo, totals, worth  # noqa: E402
 from core import clock, read_json, write_json  # noqa: E402
 from totals import SHORT  # noqa: E402
@@ -24,6 +24,7 @@ _auto = lambda name: core.Mine('auto', name)
 SEEN = _auto('coach_seen.json')
 GOOD_PLAN = _auto('plan_last_good.json')
 WATCH = _auto('watch.json')
+PATCH = os.path.join(core.DATA, 'patch.json')  # patch.py writes it, one for all characters
 SAID = _auto('said.json')
 CLOSED = _auto('closed.json')
 MARKET = _auto('market.json')      # what the last hunt found
@@ -150,7 +151,9 @@ def board(plan, gear):
     k = read_json(MAPCARD, {})
     if k.get('lines') and k.get('id') not in closed and time.time() - k.get('at', 0) < 1500: return dict(kind='focus', id=k['id'], title=k['title'], lines=k['lines'][:7])
     f = plan.get('focus')
-    if not isinstance(f, dict) or not f.get('title'): return None
+    if not isinstance(f, dict) or not f.get('title'):
+        p = read_json(PATCH, {}).get('card') or {}  # the short version of a patch brief, for the rest of the evening
+        return dict(kind='focus', id=p['id'], title=p['title'], lines=p['lines'][:7]) if p.get('lines') and p['id'] not in closed and time.time() - p.get('at', 0) < 3 * 3600 else None
     if f.get('steps'):  # one step at a time, with a Done button
         key, all_ = 'steps:' + str(f['title']), [x if isinstance(x, dict) else dict(do=str(x)) for x in f['steps']]
         n = read_json(STEPS, {}); n = n.get('done', 0) if n.get('id') == key else 0
@@ -554,6 +557,8 @@ def watch():
         if imports.newest() and time.time() - looked >= 60:
             looked = time.time(); found = news()
             if found: return print(ring(*found) + '\n' + AGAIN)
+            import patch, pc  # the log was read just now, so this costs one small file of Steam
+            if told := patch.ring(gamelog.session(), pc.game_open()): return print(told + '\n' + AGAIN)
         time.sleep(5)
     print('Nothing happened for 12 hours. End your turn without writing a message.')
 

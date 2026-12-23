@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The reference database for patch 1.0: passives with the names of each class, ways through the tree, gems, supports, bases.
+"""The reference database, 1.0 and later: passives with the names of each class, ways through the tree, gems, supports, bases.
 
   coach.py db search "Wind Blast" [--kind skill|support|node|base|unique|area] [--class Witch]
   coach.py db supports "Raise Zombie" [--max-tier 3]     every support that fits, by Path of Building's own rules

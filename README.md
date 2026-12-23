@@ -47,6 +47,8 @@ Then you log in on the website of the game, in your own browser, pick your chara
 
 Start the game, open this folder with your AI assistant, say hi. That is all. The coach opens the page by itself.
 
+After a patch of the game the coach reads the official notes, tells you once what they mean for each of your characters, and brings its data up to date.
+
 The page can be full screen on a second monitor, a small window that stays behind the game, or on your phone. With one monitor, set the game to windowed fullscreen, or use the phone.
 
 ## What you should know
@@ -66,6 +68,7 @@ The page can be full screen on a second monitor, a small window that stays behin
 |---|---|
 | The numbers, the page, waystones, filter, hunt, build profile | Tested by themselves with four made-up characters: a caster in Act 1, a minion build in Act 3, a bow in Act 5, a melee build in maps. In Windows and Ubuntu, with every change. The page is drawn at the size of a TV and of a phone and measured |
 | The market hunt | Against a pretend market that judges a search like the real one, for casters, minions, bows and melee. And one real hunt on December 24, 2026: a body armour with Spirit for a made-up Witch, two finds with working links |
+| Patch day | With made-up notes, updates and downloads, and with the real notes of 1.0.1 against a made-up character. **No new Path of Building came out since**, so the step after that is only tried with a pretend one |
 | Setup | The same, from an empty folder to the finished notes. In Windows also with the real download of Path of Building |
 | The way it works with one real player | A private forerunner coaches one Monk in Windows. This version shares its ideas and many of its parts, but **nobody has played with it yet** |
 | The automatic import | On GitHub's computers, without a login: Path of Building starts without a window, says that it needs a login, prepares one up to the address for the browser, and closes again. In Windows and in Ubuntu, there with rusty-path-of-building 0.3.7 built with its own LuaJIT. **Nobody has logged in this way yet**, and a real import with this version has not happened. The forerunner imports in Windows every five minutes with the same timer |
@@ -89,6 +92,7 @@ coach.py tree               which passives near your tree help most
 coach.py filter             the loot filter for this character
 coach.py share              a build code for a friend
 coach.py login              log in for the imports again, it lasts for weeks
+coach.py patch              after a patch of the game: where it stands
 coach.py update             after an update of Path of Building
 ```
 

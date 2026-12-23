@@ -45,7 +45,7 @@ def why_not():
     return '' if shutil.which('Xvfb') and shutil.which('xvfb-run') else 'the automatic import needs Xvfb (the package is called xvfb or xorg-server-xvfb)'
 
 
-def others(ours=0):
+def foreign(ours=0):
     """Does a Path of Building run from this folder that is not ours? The player's own, or that of another tool."""
     if core.WINDOWS: return bool(program()) and any(pid != ours for pid in pc.running(program()))
     for pid, line in pc.programs():
@@ -59,6 +59,34 @@ def others(ours=0):
 def lock_file():
     """One for each folder of Path of Building, wherever the page or setup was started from."""
     return os.path.join(tempfile.gettempdir(), f"wraeclastr-{hashlib.sha256(os.path.normcase(os.path.realpath(core.pob_folder())).encode()).hexdigest()[:16]}.lock")
+
+
+def pause_file(): return lock_file()[:-5] + '.pause'
+
+
+def paused():
+    """Is that folder just getting a new version? Ten minutes at most, in case whoever did it never came back."""
+    try: return time.time() - os.path.getmtime(pause_file()) < 600
+    except OSError: return False
+
+
+def others(ours=0):
+    """Does the folder belong to somebody else now?"""
+    return paused() or foreign(ours)
+
+
+@contextlib.contextmanager
+def aside(patience=40):
+    """For a new version of Path of Building: the hidden one closes, wherever it was started from, and stays away until the block is over.
+    Gives '' or why that does not work now."""
+    with open(pause_file(), 'w'): pass
+    held, end = None, time.time() + patience
+    try:
+        while not ((held := held or core.grab(lock_file())) and not foreign()) and time.time() < end: time.sleep(.5)
+        yield '' if held and not foreign() else TAKEN
+    finally:
+        with contextlib.suppress(OSError): os.remove(pause_file())
+        if held: held.close()
 
 
 def environment(): return dict(os.environ, WRAECLASTR_AUTO=core.AUTO, WRAECLASTR_HIDDEN='1')

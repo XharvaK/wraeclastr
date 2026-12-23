@@ -132,6 +132,7 @@ SETTINGS_SHAPE = {
             'input': ('keyboard', 'gamepad or keyboard: the coach words steps for it'),
             'playing': ('', 'the character that is coached now, exactly as in the game. "coach.py play" switches')},
     'pob': {'folder': ('', 'the folder of Path of Building for PoE2 that holds Launch.lua'),
+            'update': ('', 'yes or no: may the coach fetch a new version after a patch? Only for the copy that setup downloaded. Empty: nobody asked yet'),
             'start': ([], 'the command that opens Path of Building, when it is not simply its .exe'),
             'answers': ('', 'where it saves an import. Empty: found by itself'),
             'sync': ('auto', 'auto: imports every five minutes while the page is open. manual: you press Import')},
@@ -293,7 +294,11 @@ def pob_version():
     except (OSError, StopIteration): return ''
 
 
-def tree_version(): return '1_0'
+def tree_version():
+    """The newest passive tree this Path of Building has. The ones from before 1.0 are Early Access, so they never count."""
+    try: there = [tuple(map(int, m)) for x in os.listdir(pob_file('TreeData')) for m in re.findall(r'^(\d+)_(\d+)$', x) if os.path.exists(pob_file('TreeData', x, 'tree.json'))]
+    except OSError: there = []
+    return '{}_{}'.format(*max([t for t in there if t >= (1, 0)], default=(1, 0)))
 
 
 def answers():

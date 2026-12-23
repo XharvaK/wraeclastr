@@ -10,25 +10,19 @@ Parts: packages, you, pob, game, data, character, display, sync, market, filter,
 It asks before every download and says where it comes from and how big it is. The login happens inside Path of Building, and nothing here ever
 sees it. For tests and for a coach that has asked the questions already:  --answers file.json  holds {"name of the question": "answer"}.
 """
-import argparse, hashlib, json, os, re, secrets, shutil, subprocess, sys, time, urllib.request, zipfile
+import argparse, json, os, re, secrets, shutil, subprocess, sys, time
 
 if sys.version_info < (3, 11): sys.exit(f'Wraeclastr needs Python 3.11 or newer, this is {sys.version.split()[0]}. Get one from https://www.python.org/downloads/ or from your Linux distribution.')
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'display'), os.path.join(ROOT, 'db')]
-import core, finder  # noqa: E402
+import core, fetch_pob, finder  # noqa: E402
+from fetch_pob import Later, size  # noqa: E402
 
 PARTS = ('packages', 'you', 'pob', 'game', 'data', 'character', 'display', 'sync', 'market', 'filter', 'wiki', 'coach')
 VENV = os.path.join(ROOT, '.venv')
 COACHES = {'claude-code': 'Claude Code', 'codex': 'Codex', 'gemini': 'Gemini CLI', 'antigravity': 'Antigravity', 'other': 'another one'}
-POB_SITE = 'https://api.github.com/repos/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/latest'
-POB_PAGE = 'https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases'
-AGENT = {'User-Agent': 'wraeclastr/1.0'}
 say = core.say
 answers = None  # {} when somebody answered beforehand
-
-
-class Later(Exception):
-    """This part cannot be finished now. The text says why and what to do. The other parts go on."""
 
 
 # ---------- asking ----------
@@ -73,7 +67,6 @@ def choose(key, question, options, default=None):
     return got if got in values else values[int(got) - 1]
 
 
-def size(n): return f'{n / 1e6:.0f} MB' if n >= 1e6 else f'{max(n // 1000, 1)} KB'
 
 
 # ---------- the parts ----------
@@ -118,43 +111,11 @@ def you(s):
         s['you']['time_zone'] = ask('time_zone', 'Your time zone, like Europe/Paris?', zone or finder.time_zone(), real)
 
 
-def fetch(url, dest, total, digest=''):
-    """A big file, with progress. One that broke off goes on where it stopped. The checksum decides whether it is used."""
-    part = dest + '.part'; have = os.path.getsize(part) if os.path.exists(part) else 0
-    if have >= total > 0: os.remove(part); have = 0
-    r = urllib.request.urlopen(urllib.request.Request(url, headers=dict(AGENT, **({'Range': f'bytes={have}-'} if have else {}))), timeout=60)
-    if have and r.status != 206: have = 0
-    shown = time.time()
-    with r, open(part, 'ab' if have else 'wb') as f:
-        while chunk := r.read(1 << 20):
-            f.write(chunk); have += len(chunk)
-            if time.time() - shown > 5: shown = time.time(); say(f'  {size(have)} of {size(total)}')
-    h = hashlib.sha256()
-    with open(part, 'rb') as f:
-        while chunk := f.read(1 << 20): h.update(chunk)
-    if digest and digest != 'sha256:' + h.hexdigest(): os.remove(part); raise Later('The download was damaged on the way, so I threw it away. Run setup again.')
-    os.replace(part, dest)
-
-
-def fetch_pob():
-    """The official portable version, straight from the makers. Returns its folder."""
-    try:
-        with urllib.request.urlopen(urllib.request.Request(POB_SITE, headers=AGENT), timeout=30) as r: d = json.load(r)
-        a = next(x for x in d['assets'] if 'portable' in x['name'].lower() and x['name'].endswith('.zip'))
-    except (OSError, ValueError, KeyError, StopIteration) as e: raise Later(f'GitHub did not tell me where Path of Building is ({e}). You can get it yourself from {POB_PAGE} and run setup again.') from None
-    free = shutil.disk_usage(ROOT).free
-    if free < 4 * a['size']: raise Later(f"There is too little room here: {size(free)} free, about {size(4 * a['size'])} needed while unpacking.")
-    if not yes('download_pob', f"Download Path of Building {d['tag_name']} from github.com/PathOfBuildingCommunity, {size(a['size'])}?", answers is None): raise Later(f'Then please install it yourself from {POB_PAGE} and run setup again.')
-    os.makedirs(core.DATA, exist_ok=True); pack = os.path.join(core.DATA, a['name'])
-    try: fetch(a['browser_download_url'], pack, a['size'], a.get('digest') or '')
-    except OSError as e: raise Later(f'The download broke off ({e}). Run setup again, it goes on where it stopped.') from None
-    say('Unpacking...')
-    new = finder.MINE + '.new'; shutil.rmtree(new, ignore_errors=True)
-    with zipfile.ZipFile(pack) as z: z.extractall(new)
-    top = next((base for base, _, files in os.walk(new) if 'Launch.lua' in files), None)
-    if not top or finder.good_pob(top): raise Later('What I downloaded does not look like Path of Building for PoE 2. This version of Wraeclastr may need an update.')
-    shutil.rmtree(finder.MINE, ignore_errors=True); shutil.move(top, finder.MINE); shutil.rmtree(new, ignore_errors=True); os.remove(pack)
-    return finder.MINE
+def get_pob():
+    """The official portable version. Returns its folder."""
+    d = fetch_pob.newest()
+    if not yes('download_pob', f"Download Path of Building {d['version']} from github.com/PathOfBuildingCommunity, {size(d['size'])}?", answers is None): raise Later(f'Then please install it yourself from {fetch_pob.PAGE} and run setup again.')
+    return fetch_pob.exchange(fetch_pob.download(d, say))
 
 
 def pob(s):
@@ -170,7 +131,7 @@ def pob(s):
     else:
         if not finder.pob_command(): raise Later(f'On Linux Path of Building runs with "rusty-path-of-building". Install it first, for example:\n    flatpak install flathub {finder.FLATPAK}\nor the package rusty-path-of-building of your distribution (only that one can import by itself). Open Path of Building for PoE 2 once, it fetches its own files, then run setup again.')
         folder = choose('pob', 'The program is here, but it has not fetched its files yet. Open Path of Building for PoE 2 once and close it, then run setup again. Or:', {'other': 'tell me the folder with Launch.lua'}, 'other')
-    if folder == 'fetch': folder = fetch_pob()
+    if folder == 'fetch': folder = get_pob()
     if folder == 'other': folder = ask('pob_folder', 'The folder that holds Launch.lua?', '', lambda x: finder.good_pob(x.strip('"')) and f"That does not work: {finder.good_pob(x.strip(chr(34)))}.")
     folder = os.path.abspath(os.path.expanduser(folder.strip('"')))
     if wrong := finder.good_pob(folder): raise Later(f'I cannot use {folder}: {wrong}.')
@@ -178,6 +139,8 @@ def pob(s):
     if core.WINDOWS and not command: say('There are only files in that folder and no program. That is enough to calculate. To import, use your own Path of Building and tell me about its file in player/settings.toml, [pob] answers.')
     s['pob']['start'] = [] if core.WINDOWS else command
     say(f'Using {folder}, version {version(folder)}.')
+    if fetch_pob.is_ours(folder) and not s['pob']['update']:  # asked once, player/settings.toml remembers it
+        s['pob']['update'] = 'yes' if yes('pob_update', 'That copy belongs to Wraeclastr. When the game gets a patch, may the coach fetch the new version by itself (about 500 MB)?', True) else 'no'
 
 
 def version(folder):

@@ -29,7 +29,8 @@ Every command below is `py -3 coach.py ...` in Windows and `python3 coach.py ...
 3. Read `HANDOFF.md` in that folder.
 4. Correct `plan.json` next to it: the old `say` is from last session.
 5. Start your watcher (section 2, "Speak up by yourself").
-6. Say hi in two or three lines: what is new, and the one thing you would do next.
+6. Say hi in two or three lines: what is new, and the one thing you would do next. When `coach.py start` says that **the game was updated**, "Patch day" in
+   section 4 comes first and its brief is part of your hello.
 
 ## 1. How to talk
 
@@ -84,7 +85,7 @@ only wakes you for what the player should not play on with.
 
 1. Start `coach.py now --watch` as a background command, the kind that wakes you when it ends. In Claude Code: the shell tool with `run_in_background` true. In
    Antigravity: `run_command`, `IsDaemon` true, `WaitMsBeforeAsync` 1000. Elsewhere: whatever your service has for it. It waits without a word and costs nothing.
-2. It ends when something has been broken for seven minutes, a passive point stood unspent that long, or a resistance fell under what the act asks for. That
+2. It ends when something has been broken for seven minutes, a passive point stood unspent that long, or a resistance fell under what the act asks for, and once for a patch of the game. That
    wakes you, with the reason in its output. Each one comes once.
 3. Send **one** message, under 40 words: what is wrong and the step that fixes it. Update the page. Start the watcher again, every time.
 
@@ -154,11 +155,34 @@ Edit `plan.json` whenever the conversation moves. It shows up within 3 seconds, 
 - The quiet traps: attribute needs on **both** weapon sets, Spirit reserved against Spirit total, empty sockets, resistances after the act penalty (10% less per finished act, 60% less in the endgame, none on Chaos), and uniques or keystones that break the setup.
 - Say what is certain and what is not, in a few words. Life, Energy Shield and the biggest hit survived come from Path of Building's engine, the game may differ a little. "+12% damage" is measured on the first main skill and holds as a comparison. Total DPS does not: say you do not know.
 
-## 4. Patch rule: 1.0 only (hard rule)
+## 4. Patches: 1.0 and later, never Early Access (hard rule)
 
 - Never use Early Access (0.x) information. Trees, skills, supports, ascendancies and mechanics changed heavily in 1.0.
 - Check a source's patch before relying on it. If a wiki page was last edited before 1.0 (December 2026), say so. The local wiki copy marks such pages (`unverified_pre_1_0`, `early_access`).
-- Path of Building ships old tree folders (`TreeData/0_1` to `0_5`, `legion`). Only `TreeData/1_0` is 1.0.
+- Path of Building ships old tree folders (`TreeData/0_1` to `0_5`, `legion`). Those are Early Access. The tools take the newest one from `1_0` on.
+
+### Patch day
+
+`coach.py start` and your watcher tell you when the game changed. Then go through these steps in this order. `coach.py patch` always says which one is next.
+
+1. **Read the official notes**, all of them: https://pathofexile2.com/community/patch-notes. A script gets an empty page there, so use your browser
+   or web tool, save the text to a file and run `coach.py patch --notes <file>`. Cannot read the page? Ask the player to paste the text. Still
+   nothing? Say so in one line, once, and run `coach.py patch --unread`. **Never write a brief from memory, a headline or a news site.**
+2. **Judge what it prints.** It holds the notes against every character in `player/characters/`, not only the one that is played. A name can stand there
+   for something else (a list about one unique item, an Atlas passive), and a change can matter without a name in it (a damage type, a weapon).
+3. **Bring everything up to date:** `coach.py patch --update`. It copies `player/` first, updates Path of Building only when setup downloaded that copy and
+   the player said yes, then the database and the wiki, and checks imports, loot filter and market. Never touch a Path of Building that the player
+   installed. The loot filter changes only after their yes.
+4. **Give the brief, once,** in the player's language and in the chat. In a fight it waits for town.
+   - What the patch did in general: three to five lines, only what a player notices.
+   - What it did to your characters: one line each, with the name. What changed, what it means, what to do. "Nothing in it touches this one" is a good
+     answer, so say it plainly.
+   - Say what you read in the notes and what was measured.
+   - Then `coach.py patch --told "..." "..."`: the short version for the page, and nobody tells it again. An update without notes gets one line and
+     `coach.py patch --small`.
+5. **Until Path of Building knows the patch**, which mostly takes days, `start` says "data is older than the game". Everything goes on working with the old
+   data. Say so whenever something comes up that the patch changed, and never fill the gap with 0.x data or a guess. When the new version is there,
+   the tools count every character again. Only if one really moved you get the lines for a second, shorter brief.
 
 ## 5. Look it up here before the web
 
@@ -173,7 +197,7 @@ coach.py wiki "resistance penalty"
 ```
 
 - The database is made from the player's own Path of Building. Which supports fit is Path of Building's rule, approximate for minions and special cases.
-- After an update of Path of Building or a new patch: `coach.py update`. `start` does it by itself when the version changed.
+- After an update of Path of Building: `coach.py update`. `start` does it by itself when the version changed. After a patch of the game: "Patch day" in section 4.
 
 ## 6. Passive tree (hard rule)
 

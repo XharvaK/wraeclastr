@@ -69,7 +69,7 @@ def state():
         cache['last_ask'] = time.time()
         snaps, a = imports.snapshots(), sync.status(); mine = hidden.others(engine.pid)
         stamp = (mtime(core.answers()), mtime(core.PLAN) + mtime(core.PROFILE) + mtime(core.SETTINGS), mtime(now.MARKET) + mtime(now.MAPCARD), mtime(now.CLOSED) + mtime(now.AWAY) + mtime(engine_.STATS), snaps[-1] if snaps else '',
-                 a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER), mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.STATE) + mtime(prices.FILE))
+                 a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER) + mtime(now.PATCH), mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.STATE) + mtime(prices.FILE))
         if stamp != cache['stamp']:
             s = now.refresh()
             s['pob'] = 'open' if mine else 'timer' if engine.running() else 'manual' if not sync.automatic() else 'closed'
@@ -280,6 +280,7 @@ def keep_going():
     while not stop.is_set():
         time.sleep(3)
         try:
+            if hidden.paused() and engine.running(): log('Path of Building gets a new version, so the hidden one closes'); engine.stop(sync.ask_quit)
             if time.time() - cache['last_ask'] > 30: continue
             if time.time() - beat > 20: sync.display_is_open(); beat = time.time()
             keep_syncing(turn)

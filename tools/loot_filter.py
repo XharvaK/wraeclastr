@@ -102,6 +102,9 @@ def strictness(level, act):
 def known(text): return set(re.findall(r'"([^"\n]+)"', text))
 
 
+def based(text): return {x for line in re.findall(r'(?m)^\s*BaseType([^\n]*)', text) for x in re.findall(r'"([^"]+)"', line)}
+
+
 def rated(text):
     """(names the filter gives a sound already, bases of uniques it rates). Those keep the look NeverSink gave them."""
     loud, tiered = set(), set()

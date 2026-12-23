@@ -41,7 +41,7 @@ def main(argv=None):
     except core.Broken as e: raise SystemExit(f'{e}\nFix that line, or run setup again.')
     import roster
     if not ready: return print(core.not_ready() if roster.everybody() else WELCOME)
-    import farm, now, pc, server, sync, update
+    import farm, now, patch, pc, server, sync, update
     old = update.stale()
     if old:
         print(f"Path of Building or the character changed, so I make again: {', '.join(old)}.")
@@ -57,6 +57,9 @@ def main(argv=None):
     print(f"PLAYER: {core.name()}, plays with {'a gamepad' if s['you']['input'] == 'gamepad' else 'mouse and keyboard'}. Times are {core.zone_name() or 'the time of this PC'}: it is {core.clock(time.time())}. Market hunt: {'on' if core.market_on() else 'switched off by the player, never offer one'}.")
     others = [n for n in roster.everybody() if n != core.character()]
     print(f"CHARACTER: {core.character()}. Folder: {core.shown(core.hero())}/ with HANDOFF.md, plan.json, hunt.json, build.toml and NOW.md." + (f" Also there: {', '.join(others)}. {core.CMD} play \"Name\"  switches, only when the player says so." if others else ''))
+    try: news = patch.at_start(runs)
+    except (Exception, SystemExit) as e: news = f'The look for a new patch failed: {type(e).__name__}: {e}'
+    if news: print('\n' + news)
     try:
         with open(core.LEARNED, encoding='utf-8-sig') as f: print('\n' + f.read())
     except OSError: pass

@@ -29,13 +29,14 @@ def lines_for(name):
             ('name', re.compile(INFO + rb'\[SCENE\] Set Source \[([^\]\r\n]+)\]', re.M)),
             ('level', re.compile(INFO + rb': ' + who + rb' \([^)\r\n]*\) is now level (\d+)', re.M)),
             ('death', re.compile(INFO + rb': ' + who + rb' has been slain\.', re.M)),
-            ('afk', re.compile(INFO + rb': AFK mode is now (ON|OFF)', re.M))]
+            ('afk', re.compile(INFO + rb': AFK mode is now (ON|OFF)', re.M)),
+            ('patch', re.compile(INFO + rb'There has been a patch that you need to update to', re.M))]
 NOWHERE = ('(null)', '(unknown)', 'Atlas')
 
 # The highest Uncut Skill Gem that drops from an area level on. From the wiki page "Uncut gem", last edited before 1.0, so not certain.
 GEM_DROPS = ((1, 1), (4, 2), (7, 3), (11, 4), (15, 5), (19, 6), (23, 7), (27, 8), (32, 9), (37, 10), (42, 11), (47, 12), (53, 13), (58, 14), (62, 15), (66, 16), (70, 17), (74, 18), (78, 19), (80, 20))
 
-_state = dict(at=None, rest=b'', events=[], of=None, look=[])
+_state = dict(at=None, rest=b'', events=[], of=None, look=[], patched=0)
 
 
 def is_town(code): return bool(re.search(r'town|hideout|campsite', code, re.I))
@@ -63,9 +64,16 @@ def update():
     for kind, rx in s['look']:
         for m in rx.finditer(text, 0, cut):
             new.append((time.mktime(time.strptime(m[1].decode(), '%Y/%m/%d %H:%M:%S')), m.start(), kind, *(g.decode('utf-8', 'replace') for g in m.groups()[1:])))
-    new = roster.mine([(e[0], *e[2:]) for e in sorted(new, key=lambda e: e[1])], first)
+    s['patched'] = max([s['patched'], *(e[0] for e in new if e[2] == 'patch')])  # that is about the PC, whoever is played
+    new = roster.mine([(e[0], *e[2:]) for e in sorted(new, key=lambda e: e[1]) if e[2] != 'patch'], first)
     s['events'] += new
     return new
+
+
+def patched():
+    """When the game last wrote that there is a patch and it has to restart, 0 for never. It only does that while it is open."""
+    update()
+    return _state['patched']
 
 
 def visits(events):
@@ -144,7 +152,7 @@ def session():
 
 def forget():
     """For the tests: read the log again from the start."""
-    _state.update(at=None, rest=b'', events=[], of=None)
+    _state.update(at=None, rest=b'', events=[], of=None, patched=0)
 
 
 def gem_cap(area):

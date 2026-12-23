@@ -1,4 +1,4 @@
-"""An offline copy of the PoE 2 wiki (www.poe2wiki.net) to look things up in, with a mark on every page that says whether it fits patch 1.0.
+"""An offline copy of the PoE 2 wiki (www.poe2wiki.net) to look things up in, with a mark on every page that says whether it fits 1.0 and later.
 
   coach.py wiki "ferocious roar empower"     search. Early Access pages stay hidden unless --all
   coach.py wiki --page "Ferocious Roar"      one page
@@ -8,7 +8,7 @@
 The copy is made by you, for you: one request at a time, 50 pages each, three seconds of rest in between. It stays in data/wiki on this PC.
 The text of the wiki is under CC BY-NC-SA 3.0. Passives and modifiers are left out, because the reference database has them from the game's own data.
 
-Marks: verified_1_0 (a gem that is in the 1.0 data), mentions_1_0, updated_after_1_0, not_in_1_0 (a gem page without a gem in the 1.0 data),
+Marks: verified_1_0 (a gem that is in Path of Building's data), mentions_1_0 (or a later patch), updated_after_1_0, not_in_1_0 (a gem page without a gem in that data),
 unverified_pre_1_0 (last edited before 1.0: say so when you use it), early_access (0.x only, never use it).
 """
 import argparse, gzip, json, os, re, sqlite3, sys, time, urllib.error, urllib.parse, urllib.request
@@ -22,7 +22,7 @@ AGENT = 'wraeclastr/1.0 (offline copy for one player, one slow request at a time
 REST = 3.0  # seconds between two requests
 SPACES = {0: 'articles', 10012: 'areas', 10014: 'guides'}
 ABOUT_PAGES, ABOUT_MB, ABOUT_MINUTES = 9000, 20, 15  # what setup tells the player before it asks
-RELEASE = '2026-12-11'  # patch 1.0
+RELEASE = '2026-12-11'  # the day 1.0 came out, the line between Early Access and the game
 WHAT = {'prop': 'revisions|categories|info', 'rvprop': 'content|timestamp|ids', 'rvslots': 'main', 'cllimit': 'max'}
 
 
@@ -126,7 +126,7 @@ def mark(title, text, categories, timestamp, gems):
     cats = ' '.join(categories).lower()
     if re.match(r'(Version )?0\.\d', title) or 'historical game content' in cats or 'removed' in cats: return 'early_access'
     if gems and re.search(r'\|\s*metadata_id\s*=\s*Metadata/Items/Gems/', text): return 'verified_1_0' if norm(re.sub(r' \(.*\)$', '', title)) in gems else 'not_in_1_0'
-    if re.search(r'\b1\.0(\.\d+)?\b', text) or '1.0' in cats: return 'mentions_1_0'
+    if re.search(r'\b1\.0(\.\d+)?\b|\b[1-9]\.\d+\.\d+\b', text) or '1.0' in cats: return 'mentions_1_0'
     return 'updated_after_1_0' if (timestamp or '')[:10] >= RELEASE else 'unverified_pre_1_0'
 
 

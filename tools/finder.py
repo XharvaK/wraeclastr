@@ -32,11 +32,11 @@ def _unique(paths):
 # ---------- Path of Building ----------
 
 def good_pob(folder):
-    """'' when the folder holds a Path of Building for PoE 2 with the tree of patch 1.0, otherwise what is wrong with it."""
+    """'' when the folder holds a Path of Building for PoE 2 with a tree of 1.0 or later, otherwise what is wrong with it."""
     f = os.path.expanduser(folder or '')
     if not os.path.exists(os.path.join(f, 'Launch.lua')): return 'there is no Launch.lua in it'
     if not os.path.isdir(os.path.join(f, 'TreeData')) or not os.path.exists(os.path.join(f, 'Data', 'ModRunes.lua')): return 'that is Path of Building for the first Path of Exile'
-    if not os.path.exists(os.path.join(f, 'TreeData', core.tree_version(), 'tree.json')): return 'it is too old: the passive tree of patch 1.0 is missing. Open it once and let it update'
+    if not any(int(os.path.basename(os.path.dirname(t)).split('_')[0]) >= 1 for t in glob.glob(os.path.join(glob.escape(f), 'TreeData', '[0-9]*_[0-9]*', 'tree.json'))): return 'it is too old: its passive tree is from Early Access. Open it once and let it update'
     return ''
 
 
@@ -65,6 +65,7 @@ def pob_command(folder=''):
 # ---------- the game ----------
 
 def steam_roots():
+    if (mine := os.environ.get('WRAECLASTR_STEAM')) is not None: return _unique([mine] if mine else [])  # for the tests
     if core.WINDOWS: return _unique(p for p in (registry(r'Software\Valve\Steam', 'SteamPath'), r'C:\Program Files (x86)\Steam', r'C:\Program Files\Steam') if p)
     return _unique(os.path.join(HOME, *p.split('/')) for p in ('.local/share/Steam', '.steam/steam', '.steam/root', '.var/app/com.valvesoftware.Steam/.local/share/Steam', '.var/app/com.valvesoftware.Steam/data/Steam', 'snap/steam/common/.local/share/Steam'))
 

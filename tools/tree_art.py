@@ -120,7 +120,7 @@ def curve(a, b, n, m, orbit, c, groups):
 
 def make(say=print):
     from PIL import Image, ImageChops, ImageDraw
-    if not os.path.exists(source('tree.json')): raise SystemExit(f"Path of Building has no tree for patch 1.0 in {core.pob_folder() or 'the settings'}. Is it up to date?")
+    if not os.path.exists(source('tree.json')): raise SystemExit(f"Path of Building has no tree of 1.0 or later in {core.pob_folder() or 'the settings'}. Is it up to date?")
     with open(source('tree.json'), encoding='utf-8') as f: t = json.load(f)
     CLASS = core.profile()['character']['class']
     c, groups, every = t['constants'], t['groups'], t['nodes']

@@ -129,9 +129,23 @@ Areas far above the character's level belong to another character and do not cou
 
 ## 9. After a patch
 
-1. The player updates Path of Building (it does that by itself when opened).
-2. `coach.py update` makes database, tables and pictures again. `coach.py start` notices it too.
-3. When it says that Path of Building changed its files, this project needs an update: `git pull`, or ask whoever gave it to you.
+The steps for the coach are in `AGENTS.md`, section 4, "Patch day". This is how `coach.py patch` works.
+
+- **It notices a patch** at the start of a chat, and when the watcher reads the game's log anyway. Steam: the build number in `steamapps/appmanifest_2694490.acf`,
+  the same file in Windows and Linux. Without Steam: the line "There has been a patch that you need to update to" in the log, which only comes while the game is open.
+  When both tell of it, it is one patch. A build number does not say which patch it is, only the official notes do.
+- **`data/patch.json` remembers it** for this PC: the last build, the newest patch that was read, whether the brief was given. The notes are in `data/patch_notes/`.
+- **`--notes`** takes a file with the text of the whole page. It keeps what is newer than the last time, hotfixes too. The day comes from "Posted ... 2 hours ago", or from `--day`.
+  Then it looks for the names of every character's passives, plans, skills, supports, uniques, bases, runes, ascendancy and goals. One word alone counts only when it is written like a
+  name. "Looks alike" lists what most likely means something else, with the reason, so that you can check it.
+- **`--update`** goes on where something fails and says so. It fetches Path of Building only when the copy is setup's own (`data/PathOfBuilding`) and `[pob] update` in
+  `player/settings.toml` says yes. The hidden one steps aside for that, and login and saved builds move along unopened. The download is about 500 MB, so it waits
+  while the game runs.
+- **`--check`**: one fresh import, the engine, the market's list of base types against the names in the loot filter, one market search. With the market hunt switched off
+  the last two are left out. The first check has no older list to compare with, so it only names what looks odd.
+- **"Data is older than the game"**: the installed Path of Building came out before the patch. `start` looks for a new one every three hours at most. When it is there, every
+  character is counted again with the same import as before. More than 3% in damage, survival, Life or Energy Shield, or any change in Spirit or an Attribute, is worth a second brief.
+- When a tool says that Path of Building changed its files, this project needs an update: `git pull`, or ask whoever gave it to you.
 
 ## 10. When something is wrong
 

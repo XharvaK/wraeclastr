@@ -9,7 +9,7 @@
   coach.py now --watch        wait in the background and end when something is worth a message
   coach.py hunt               the market hunt that hunt.json describes
   coach.py waystone "..."     can this build run that map?
-  coach.py db ...             passives, gems, supports, bases and ways through the tree, patch 1.0
+  coach.py db ...             passives, gems, supports, bases and ways through the tree, 1.0 and later
   coach.py wiki "..."         the offline wiki copy
   coach.py tree               the passives that would help most, measured
   coach.py worth              what one point of every stat is worth for this build
@@ -24,7 +24,8 @@
   coach.py sync               one import now
   coach.py login              log in for the imports, on the website of the game in the player's browser
   coach.py profile            draft the build profile again from the last import (after a respec)
-  coach.py update             after an update of Path of Building or a new patch
+  coach.py patch              patch day: what the official notes mean for every character, everything brought up to date, one brief
+  coach.py update             after an update of Path of Building
   coach.py prices, farm, log  what orbs are worth, what is worth picking up, what the game's log says
 
 Every command knows --help. It starts the tool with the Python that setup prepared, so nothing has to be activated first.
@@ -33,7 +34,7 @@ import os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TOOLS = {'start': 'start', 'now': 'now', 'hunt': 'hunt', 'waystone': 'waystone', 'db': 'reference', 'wiki': 'wiki', 'tree': 'tree_scan', 'worth': 'worth', 'numbers': 'engine', 'filter': 'loot_filter', 'share': 'share',
-         'sync': 'imports', 'login': 'login', 'profile': 'draft', 'update': 'update', 'art': 'tree_art', 'prices': 'prices', 'farm': 'farm', 'log': 'gamelog', 'characters': 'roster', 'play': 'roster', 'display': '../display/server', 'setup': '../setup'}
+         'sync': 'imports', 'login': 'login', 'profile': 'draft', 'update': 'update', 'patch': 'patch', 'art': 'tree_art', 'prices': 'prices', 'farm': 'farm', 'log': 'gamelog', 'characters': 'roster', 'play': 'roster', 'display': '../display/server', 'setup': '../setup'}
 
 
 def python():

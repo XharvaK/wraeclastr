@@ -4,7 +4,7 @@
   coach.py farm          says which tips there are today, and why
   coach.py farm --look   the daily look: today's prices, and new headlines for the coach to judge. The first chat of a day does it
 
-What to farm stands in db/farm.json, with the source of each tip. A coach edits that file: at most three finds a day, 1.0 only.
+What to farm stands in db/farm.json, with the source of each tip. A coach edits that file: at most three finds a day, 1.0 and later only.
 player/stash.json lists what the player has in the stash, from pictures ({"Ritual Tablet": 2}), because no import shows the stash. It belongs to
 the player and not to one character, like the tips they have seen.
 """
@@ -82,7 +82,7 @@ def look(force=False):
     if found is None: L.append('  Maxroll news: no answer.')
     else: L += [f'  Maxroll news: {title}  {url}' for url, title in [x for x in found if x[0] not in seen][:5 if first else 8]] or ['  Maxroll news: nothing new.']
     L.append(f'  Your part, two or three minutes: read what looks useful, do one web search for what players farm right now, and put at most three finds in db/farm.json,\n'
-             f'  with source and date. Only 1.0, no boosting sites. Take out what no longer holds. Nothing useful is a fine answer. Do not report this to {core.name()} unless it changes their plans.')
+             f'  with source and date. Only 1.0 and later, no boosting sites. Take out what no longer holds. Nothing useful is a fine answer. Do not report this to {core.name()} unless it changes their plans.')
     s = read(STATE); s.update(looked=today(), seen=sorted(seen | {u for u, _ in found or []})[-600:]); write(s)
     return '\n'.join(L)
 
