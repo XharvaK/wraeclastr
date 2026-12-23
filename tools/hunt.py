@@ -435,7 +435,7 @@ def main(argv=None):
     for n, k in enumerate(cards, 1):
         print(f"\n{n}. {k['name']}, {k['base']}, level {k['level']}, {k['price']}" + (f" (about {k['cost']} Exalted)" if k['cost'] else '') + (', CORRUPTED' if k['corrupted'] else '') + f"\n   {k['tried']['damage']:+d}% damage, {k['tried']['survival']:+d}% survival"
               f"\n   gains {', '.join(k['more']) or 'nothing'}; loses {', '.join(k['less']) or 'nothing'}" + (f"; special: {', '.join(k['also'])}" if k['also'] else '') + (f"; NOBODY HAS WEIGHED THIS, judge it yourself: {', '.join(k['unsure'])}" if k['unsure'] else '') + (f"; watch out: {', '.join(k['warn'])}" if k['warn'] else '') + f"\n   {'; '.join(k['mods'])}\n   {k['link']}")
-    if any(' short' in w for k in cards for w in k['warn']): print(f'\n"Short" means: one +5 travel passive for that Attribute first, then it can be worn. Say so.')
+    if any(' short' in w for k in cards for w in k['warn']): print('\n"Short" means: one +5 travel passive for that Attribute first, then it can be worn. Say so.')
     print(f'\nThese are on the page now, numbered the same way. Damage is measured on {engine.read().get("first") or "the first main skill"}. Tell {core.name()} which one you would take and why in one or two lines, with its link. Say so if you disagree with the order. Only the player clicks and buys.')
 
 

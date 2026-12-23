@@ -273,7 +273,7 @@ def put_aside(old, new):
 def character_part(s):
     title('Your character')
     if not s['pob']['folder'] or not os.path.exists(core.DB): raise Later('That needs Path of Building and the database first.')
-    import acts, character, draft, engine, gamelog, imports, now
+    import acts, character, draft, gamelog, imports, now
     name = who(s); path = core.answers()
     if imports.why_not_usable(path, name):
         say(f'\nNow the import itself. In Path of Building, still in "Import/Export Build": choose {name} from the list and click "Passive Tree and Jewels".')

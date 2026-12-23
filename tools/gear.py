@@ -4,7 +4,7 @@ can wear, and what an ordinary good item for a slot would look like right now.
 import json, os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import character, core, reference, tables  # noqa: E402
+import core, reference, tables  # noqa: E402
 
 # weapon type as players say it: (type and subtype in the database, category on the trade site, two hands)
 WEAPONS = {'Quarterstaff': ('Staff', 'Warstaff', 'weapon.warstaff', True), 'Staff': ('Staff', None, 'weapon.staff', True), 'Wand': ('Wand', None, 'weapon.wand', False), 'Sceptre': ('Sceptre', None, 'weapon.sceptre', False),

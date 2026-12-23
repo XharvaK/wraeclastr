@@ -12,7 +12,7 @@ rune that replaces an old one, a trial that gives ascension points. In a trade l
 After bigger changes on the character the page says when a new filter would fit better. Nothing is written without a yes.
 NeverSink's filter is under the MIT licence. The files are kept in data/filter and never changed.
 """
-import argparse, collections, hashlib, os, re, shutil, sys, urllib.error, urllib.parse, urllib.request
+import argparse, collections, hashlib, os, re, shutil, sys, time, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)

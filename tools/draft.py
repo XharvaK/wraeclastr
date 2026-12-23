@@ -1,7 +1,7 @@
 """Drafts the build profile from an import: what wins the fights, which weapons and armour the build uses, and which of Path of Building's
 switches are on in its fights. It is a first guess from what the character wears and has socketed. The player confirms it.
 """
-import collections, os, re, sys
+import collections, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import character, core, engine, gear, reference  # noqa: E402

@@ -1,5 +1,5 @@
 """The small rules everything stands on. No Path of Building, no database."""
-import os, re, time
+import os
 
 import pytest
 

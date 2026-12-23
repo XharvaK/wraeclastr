@@ -1,7 +1,7 @@
 """What adds up from the parts of an import: resistances, Spirit, Attributes and what asks for them, XP. The import has no character
 sheet, so this is the quick way, good for judging a hundred market listings. Life, hits and damage come from engine.py.
 """
-import json, os, re, sys
+import os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import acts, character, core, gamelog, reference, tables  # noqa: E402
