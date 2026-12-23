@@ -33,6 +33,7 @@ PERCENT = ('fire', 'cold', 'lightning', 'chaos', 'elemental', 'movement', 'rarit
 SHORT = {'+# to maximum Life': 'life', '+# to maximum Mana': 'mana', '#% increased Movement Speed': 'movement', '+# to maximum Energy Shield': 'energy shield', '+# to Evasion Rating': 'evasion', '+# to Armour': 'armour', '+# to maximum Runic Ward': 'runic ward',
          '+# to Spirit': 'spirit', '#% increased Rarity of Items found': 'rarity'}  # a modifier: its word
 FILE = os.path.join(core.DATA, 'market_lines.json')
+SHAPE = 2  # one more whenever bare() changes, then the file is made again
 _book = {}
 
 
@@ -40,9 +41,9 @@ _book = {}
 
 @functools.lru_cache(maxsize=30000)
 def bare(line):
-    """A line without its numbers, signs and plurals: '+48 to Spirit', '# to Spirit' and 'to spirit' are the same line."""
+    """A line without its numbers, signs and plurals: '+48 to Spirit', '# to Spirit' and 'to spirit' are the same line, 'an additional' and '2 additional' too."""
     words = re.sub(r'[+-]?\d+(?:\.\d+)?|[#%+]', ' ', line.replace(' (Local)', '').lower()).split()
-    return ' '.join(w[:-1] if len(w) > 3 and w.endswith('s') else w for w in words)
+    return ' '.join(w[:-1] if len(w) > 3 and w.endswith('s') else w for w in words if w not in ('a', 'an'))
 
 
 def turned(line):
@@ -125,10 +126,10 @@ def add(groups, ids):
 def book():
     """Every line the market knows. Path of Building brings the list along, so looking something up costs no call."""
     if not _book: _book.update(core.read_json(FILE, {}))
-    if _book.get('pob') != core.pob_version():
+    if (_book.get('pob'), _book.get('shape')) != (core.pob_version(), SHAPE):
         import build
         lua = build.Lua()
-        _book.clear(); _book.update(pob=core.pob_version(), asked=0, ids=add(lua.python(lua.file('TradeSiteStats.lua')), {}))
+        _book.clear(); _book.update(pob=core.pob_version(), shape=SHAPE, asked=0, ids=add(lua.python(lua.file('TradeSiteStats.lua')), {}))
         core.write_json(FILE, _book)
     return _book['ids']
 

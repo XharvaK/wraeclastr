@@ -112,6 +112,19 @@ def test_a_part_of_a_line_will_do(m):
     assert f('reduced slowing potency of debuffs on you', 'armour.boots') == '#% reduced Slowing Potency of Debuffs on You'
 
 
+def test_every_modifier_on_every_kind_of_item_is_understood(m):
+    """What rolls on a crossbow, a focus or a belt can be asked for there."""
+    import tables
+    kinds, bad = {v[2] for v in (*m.gear.SLOTS.values(), *m.gear.WEAPONS.values()) if v[2]} | set(m.gear.OFFHANDS.values()), []
+    for category in kinds:
+        tags = m.gear.tags_in(category)
+        for text, x in tables.load()['mods'].items():
+            if not tags & {t for tier in x['tiers'] for t in tier[3]}: continue
+            word = m.market.meaning(m.market.SHORT.get(text, text).lower(), category)
+            if not word or not m.market.where(word, category): bad.append((category, text))
+    assert len(kinds) > 25 and not bad
+
+
 @pytest.mark.parametrize('word, category, words', [('block', 'accessory.ring', 'No ring can have block'), ('dps', 'weapon.wand', 'No wand can have dps'), ('sockets', 'accessory.belt', 'No belt can have sockets'), ('physical dps', 'armour.focus', 'No focus can have physical dps')])
 def test_an_impossible_word_stops_the_hunt(m, at, word, category, words):
     with pytest.raises(m.hunt.Stop, match=words): at([], category, [word])
