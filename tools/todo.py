@@ -109,7 +109,8 @@ def resist_lines(res, act, ahead, everything):
     return out
 
 
-def ascend_line(level, points):
+def ascend_line(level, points, ascended=False):
+    if ascended and not points: return [dict(key='ascend:spend', kind='next', a='Your Ascendancy points', b='Not spent yet, in the tree of your ascendancy', icon=None)]
     step = next((t for t in TRIALS if t[0] > points), None)
     if not step or level < step[1]: return []
     to, _, what, how = step
@@ -155,7 +156,7 @@ def lines(s, everything=False):
         out.append(dict(key='swap:' + weak['slot'], kind='next', where='look', hunt=hunt, a=slots.better(weak['slot']), b=(f"With {' and '.join(look)}" if look else 'An ordinary good one helps') + keep, icon=next((g['icon'] for g in gear if g['slot'] == weak['at']), None), gains=weak['gain']))
     for k in skills:
         if 0 < k['quality'] < 20 and not k['corrupted']: out.append(dict(key=f"quality:{k['name']}", kind='next', a=k['name'], b=f"Quality {k['quality']} of 20%", icon=k['icon'], test=['gemquality', k['name'], 20]))
-    out += ascend_line(level, s['points'])
+    out += ascend_line(level, s['points'], s.get('ascended'))
     flasks = tables.load()['flasks']
     for g in gear:
         if g['label'] != 'Flask': continue

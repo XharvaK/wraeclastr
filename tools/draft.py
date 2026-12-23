@@ -80,3 +80,35 @@ def refresh(profile, source, act):
     c = character.load(source)
     profile['character'].update({'class': character.class_of(c), 'ascendancy': character.ascendancy_of(c) or '', 'league': c.get('league') or ''})
     return profile
+
+
+def merge(old, new):
+    """A new draft over a profile that is in use: what the character shows is new, what the player set by hand stays."""
+    out = {s: dict(v) for s, v in old.items()}
+    out['character'] = dict(new['character'])
+    out['build'].update({k: v for k, v in new['build'].items() if k != 'ignore'}); out['fight']['switches'] = new['fight']['switches']
+    return out
+
+
+def main(argv=None):
+    """Draft the build profile again from the last import, for example after a respec.
+
+      coach.py profile            show the draft next to what the profile says now
+      coach.py profile --write    use it. What you set by hand (ignore, worth, gear, waystones, filter) stays
+    """
+    import argparse, imports, now
+    core.utf8()
+    ap = argparse.ArgumentParser(prog='coach.py profile', description=main.__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--write', action='store_true'); a = ap.parse_args(argv)
+    if not core.ready(): raise SystemExit(core.NOT_READY)
+    imports.save(); source = imports.newest()
+    if not source: raise SystemExit(f'There is no import of {core.character()} yet.')
+    old = core.profile(); new, why = draft(source, now.where(character.load(source))[0])
+    for what, said in why: print(f'{what}: {said}')
+    changed = [(f'{s}.{k}', old[s][k], v) for s in ('character', 'build', 'fight') for k, v in merge(old, new)[s].items() if old[s].get(k) != v]
+    print('\nThe profile says the same already.' if not changed else '\nDifferent from the profile now:')
+    for k, was, is_ in changed: print(f'  {k}: {core.toml_value(was)} would become {core.toml_value(is_)}')
+    if a.write and changed: core.save_profile(merge(old, new)); print(f'Written to {os.path.relpath(core.PROFILE, core.ROOT)}.')
+
+
+if __name__ == '__main__': main()

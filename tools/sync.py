@@ -27,7 +27,14 @@ def _want(**new):
     core.write_text(os.path.join(core.AUTO, 'want.txt'), ''.join(f'{k}={v}\n' for k, v in d.items()))
 
 
-def automatic(): return core.settings()['pob']['sync'] == 'auto'
+def by_hand():
+    """Why Path of Building cannot import by itself on this PC, in words. '' when nothing is known against it. Forgotten after a day."""
+    d = core.read_json(os.path.join(core.AUTO, 'by_hand.json'), {})
+    return d.get('why', '') if time.time() - d.get('at', 0) < 86400 else ''
+
+
+def give_up(why): core.write_json(os.path.join(core.AUTO, 'by_hand.json'), dict(at=time.time(), why=why))
+def automatic(): return core.settings()['pob']['sync'] == 'auto' and not by_hand()
 def display_is_open(): _want(alive=int(time.time()))
 
 
@@ -71,5 +78,5 @@ def advice(state=None):
     """What the player can do when there is no fresh import, in one line. Empty when all is well."""
     s = state or status()
     return {'off': f'Path of Building is not importing by itself right now. The page starts it ({core.CMD} display), or by hand. {BY_HAND}',
-            'manual': f'Imports are by hand here. {BY_HAND}', 'login': 'Path of Building wants a new login: open it, Import/Export Build, "Authorize with Path of Exile".',
+            'manual': f"Imports are by hand here{f', because {by_hand()}' if by_hand() else ''}. {BY_HAND}", 'login': 'Path of Building wants a new login: open it, Import/Export Build, "Authorize with Path of Exile".',
             'error': f"The last automatic import failed: {s['note']}."}.get(s['state'], '')

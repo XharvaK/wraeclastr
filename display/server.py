@@ -1,0 +1,407 @@
+#!/usr/bin/env python3
+"""The page: a small local server, no internet service, no API key.
+
+  coach.py display              start it and open the page the way setup was told: full (second monitor), window (small, behind the game), phone or none
+  coach.py display --no-window  only serve it
+  coach.py display --link       the address, for the phone also as a picture to scan
+  coach.py display --stop       close it
+
+It starts Path of Building without a window (hidden.py) with the import timer, and watches the file it saves an import in. When an import
+lands, NOW.md is written again and the page updates. While the player has Path of Building open, the hidden one is closed, because the two
+would share one login. It also follows the game's own log: a town reached, a level and a death each ask for an import.
+
+Who can open the page: programs on this PC. With phone = true in player/settings.toml also devices on the home network, but only with the
+secret in the link. Without it the server answers nothing at all. Buttons on the page can change the act, close or put away a line, start
+Path of Building, search the market for a line that offers it, write the loot filter, or open a market link. Nothing reaches the game.
+It ends a few minutes after the page was closed.
+"""
+import argparse, glob, hashlib, hmac, json, os, re, socket, subprocess, sys, threading, time, urllib.error, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import unquote
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path[:0] = [HERE, os.path.join(ROOT, 'tools')]
+import engine as engine_, core, farm, gamelog, hunt, imports, loot_filter, now, prices, sync  # noqa: E402
+import hidden, pc  # noqa: E402
+
+PORT = int(os.environ.get('WRAECLASTR_PORT') or core.settings()['display']['port'])
+SPAN = 8  # ports to try from there on
+LOG = os.path.join(core.AUTO, 'display.log')
+WINDOW = os.path.join(core.AUTO, 'window.json')  # the port the open window looks at
+IDLE_LIMIT = 240  # seconds without a page asking for data
+ANSWERS = 90      # seconds the hidden Path of Building gets to say something
+
+
+def version():
+    """Changes whenever the code or the player does, so an updated page never hides behind an old one that is still running."""
+    h = hashlib.sha256(core.PLAYER.encode())
+    for f in sorted(glob.glob(os.path.join(ROOT, 'tools', '*.*')) + glob.glob(os.path.join(HERE, '*.*'))):
+        if f.endswith(('.py', '.lua', '.html')):
+            with open(f, 'rb') as x: h.update(x.read())
+    return h.hexdigest()[:12]
+
+
+HELLO = f'wraeclastr {version()}'
+lock = threading.Lock()
+engine, stop = hidden.Hidden(), threading.Event()
+cache = dict(stamp=None, body=b'', last_ask=time.time(), page='')
+
+
+def log(text):
+    try:
+        if os.path.exists(LOG) and os.path.getsize(LOG) > 200_000: os.remove(LOG)
+        with open(LOG, 'a', encoding='utf-8') as f: f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + text + '\n')
+    except OSError: pass
+
+
+def mtime(path):
+    try: return os.path.getmtime(path)
+    except OSError: return 0
+
+
+# ---------- the data of the page ----------
+
+def state():
+    """Rebuilt when the import, the plan, the market cards or a status changed."""
+    with lock:
+        cache['last_ask'] = time.time()
+        snaps, a = imports.snapshots(), sync.status(); mine = pc.pob_open(engine.pid)
+        stamp = (mtime(core.answers()), mtime(core.PLAN) + mtime(core.PROFILE) + mtime(core.SETTINGS), mtime(now.MARKET) + mtime(now.MAPCARD), mtime(now.CLOSED) + mtime(now.AWAY) + mtime(engine_.STATS), snaps[-1] if snaps else '',
+                 a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER), mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.STATE) + mtime(prices.FILE))
+        if stamp != cache['stamp']:
+            s = now.refresh()
+            s['pob'] = 'open' if mine else 'timer' if engine.running() else 'manual' if not sync.automatic() else 'closed'
+            s['game'], s['rev'] = stamp[11], HELLO  # when rev changes, the page loads itself again inside its window
+            cache['body'] = json.dumps(s, ensure_ascii=False).encode('utf-8')
+            snaps = imports.snapshots(); busy = s['note'] and 'still writing' in s['note']  # a half-written import is tried again on the next ask
+            cache['stamp'] = None if busy else stamp[:4] + (snaps[-1] if snaps else '',) + stamp[5:]
+        return cache['body']
+
+
+asked, wanted = 0, 0  # the last import the log asked for, and when the next one is due
+GAP = 60  # seconds between two of them
+
+
+def follow():
+    """New lines in the game's log. In town after a map or a zone, after a level and after a death the character has changed, so ask for it."""
+    global asked, wanted
+    first = gamelog._state['at'] is None; new = gamelog.update()
+    if not first and any(e[1] in ('level', 'death') or e[1] == 'area' and gamelog.is_town(e[3]) for e in new): wanted = max(time.time() + 6, asked + GAP)
+    if wanted and time.time() >= wanted:
+        asked, wanted = time.time(), 0
+        if sync.automatic(): sync.ask_soon()
+    return len(gamelog._state['events'])
+
+
+def tell(text, busy=False, **more): core.write_json(now.HUNTING, dict(dict(at=time.time(), text=text, busy=busy), **more))
+
+
+def search_market(key):
+    """The search behind a "Find one" button. One at a time, within the limits hunt.py keeps."""
+    s = now.build()
+    line = next((x for x in s['heads'] + s['jobs'] if x['key'] == key and x.get('hunt')), None)
+    if not line or (s['hunting'] or {}).get('busy'): return
+
+    def go():
+        try:
+            found = hunt.hunt(line['hunt'])
+            if found['cards']: hunt.show(found); os.remove(now.HUNTING)
+            else: tell(found['note'])
+        except hunt.Stop as e: tell(str(e))
+        except Exception as e: log(f'market: {type(e).__name__}: {e}'); tell('The market search failed. Try again in a few minutes.')
+    tell(f"Looking for a better {line['hunt']['slot']}", True)
+    threading.Thread(target=go, daemon=True).start()
+
+
+def look_at_filter():
+    """After a real change on the character: would the loot filter look different now? Only a note for the page, it writes nothing for the game."""
+    try: offer = loot_filter.check()
+    except SystemExit as e: log(f'filter: {e}'); offer = None
+    if offer == core.read_json(now.FILTER, None): return
+    if offer: core.write_json(now.FILTER, offer)
+    elif os.path.exists(now.FILTER): os.remove(now.FILTER)
+
+
+def update_filter():
+    """The "Update it" button: the player's yes."""
+    if not core.read_json(now.FILTER, None): return
+    loot_filter.install(); os.remove(now.FILTER); log('item filter updated')
+    tell('Updated. In the game: Options, Game, then the reload button next to Item Filter', at=time.time() + 180, title='Item filter')
+
+
+def close_board():
+    b = now.build()['board']
+    if b: core.write_json(now.CLOSED, (core.read_json(now.CLOSED, []) + [b['id']])[-20:])
+
+
+def step(done):
+    """The Done button of a step card, and Back. It names the step, so a double click skips nothing."""
+    b = now.build()['board']
+    if b and b['kind'] == 'step' and 0 <= done <= b['of']: core.write_json(now.STEPS, dict(id=b['id'], done=done))
+
+
+def open_card(n):
+    """A card's exact listing in the player's normal browser. Nothing but trade links can be opened."""
+    b = now.build()['board'] or {}
+    link = b['cards'][n - 1]['link'] if b.get('kind') == 'market' and n <= len(b['cards']) else ''
+    if link.startswith(hunt.SITE + '/trade2/'): pc.open_link(link)
+
+
+def set_act(act):
+    plan = core.read_json(core.PLAN, None)
+    if isinstance(plan, dict): core.write_json(core.PLAN, {**plan, 'act': act}, indent=1)
+
+
+def put_away(key):
+    s = now.build()
+    if key not in now.away() and key not in [j['key'] for j in s['jobs'] + s['heads']]: return
+    now.put_away(key)
+    if key.startswith('head:farm:'): farm.refuse(key)
+
+
+# ---------- who may ask what ----------
+
+TREE = {'tree/tree.json': 'application/json', **{f'tree/{n}.webp': 'image/webp' for n in ('icons', 'glows', 'frames', 'hero', 'medals')}}  # made by tools/tree_art.py
+POST = re.compile(r"(?:act/([1-7])|open/([1-3])|(close|pob|quit|filter)|(away|hunt)/([\w%.:~!*()'-]{1,400})|step/(\d{1,2}))")
+
+
+def phone_on():
+    d = core.settings()['display']
+    return d['phone'] is True and len(str(d['secret'])) >= 16
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version, sys_version = 'page', ''
+
+    def reply(self, code, body=b'', kind='application/json; charset=utf-8'):
+        self.send_response(code)
+        for k, v in (('Content-Type', kind), ('Content-Length', str(len(body))), ('Cache-Control', 'no-store'), ('Referrer-Policy', 'no-referrer'), ('X-Content-Type-Options', 'nosniff')): self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def who(self):
+        """(where it wants to go, is it a phone). None when it may not ask at all.
+
+        A program on this PC names this PC as the host, so another website cannot pass for it. Everybody else has to know the secret."""
+        path, here = self.path.split('?')[0].lstrip('/'), self.client_address[0] in ('127.0.0.1', '::1')
+        if here and self.headers.get('Host', '') in (f'127.0.0.1:{PORT}', f'localhost:{PORT}'): return path, False
+        secret, slash, rest = path.partition('/')
+        if slash and phone_on() and hmac.compare_digest(secret.encode(), str(core.settings()['display']['secret']).encode()): return rest, True
+        return None
+
+    def do_GET(self):
+        who = self.who()
+        if not who: return self.drop()
+        path = who[0]
+        try:
+            if path == '':
+                with open(os.path.join(HERE, 'index.html'), 'rb') as f: return self.reply(200, f.read(), 'text/html; charset=utf-8')
+            if path == 'state.json':
+                size = self.path.partition('?')[2]
+                if re.fullmatch(r'\d+x\d+@[\d.]+', size) and size != cache['page']: cache['page'] = size; log(f'page size {size}')
+                return self.reply(200, state())
+            if path in TREE:
+                with open(os.path.join(core.TREE_ART, path[5:]), 'rb') as f: return self.reply(200, f.read(), TREE[path])
+            if path == 'hello' and not who[1]: return self.reply(200, json.dumps(HELLO).encode())
+            self.reply(404)
+        except FileNotFoundError: self.reply(404)
+        except (Exception, SystemExit) as e:  # the page keeps its last good picture
+            log(f'{path}: {type(e).__name__}: {e}')
+            self.reply(500, json.dumps({'error': str(e)}).encode('utf-8'))
+
+    def drop(self):
+        """Not even an error page for somebody without the secret."""
+        self.close_connection = True
+
+    def do_POST(self):
+        who = self.who()
+        if not who: return self.drop()
+        if self.headers.get('X-Display') != '1': return self.reply(403)  # the header keeps other websites from pressing buttons here
+        m = POST.fullmatch(who[0])
+        if not m or who[1] and (m[2] or m[3] in ('quit', 'pob')): return self.reply(404)  # those three are for this PC
+        try:
+            if m[3] == 'quit': stop.set(); return self.reply(200, b'{}')  # a newer page takes over
+            if m[3] == 'pob':
+                if not pc.pob_open(engine.pid) and sync.automatic(): engine.start()
+            else:
+                with lock:
+                    if m[1]: set_act(int(m[1]))
+                    elif m[2]: open_card(int(m[2]))
+                    elif m[3] == 'close': close_board()
+                    elif m[3] == 'filter': update_filter()
+                    elif m[6]: step(int(m[6]))
+                    elif m[4] == 'hunt': search_market(unquote(m[5]))
+                    else: put_away(unquote(m[5]))
+            self.reply(200, state())
+        except (Exception, SystemExit) as e:
+            log(f'{who[0]}: {type(e).__name__}: {e}')
+            self.reply(500)
+
+    def log_message(self, *a): pass
+
+
+# ---------- while the page is open ----------
+
+def keep_syncing(turn):
+    """Keep the hidden Path of Building running and step aside for the player's own. turn remembers when to try again."""
+    if not sync.automatic(): return
+    if pc.pob_open(engine.pid):
+        if engine.running(): log('Path of Building was opened by hand, so the hidden one closes'); engine.stop(sync.ask_quit)
+    elif engine.running():
+        if time.time() - engine.since > ANSWERS and sync.status()['state'] == 'off':  # it runs, but the timer inside never spoke
+            engine.stop(sync.ask_quit); turn['silent'] += 1
+            log(f"the hidden Path of Building does not answer ({turn['silent']})")
+            if turn['silent'] >= 2: sync.give_up('Path of Building does not answer without a window here')
+    elif time.time() > turn['again']:
+        turn['again'] = time.time() + 60
+        why = hidden.why_not()
+        if why: sync.give_up(why); return log(f'imports go by hand: {why}')
+        engine.start(); log('started Path of Building without a window')
+
+
+def keep_going():
+    """Sync, count again after an import, look at the filter, and see whether market finds are still for sale."""
+    beat, looked, counted, rest, dressed, turn = 0, time.time(), None, 0, None, dict(again=0, silent=0)
+    while not stop.is_set():
+        time.sleep(3)
+        try:
+            if time.time() - cache['last_ask'] > 30: continue
+            if time.time() - beat > 20: sync.display_is_open(); beat = time.time()
+            keep_syncing(turn)
+            stand = (mtime(imports.LAST), mtime(core.PROFILE), mtime(now.AWAY), core.read_json(core.PLAN, {}).get('act'), len(gamelog._state['events']))
+            if stand != counted and time.time() > rest and imports.newest():  # does nothing when only XP changed
+                trouble = now.count_again()
+                if trouble: log(f'the numbers: {trouble}'); rest = time.time() + 300
+                else: counted = stand
+            who = (now.stats_body(), mtime(os.path.join(os.path.expanduser(core.settings()['game']['filters'] or '-'), loot_filter.title() + '.filter')))
+            if who != dressed and imports.newest(): dressed = who; look_at_filter()
+            if time.time() - looked > 150: looked = time.time(); check_market()
+        except (Exception, SystemExit) as e: log(f'keep_going: {type(e).__name__}: {e}')
+    engine.stop(sync.ask_quit)
+
+
+def check_market():
+    m = core.read_json(now.MARKET, {})
+    cards = [k for k in m.get('cards') or [] if k.get('state') == 'open']
+    if not cards or not core.market_on() or m.get('id') in core.read_json(now.CLOSED, []) or time.time() - m.get('at', 0) > 1800: return
+    try: alive = hunt.still_there(cards)
+    except hunt.Stop: return  # the market wants a pause, the cards stay as they are
+    if all(alive.values()): return
+    fresh = core.read_json(now.MARKET, {})
+    if fresh.get('id') != m['id']: return
+    for k in fresh['cards']:
+        if alive.get(k['id']) is False: k['state'] = 'sold'
+    core.write_json(now.MARKET, fresh, indent=1)
+
+
+# ---------- start and stop ----------
+
+def port_open(port):
+    with socket.socket() as s:
+        s.settimeout(0.2)
+        return s.connect_ex(('127.0.0.1', port)) == 0
+
+
+def who_is_there(port):
+    """What a page server on that port says: its hello, '' for something else, None when the port is free."""
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/hello', timeout=1) as r: return str(json.loads(r.read()))
+    except (urllib.error.HTTPError, ValueError): return ''
+    except OSError: return '' if port_open(port) else None
+
+
+def look_around():
+    with ThreadPoolExecutor(SPAN) as pool: return dict(zip(range(PORT, PORT + SPAN), pool.map(who_is_there, range(PORT, PORT + SPAN))))
+
+
+def quit_others(found, but=None):
+    """Ask every page of ours on these ports to go, except one that says but. The ports that are free now."""
+    gone = []
+    for port, there in found.items():
+        if not there or not there.startswith('wraeclastr') or there == but: continue
+        try: urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/quit', method='POST', headers={'X-Display': '1'}), timeout=2).close()
+        except OSError: pass
+        for _ in range(60):  # it closes its Path of Building first. Two at the same moment would both obey the same "quit"
+            time.sleep(0.25)
+            if not port_open(port): found[port] = None; gone.append(port); break
+    return gone
+
+
+def running_port():
+    """The port where the page of this player is served right now, or None."""
+    return next((p for p, there in look_around().items() if there == HELLO), None)
+
+
+def address(port): return f'http://127.0.0.1:{port}/'
+def phone_address(port): return f"http://{pc.lan_address() or 'this-pc'}:{port}/{core.settings()['display']['secret']}/" if phone_on() else ''
+
+
+def start_in_background():
+    """The page as a program of its own, so that a coach's command can end. The port, or None when it did not come up."""
+    port = running_port()
+    if port: return port
+    exe = sys.executable
+    if core.WINDOWS and os.path.exists(w := os.path.join(os.path.dirname(exe), 'pythonw.exe')): exe = w
+    how = dict(creationflags=core.HIDDEN | 0x00000200) if core.WINDOWS else dict(start_new_session=True)
+    subprocess.Popen([exe, os.path.abspath(__file__)], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **how)
+    end = time.time() + 25
+    while time.time() < end:
+        time.sleep(0.5)
+        if port := running_port(): return port
+    return None
+
+
+def show_link():
+    port = running_port() or PORT
+    print(f'On this PC: {address(port)}')
+    link = phone_address(port)
+    if not link: return print('For the phone: switched off. Setup can switch it on.')
+    print(f'On a phone in the same home network: {link}\nWhoever has this link can see the page, so keep it to yourself.')
+    try: import segno
+    except ImportError: return
+    segno.make(link, error='l').terminal(compact=True)
+
+
+def serve(window=True):
+    global PORT
+    if not core.ready(): raise SystemExit(core.NOT_READY)
+    found, last = look_around(), core.read_json(WINDOW, {}).get('port')
+    gone = quit_others(found, but=HELLO)
+    if last not in gone and gone: last = last or gone[0]
+    free = [p for p, there in found.items() if there is None]
+    PORT = next((p for p, there in found.items() if there == HELLO), None) or (last if last in free else next(iter(free), PORT))
+    mode = core.settings()['display']['mode']; window = window and mode in ('full', 'window')
+    if found.get(PORT) == HELLO:
+        if window and not pc.our_window(): pc.open_window(address(PORT), mode, log)
+        return
+    server = ThreadingHTTPServer(((os.environ.get('WRAECLASTR_HOST') or '0.0.0.0') if phone_on() else '127.0.0.1', PORT), Handler)
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    keeper = threading.Thread(target=keep_going, daemon=True); keeper.start()
+    if window:
+        old = pc.our_window()
+        if old and last == PORT: log('restarted, the window stays')  # no new window, so nothing takes the focus
+        else:
+            if old: pc.close_window(); time.sleep(2)
+            pc.open_window(address(PORT), mode, log)
+        core.write_json(WINDOW, dict(port=PORT))
+    cache['last_ask'] = time.time(); patient = mode in ('phone', 'none')  # a phone sleeps between two looks, so the page waits for it while the game runs
+    while not stop.is_set() and (time.time() - cache['last_ask'] < IDLE_LIMIT or patient and pc.game_open()): time.sleep(1)
+    stop.set(); keeper.join(12)
+    server.shutdown()
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog='coach.py display', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--no-window', action='store_true'); ap.add_argument('--link', action='store_true'); ap.add_argument('--stop', action='store_true'); a = ap.parse_args(argv)
+    if a.link: core.utf8(); return show_link()
+    if a.stop: return print('Closed.' if quit_others(look_around()) else 'It was not running.')
+    try: serve(not a.no_window)
+    except (Exception, SystemExit) as e:
+        log(f'stopped: {type(e).__name__}: {e}')
+        raise
+
+
+if __name__ == '__main__': main()

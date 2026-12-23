@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Wraeclastr: a coach for Path of Exile 2 that sits next to you while you play.
+
+  coach.py setup              first run, and every change of mind later
+
+  for the coach
+  coach.py start              the start of a chat: opens the page when the game runs, then everything about the character
+  coach.py now                fetch the character, then what changed, what is broken, what helps most
+  coach.py now --watch        wait in the background and end when something is worth a message
+  coach.py hunt               the market hunt that player/hunt.json describes
+  coach.py waystone "..."     can this build run that map?
+  coach.py db ...             passives, gems, supports, bases and ways through the tree, patch 1.0
+  coach.py wiki "..."         the offline wiki copy
+  coach.py tree               the passives that would help most, measured
+  coach.py worth              what one point of every stat is worth for this build
+  coach.py numbers            Life, resistances, damage and the biggest hits, from Path of Building's engine
+
+  now and then
+  coach.py display            the page. --link shows the address, --stop closes it
+  coach.py filter             the loot filter for this character
+  coach.py share              a build code to paste into Path of Building or send to a friend
+  coach.py sync               one import now
+  coach.py profile            draft the build profile again from the last import (after a respec)
+  coach.py update             after an update of Path of Building or a new patch
+  coach.py prices, farm, log  what orbs are worth, what is worth picking up, what the game's log says
+
+Every command knows --help. It starts the tool with the Python that setup prepared, so nothing has to be activated first.
+"""
+import os, subprocess, sys
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+TOOLS = {'start': 'start', 'now': 'now', 'hunt': 'hunt', 'waystone': 'waystone', 'db': 'reference', 'wiki': 'wiki', 'tree': 'tree_scan', 'worth': 'worth', 'numbers': 'engine', 'filter': 'loot_filter', 'share': 'share',
+         'sync': 'imports', 'profile': 'draft', 'update': 'update', 'art': 'tree_art', 'prices': 'prices', 'farm': 'farm', 'log': 'gamelog', 'display': '../display/server', 'setup': '../setup'}
+
+
+def python():
+    """The Python of setup's own folder when it is there, otherwise the one that runs this."""
+    p = os.path.join(ROOT, '.venv', *(('Scripts', 'python.exe') if os.name == 'nt' else ('bin', 'python')))
+    return p if os.path.exists(p) else sys.executable
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] in ('-h', '--help', 'help'): print(__doc__.strip()); return 0
+    what = sys.argv[1]
+    if what not in TOOLS: print(f"There is no command '{what}'. The commands: {', '.join(TOOLS)}"); return 2
+    if sys.version_info < (3, 11): print(f'Wraeclastr needs Python 3.11 or newer, this is {sys.version.split()[0]}.'); return 2
+    script = os.path.normpath(os.path.join(ROOT, 'tools', TOOLS[what] + '.py'))
+    exe = sys.executable if what == 'setup' else python()
+    env = dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONUTF8='1')
+    try: return subprocess.call([exe, script, *sys.argv[2:]], env=env)
+    except KeyboardInterrupt: return 130
+
+
+if __name__ == '__main__': sys.exit(main())

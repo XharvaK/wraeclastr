@@ -35,6 +35,7 @@ ALARMS = _auto('alarms.json')      # what is broken: since when, and whether a c
 HEADS = _auto('heads.json')        # when each heads-up was first shown
 FILTER = _auto('filter.json')      # a loot filter that would fit better than the installed one
 HUNTING = _auto('hunting.json')    # what the market search that was clicked is doing
+SUGGEST = _auto('suggest.json')    # passives worth taking, measured, for when nobody has set a target
 STEPS = _auto('steps.json')        # how many steps of the coach's step card are done
 
 
@@ -179,6 +180,9 @@ def count_again(again=False):
             c = character.load(source); act, ahead = where(c)
             worth.measure(source, act, ahead, again)
             s = build(); n = totals.numbers(c, character.class_of(c), ahead)
+            if all(r.get('suggested') for r in s['routes']) and (again or read_json(SUGGEST, {}).get('body') != imports.body(source)):
+                import tree_scan
+                write_json(SUGGEST, dict(body=imports.body(source), take=tree_scan.suggest(source, act, ahead))); s = build()
             tests = [[j['key'], *j['test']] for j in s['open'] if j.get('test')]
             tests += [['node:' + r['target'], 'nodes', r['target'], ' '.join(map(str, r['ids'][1:]))] for r in s['routes'][:4]]  # each on its own, against the tree of today
             engine.work(act, tests + slots.tests(c, attributes_short(c, n), n), again, ahead)
@@ -222,7 +226,7 @@ def to_do(c, plan, cls, act, ahead, snaps, now_worn, road, area, gains, rated, c
     def lines(c, both, history, everything):
         n, later = totals.numbers(c, cls, act), totals.numbers(c, cls, ahead)
         spent, weak = totals.quest_points(c), None if everything else slots.weakest(rated, c)
-        return todo.lines(dict(skills=both[0], gear=both[1], level=c.get('level') or 1, have=attributes_short(c, n), act=act, ahead=ahead, area=area, points=totals.ascension_points(c), traps=totals.number_traps(n),
+        return todo.lines(dict(skills=both[0], gear=both[1], level=c.get('level') or 1, have=attributes_short(c, n), act=act, ahead=ahead, area=area, points=totals.ascension_points(c), ascended=bool(character.ascendancy_of(c)), traps=totals.number_traps(n),
                                owed=max([totals.quest_points(x) for x in history] + [spent]) - spent, lacking=acts.owed_points(act) - spent, weak=weak, base=None if everything or weak and weak['slot'] == 'weapon' else slots.new_base(c, gains),
                                empty=[] if everything else [r['slot'] for r in rated if r['empty']], res=later['resistances'], missed=acts.missed(c, act, area), road=road, goals=goals, cap=cap, spare=n['spirit']['spare']), everything)
     old = [character.load(p) for p in snaps[-9:]]
@@ -354,6 +358,8 @@ def build(note=None):
     for w in wants:
         routes.append(route(taken, w, cls))
         if len(wants) > 2: taken |= set(routes[-1]['ids'])  # a road in order: each one starts where the one before it ended
+    if not any(r['found'] and not r['done'] for r in routes):  # nobody set a target, or all of them are taken
+        routes += [dict(route(alloc, w, cls), suggested=True) for w in read_json(SUGGEST, {}).get('take') or []]
     spare, need = acts.QUEST_POINTS[-1] - totals.quest_points(c), 0  # campaign points still to come, or not spent yet
     for r in routes:
         need = need + r['points'] if len(wants) > 2 else r['points']

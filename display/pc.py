@@ -1,0 +1,164 @@
+"""What the page needs from the PC it runs on: is the game open, where are the screens, how does a small window open without getting in the way
+of the game. It looks at window titles and at the names of running programs, nothing else. It presses no key and clicks nothing.
+"""
+import glob, os, shutil, subprocess, sys, time, webbrowser
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
+import core  # noqa: E402
+
+TITLE = 'Wraeclastr'
+SMALL = (960, 540)  # the small window
+BROWSER = os.path.join(core.AUTO, 'browser')  # its own settings, so nothing mixes with the player's browser
+
+
+# ---------- what is running ----------
+
+if core.WINDOWS:
+    import ctypes
+    from ctypes import wintypes
+
+    def windows():
+        """[(handle, title, class)] of everything visible."""
+        u, out = ctypes.windll.user32, []
+        kind = ctypes.WINFUNCTYPE(ctypes.c_int, wintypes.HWND, wintypes.LPARAM)
+
+        def each(h, _):
+            if u.IsWindowVisible(wintypes.HWND(h)):
+                t = ctypes.create_unicode_buffer(300); u.GetWindowTextW(wintypes.HWND(h), t, 300)
+                k = ctypes.create_unicode_buffer(80); u.GetClassNameW(wintypes.HWND(h), k, 80)
+                out.append((h, t.value, k.value))
+            return 1
+        u.EnumWindows(kind(each), 0)
+        return out
+
+    def game_open(): return any(title == 'Path of Exile 2' for _, title, _ in windows())
+    def pob_open(ours=0): return any(title.endswith('Path of Building (PoE2)') and kind in ('GLFW30', 'SimpleGraphic Console Class') for _, title, kind in windows())  # ours is on a desktop of its own, so it is never in this list
+    def our_window(): return next((h for h, title, kind in windows() if title.startswith(TITLE) and kind.startswith('Chrome_WidgetWin')), None)
+else:
+    def programs():
+        """[(process number, command line)] of what this user runs."""
+        out = []
+        for d in glob.glob('/proc/[0-9]*'):
+            try:
+                with open(d + '/cmdline', 'rb') as f: line = f.read().replace(b'\0', b' ').decode(errors='replace')
+                if line: out.append((int(d[6:]), line))
+            except OSError: pass
+        return out
+
+    def game_open(): return any('PathOfExile' in line and '.exe' in line for _, line in programs())
+
+    def pob_open(ours=0):
+        """The one the player opened. Ours runs in a session of its own."""
+        for pid, line in programs():
+            if 'rusty-path-of-building' not in line.split(' ')[0] and 'rusty-path-of-building poe2' not in line: continue
+            try:
+                if not ours or os.getsid(pid) != ours: return True
+            except OSError: pass
+        return False
+
+    def our_window(): return any(BROWSER in line for _, line in programs())
+
+
+def open_link(url):
+    """In the browser the player always uses, where they are signed in."""
+    if core.WINDOWS: os.startfile(url)
+    else: subprocess.Popen(['xdg-open', url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+# ---------- the window ----------
+
+def browser():
+    """A browser that can show one page without tabs or address bar: Edge, Chrome, Chromium or Brave."""
+    if core.WINDOWS:
+        for base in ('%ProgramFiles(x86)%', '%ProgramFiles%', '%LocalAppData%'):
+            for p in (r'Microsoft\Edge\Application\msedge.exe', r'Google\Chrome\Application\chrome.exe', r'BraveSoftware\Brave-Browser\Application\brave.exe', r'Chromium\Application\chrome.exe'):
+                if os.path.exists(f := os.path.join(os.path.expandvars(base), p)): return f
+        return ''
+    return next((f for n in ('chromium', 'chromium-browser', 'google-chrome-stable', 'google-chrome', 'brave-browser', 'brave', 'microsoft-edge-stable', 'microsoft-edge') if (f := shutil.which(n))), '')
+
+
+def monitors():
+    """[(left, top, right, bottom, is it the main one)] in real pixels. On Linux as xrandr tells it, [] when it cannot."""
+    if not core.WINDOWS:
+        import re
+        try: text = subprocess.run(['xrandr', '--query'], capture_output=True, text=True, timeout=5).stdout
+        except (OSError, subprocess.TimeoutExpired): return []
+        return [(int(x), int(y), int(x) + int(w), int(y) + int(h), bool(main)) for main, w, h, x, y in re.findall(r'(?m)^\S+ connected (primary )?(\d+)x(\d+)\+(\d+)\+(\d+)', text)]
+
+    class INFO(ctypes.Structure):
+        _fields_ = [('size', wintypes.DWORD), ('full', wintypes.RECT), ('work', wintypes.RECT), ('flags', wintypes.DWORD)]
+    out = []
+    kind = ctypes.WINFUNCTYPE(ctypes.c_int, wintypes.HMONITOR, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM)
+
+    def each(h, *_):
+        i = INFO(); i.size = ctypes.sizeof(INFO)
+        ctypes.windll.user32.GetMonitorInfoW(wintypes.HMONITOR(h), ctypes.byref(i))
+        out.append((i.full.left, i.full.top, i.full.right, i.full.bottom, bool(i.flags & 1)))
+        return 1
+    ctypes.windll.user32.EnumDisplayMonitors(None, None, kind(each), 0)
+    return out
+
+
+def place(mode, screens):
+    """(left, top, right, bottom, full screen?) for the page. Full only on a screen that is not the main one, because the game is there."""
+    others = sorted((m for m in screens if not m[4]), key=lambda m: m[1])
+    if mode == 'full' and others: return (*others[0][:4], True)
+    l, t, r, b, _ = next((m for m in screens if m[4]), screens[0] if screens else (0, 0, 1920, 1080, True))
+    w, h = min(SMALL[0], r - l), min(SMALL[1], b - t)
+    return r - w - 24, b - h - 72, r - 24, b - 72, False
+
+
+def open_window(url, mode, log=print):
+    """The page in a window without tabs. The game keeps the focus: the small window goes behind everything else, the big one to its own screen."""
+    exe = browser()
+    if not exe:
+        log('no Edge, Chrome or Chromium here, so the page opens in the normal browser'); webbrowser.open(url); return
+    if core.WINDOWS:
+        try: ctypes.windll.shcore.SetProcessDpiAwareness(2)
+        except (AttributeError, OSError): pass
+    l, t, r, b, full = place(mode, monitors())
+    before = ctypes.windll.user32.GetForegroundWindow() if core.WINDOWS else None
+    subprocess.Popen([exe, f'--app={url}', f'--user-data-dir={BROWSER}', f'--window-position={l},{t}', f'--window-size={1280 if full else r - l},{720 if full else b - t}', *(['--start-fullscreen'] if full else []),
+                      '--no-first-run', '--no-default-browser-check', '--disable-sync', '--autoplay-policy=no-user-gesture-required',  # the sound for something new, without a click first
+                      '--disable-features=msEdgeSidebarV2,Translate', '--hide-crash-restore-bubble'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **({} if core.WINDOWS else dict(start_new_session=True)))
+    if core.WINDOWS: _settle(before, (l, t, r, b), full, log)
+
+
+def _settle(before, want, full, log):
+    u = ctypes.windll.user32
+    for _ in range(80):
+        time.sleep(0.25)
+        if h := our_window(): break
+    else: return log('the window did not appear')
+    _give_back(before, h)
+    l, t, r, b = want; handle, box = wintypes.HWND(h), wintypes.RECT()
+    if not full: u.SetWindowPos(handle, wintypes.HWND(1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)  # to the very back, same place and size, not activated
+    time.sleep(1)
+    _give_back(before, h)  # going full screen can take it a second time
+    u.GetWindowRect(handle, ctypes.byref(box))
+    if full and (box.left, box.top, box.right, box.bottom) != want: u.SetWindowPos(handle, None, l, t, r - l, b - t, 0x0004 | 0x0010)  # opened on another screen: move it over
+    log(f"the page is on {l},{t} to {r},{b}{', full screen' if full else ''}")
+
+
+def _give_back(before, h):
+    """The focus goes back to what the player was in when our window took it. No key is pressed, nothing is clicked."""
+    u = ctypes.windll.user32
+    if not before or before == h or u.GetForegroundWindow() != h or not u.IsWindow(wintypes.HWND(before)): return
+    me, its = ctypes.windll.kernel32.GetCurrentThreadId(), u.GetWindowThreadProcessId(wintypes.HWND(h), None)
+    u.AttachThreadInput(me, its, True)
+    try: u.SetForegroundWindow(wintypes.HWND(before))
+    finally: u.AttachThreadInput(me, its, False)
+
+
+def close_window():
+    """Only our own page, by asking it to close."""
+    if core.WINDOWS and (h := our_window()): ctypes.windll.user32.PostMessageW(wintypes.HWND(h), 0x0010, 0, 0)
+
+
+def lan_address():
+    """The address of this PC on the home network. Nothing is sent: the system only says which way it would go."""
+    import socket
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try: s.connect(('192.168.255.255', 9)); return s.getsockname()[0]
+        except OSError: return ''

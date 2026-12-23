@@ -55,6 +55,18 @@ def scan(source, act, ahead, skill, found):
     return {i: tuple(engine.percent(r['gains'][str(i)][:2])) for i in found if str(i) in r['gains']}, {i: r['gains'].get(f'r{i}', []) for i in found}, r['trouble'], r.get('first')
 
 
+def suggest(source, act, ahead, most=5):
+    """Two passives for somebody who has no target yet: the ones that give the most damage and survival for their points. [{target, why}]"""
+    c = character.load(source); cls = character.class_of(c)
+    found = {i: v for i, v in reference.near(character.allocated(c), cls, most).items() if not reference.nodes()[i]['ascendancy_id'] and not reference.nodes()[i]['keystone']}  # a keystone changes how a build works: that is a talk, not a suggestion
+    if not found: return []
+    gains = scan(source, act, ahead, next(iter(core.profile()['build']['main_skills']), None), found)[0]; weight = core.profile()['fight']['damage_weight']
+    order, out = sorted((i for i in gains if weight * gains[i][0] + gains[i][1] >= 1), key=lambda i: -(weight * gains[i][0] + gains[i][1]) / len(found[i][1])), []
+    for i in order:
+        if len(out) < 2 and not any(set(found[i][1]) & set(found[j][1]) for j in out): out.append(i)
+    return [dict(target=found[i][0], why='The most for its points right now') for i in out]
+
+
 def main(argv=None):
     core.utf8()
     ap = argparse.ArgumentParser(prog='coach.py tree', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
