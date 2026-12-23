@@ -1,5 +1,5 @@
 """The page's server: what it shows, and above all whom it answers. It listens on this PC only, the phone is played by its headers."""
-import json, os, socket, subprocess, sys, time, urllib.error, urllib.request
+import http.client, json, os, socket, subprocess, sys, time, urllib.error, urllib.request
 
 import pytest
 
@@ -20,11 +20,18 @@ def page(data, tmp_path_factory):
     subprocess.run([sys.executable, '-c', code], env=env, check=True)
     server = subprocess.Popen([sys.executable, os.path.join(ROOT, 'display', 'server.py'), '--no-window'], env=env)
     for _ in range(100):
+        if ask(port, '/hello')[0] == 200: break
+        assert server.poll() is None, log(where)
         time.sleep(.2)
-        with socket.socket() as s:
-            if s.connect_ex(('127.0.0.1', port)) == 0: break
+    else: pytest.fail('the page did not start. ' + log(where))
     yield port
-    ask(port, '/quit', 'POST'); server.wait(40)
+    ask(port, '/quit', 'POST'); server.wait(60)
+
+
+def log(where):
+    try:
+        with open(os.path.join(where, 'auto', 'display.log'), encoding='utf-8') as f: return f.read()
+    except OSError: return 'It wrote no log.'
 
 
 def ask(port, path, method='GET', host=None, **headers):
@@ -33,7 +40,7 @@ def ask(port, path, method='GET', host=None, **headers):
     try:
         with urllib.request.urlopen(r, timeout=30) as a: return a.status, a.read()
     except urllib.error.HTTPError as e: return e.code, b''
-    except (OSError, ValueError): return 0, b''
+    except (OSError, ValueError, http.client.HTTPException): return 0, b''
 
 
 def test_the_page_and_its_data(page):

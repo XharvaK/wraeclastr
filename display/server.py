@@ -15,7 +15,7 @@ secret in the link. Without it the server answers nothing at all. Buttons on the
 Path of Building, search the market for a line that offers it, write the loot filter, or open a market link. Nothing reaches the game.
 It ends a few minutes after the page was closed.
 """
-import argparse, glob, hashlib, hmac, json, os, re, socket, subprocess, sys, threading, time, urllib.error, urllib.request
+import argparse, glob, hashlib, hmac, http.client, json, os, re, socket, subprocess, sys, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
@@ -300,9 +300,10 @@ def check_market():
 # ---------- start and stop ----------
 
 def port_open(port):
-    with socket.socket() as s:
-        s.settimeout(0.2)
-        return s.connect_ex(('127.0.0.1', port)) == 0
+    """Does a program listen there? A free port in the range that the system hands out can be connected to itself, that does not count."""
+    with socket.socket() as c:
+        c.settimeout(0.2)
+        return c.connect_ex(('127.0.0.1', port)) == 0 and c.getsockname() != c.getpeername()
 
 
 def who_is_there(port):
@@ -310,7 +311,7 @@ def who_is_there(port):
     try:
         with urllib.request.urlopen(f'http://127.0.0.1:{port}/hello', timeout=1) as r: return str(json.loads(r.read()))
     except (urllib.error.HTTPError, ValueError): return ''
-    except OSError: return '' if port_open(port) else None
+    except (OSError, http.client.HTTPException): return '' if port_open(port) else None  # the second one: our own question came back, see port_open
 
 
 def look_around():
@@ -323,7 +324,7 @@ def quit_others(found, but=None):
     for port, there in found.items():
         if not there or not there.startswith('wraeclastr') or there == but: continue
         try: urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/quit', method='POST', headers={'X-Display': '1'}), timeout=2).close()
-        except OSError: pass
+        except (OSError, http.client.HTTPException): pass
         for _ in range(60):  # it closes its Path of Building first. Two at the same moment would both obey the same "quit"
             time.sleep(0.25)
             if not port_open(port): found[port] = None; gone.append(port); break

@@ -33,6 +33,19 @@ def test_a_profile_with_only_a_name_works(tmp_path):
     assert p['character']['name'] == 'Testa' and p['fight']['damage_weight'] == 1.0 and p['filter']['strictness'] == 'auto'
 
 
+def test_a_lock_goes_with_its_program(tmp_path, monkeypatch):
+    """A page that was closed in the middle of a calculation must not make the next one wait."""
+    import subprocess, sys, time
+    monkeypatch.setattr(core, 'AUTO', str(tmp_path))
+    code = f"import sys, time; sys.path.insert(0, {os.path.join(ROOT, 'tools')!r}); import core; core.AUTO = {str(tmp_path)!r}\nwith core.only_one('x'): print('mine', flush=True); time.sleep(60)"
+    other = subprocess.Popen([sys.executable, '-c', code], stdout=subprocess.PIPE)
+    assert other.stdout.readline().strip() == b'mine'
+    start = time.time()
+    with core.only_one('x', wait=1): assert time.time() - start >= 1, 'it waited, then went ahead'
+    other.kill(); other.wait(); start = time.time()
+    with core.only_one('x', wait=30): assert time.time() - start < 5, 'nobody holds it any more'
+
+
 # ---------- the campaign ----------
 
 def test_every_act_has_its_numbers():
@@ -135,3 +148,14 @@ def test_a_wiki_answer_in_parts_loses_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(wiki, 'get', lambda p: parts.pop(0) if parts else dict(query=dict(pages=[]))); wiki.download(lambda *_: None)
     db = wiki.connect(); row = db.execute('SELECT wikitext, categories, mark FROM pages').fetchone(); db.close()
     assert row == ('A spell', '["A", "B"]', 'updated_after_1_0') and wiki.complete() and wiki.search('spell')[0][0] == 'Spark'
+
+
+def test_a_question_that_comes_back_is_a_free_port(monkeypatch):
+    """A connection to a free port can end up at itself. Then the page read its own question as an answer and did not start."""
+    import http.client, urllib.request
+    monkeypatch.setattr(core, 'settings', lambda: core.load_toml('none', core.SETTINGS_SHAPE))
+    import server
+
+    def echo(*a, **k): raise http.client.BadStatusLine('GET /hello HTTP/1.1')
+    monkeypatch.setattr(urllib.request, 'urlopen', echo); monkeypatch.setattr(server, 'port_open', lambda p: False)
+    assert server.who_is_there(8763) is None
