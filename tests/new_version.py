@@ -15,7 +15,7 @@ sys.path[:0] = [HERE, os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'display')
 import core, fetch_pob, hidden, patch, play, sync  # noqa: E402
 
 if not fetch_pob.is_ours(core.pob_folder()): sys.exit('That is not the copy that setup fetched, so this test leaves it alone.')
-real = core.pob_version(); play.folder('witch', where, pob=dict(sync='auto', update='yes'))
+real = core.pob_version(); play.folder('witch', where, pob=dict(sync='auto', update='yes'), market=dict(on=False))
 
 
 def rewrite(name, pattern, new):
@@ -48,5 +48,5 @@ print(r.stdout + r.stderr); time.sleep(5); over.set(); t.join()
 kept = os.path.exists(core.pob_file('Builds', 'mine.xml')) and (not before or os.path.exists(login))
 left = [x for x in os.listdir(core.DATA) if x.startswith('PathOfBuilding') and x != 'PathOfBuilding']
 print(f'version: {core.pob_version()} (real: {real}), the hidden one: {seen}, kept: {kept}, left behind: {left}, still running: {hidden.others()}')
-fine = r.returncode == 0 and core.pob_version() == real and 'fits the game again' in r.stdout and 'stepped aside' in seen and kept and not left and not hidden.others()
+fine = r.returncode == 0 and core.pob_version() == real and 'fits the game again' in r.stdout and 'is open already' not in r.stdout and 'stepped aside' in seen and kept and not left and not hidden.others()
 sys.exit(0 if fine else 1)

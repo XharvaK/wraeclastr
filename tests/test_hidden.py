@@ -169,6 +169,19 @@ def test_the_one_of_the_page_is_borrowed(service):
     assert service.starts() == 1 and h.running(), 'it belongs to the page, so it goes on'
 
 
+def test_the_one_of_the_page_may_still_be_starting(service, monkeypatch):
+    """Right after a new version came in, the page has started its own but that has not said a word yet."""
+    import core
+    h = service.hidden; page = core.grab(h.lock_file()); real, said = service.sync.status, []
+    monkeypatch.setattr(service.sync, 'status', lambda: said.append(1) or (dict(real(), state='ready') if len(said) > 4 else dict(real(), state='off')))
+    try:
+        with h.borrowed() as start: assert h.at_work() and start() == '' and service.starts() == 0
+        said.clear(); monkeypatch.setattr(service.sync, 'status', lambda: dict(real(), state='off'))
+        with h.borrowed(patience=2) as start: assert start() == h.TAKEN
+    finally: page.close()
+    assert not h.at_work()
+
+
 def test_one_the_player_has_open(service, monkeypatch):
     open_ = [True]; monkeypatch.setattr(service.hidden, 'others', lambda ours=0: open_[0])
     with service.hidden.borrowed() as start:

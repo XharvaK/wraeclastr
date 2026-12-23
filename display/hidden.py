@@ -64,6 +64,13 @@ def lock_file():
 def pause_file(): return lock_file()[:-5] + '.pause'
 
 
+def at_work():
+    """Does a hidden one of ours have this folder, wherever it was started from? The player's own Path of Building holds no lock."""
+    held = core.grab(lock_file())
+    if held: held.close()
+    return not held
+
+
 def paused():
     """Is that folder just getting a new version? Ten minutes at most, in case whoever did it never came back."""
     try: return time.time() - os.path.getmtime(pause_file()) < 600
@@ -212,8 +219,11 @@ def borrowed(patience=90):
         if why := why_not(): return why
         if not mine.running() and sync.status()['state'] not in ('off', 'manual'): return ''  # the page has one
         sync.display_is_open()
-        if not mine.start(): return TAKEN
         end = time.time() + patience
+        while not mine.start():
+            if sync.status()['state'] not in ('off', 'manual'): return ''  # the one of the page was still starting
+            if not at_work() or time.time() > end: return TAKEN
+            time.sleep(.5)
         while mine.running() and time.time() < end:
             s = sync.status()
             if s['beat'] >= int(mine.since) and s['state'] not in ('off', 'manual'): return ''
