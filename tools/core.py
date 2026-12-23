@@ -109,7 +109,9 @@ PROFILE_SHAPE = {
              'attributes': (False, 'true when Attributes on gear are welcome for their own sake')},
     'waystones': {'watch': ([], 'words in a waystone that this build cannot stand')},
     'filter': {'strictness': ('auto', 'auto follows your act, or a number from 0 (soft) to 6 (very strict)'),
-               'show': ([], 'base types that always show, for example "Sapphire Ring"')},
+               'show': ([], 'base types that always show, for example "Sapphire Ring"'),
+               'hide': ([], 'item classes that never show unless unique, for example "Belts"'),
+               'only_mine': (False, 'true hides rare gear for other classes in maps, unless it is valuable')},
 }
 ABOUT_SETTINGS = 'You and your PC. Written by setup, yours to change. It never leaves this PC.'
 ABOUT_PROFILE = 'The build profile: what the coach has to know about this character. Drafted by setup from an import, yours to change.'
