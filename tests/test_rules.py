@@ -17,6 +17,11 @@ def test_settings_survive_a_round_trip(tmp_path):
     assert core.load_toml(path, core.SETTINGS_SHAPE) == s
 
 
+def test_what_needs_a_yes_is_off(tmp_path):
+    s = core.load_toml(str(tmp_path / 'none.toml'), core.SETTINGS_SHAPE)
+    assert not s['market']['on'] and not s['display']['phone']
+
+
 def test_a_typo_is_told_in_words(tmp_path):
     path = tmp_path / 'build.toml'; path.write_text('[character]\nname = Testa\n', encoding='utf-8')
     with pytest.raises(core.Broken, match='line 2'): core.load_toml(str(path), core.PROFILE_SHAPE)

@@ -58,7 +58,7 @@ def main(argv=None):
         with open(os.path.join(core.PLAYER, 'LEARNED.md'), encoding='utf-8-sig') as f: print('\n' + f.read())
     except OSError: pass
     now.main(['--show', 'all'])
-    if runs or a.open:
+    if (runs or a.open) and now.build()['act'] >= core.ENDGAME:  # prices and farming news say nothing to somebody in the campaign
         try: print('\n' + farm.look())
         except Exception as e: print(f'The daily look failed: {type(e).__name__}: {e}')
 

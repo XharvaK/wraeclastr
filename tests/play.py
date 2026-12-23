@@ -33,7 +33,7 @@ def folder(kind, where, **settings):
     os.makedirs(core.AUTO, exist_ok=True)
     c = characters.made(kind)['character']
     s = core.load_toml(os.path.join(where, 'none.toml'), core.SETTINGS_SHAPE)
-    s['you'].update(name='Sam', time_zone='Europe/Paris'); s['pob'].update(folder=core.pob_folder(), answers=os.path.join(where, 'answer.json'), sync='manual'); s['game'].update(log=os.path.join(where, 'Client.txt'), filters=os.path.join(where, 'filters'))
+    s['you'].update(name='Sam', time_zone='Europe/Paris'); s['pob'].update(folder=core.pob_folder(), answers=os.path.join(where, 'answer.json'), sync='manual'); s['game'].update(log=os.path.join(where, 'Client.txt'), filters=os.path.join(where, 'filters')); s['market']['on'] = True
     for section, new in settings.items(): s[section].update(new)
     core.save_settings(s)
     p = core.load_toml(os.path.join(where, 'none.toml'), core.PROFILE_SHAPE)

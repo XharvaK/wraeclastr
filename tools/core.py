@@ -89,7 +89,7 @@ SETTINGS_SHAPE = {
                 'phone': (False, 'true lets devices on your home network open the page. Only with the secret below'),
                 'secret': ('', 'part of the link for the phone. Make a new one with setup'),
                 'sound': (True, 'a soft sound when something needs you')},
-    'market': {'on': (True, 'the market hunt uses the trade site\'s own address, which GGG\'s rules for tools do not list. false switches it off'),
+    'market': {'on': (False, 'the market hunt uses the trade site\'s own address, which GGG\'s rules for tools do not list. Only true switches it on'),
                'budget': (0, 'most you want to pay for one item, in Exalted Orbs. 0: follows your act')},
 }
 PROFILE_SHAPE = {

@@ -69,5 +69,5 @@ jobs:
         run: |
           python tests/play.py --answers ranger "$RUNNER_TEMP/first run"
           export WRAECLASTR_PLAYER="$RUNNER_TEMP/first run/player"
-          if [ "$RUNNER_OS" = Windows ]; then cmd //c "setup.bat --answers \"$(cygpath -w "$RUNNER_TEMP/first run/said.json")\" < NUL"; else ./setup.sh --answers "$RUNNER_TEMP/first run/said.json"; fi
+          if [ "$RUNNER_OS" = Windows ]; then cmd //c ".\\setup.bat --answers \"$(cygpath -w "$RUNNER_TEMP/first run/said.json")\" < NUL"; else ./setup.sh --answers "$RUNNER_TEMP/first run/said.json"; fi
           test -d .venv && python coach.py now --show gear

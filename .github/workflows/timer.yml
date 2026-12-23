@@ -32,9 +32,9 @@ jobs:
         run: |
           said="$(cygpath -w "$RUNNER_TEMP/first run/said.json")"
           python tests/play.py --answers witch "$RUNNER_TEMP/first run"
-          cmd //c "setup.bat packages you pob data --answers \"$said\" < NUL"
+          cmd //c ".\\setup.bat packages you pob data --answers \"$said\" < NUL"
           python tests/play.py --answers witch "$RUNNER_TEMP/first run"
-          cmd //c "setup.bat --answers \"$said\" < NUL"
+          cmd //c ".\\setup.bat --answers \"$said\" < NUL"
       - name: Does the timer answer
         shell: bash
         env:
