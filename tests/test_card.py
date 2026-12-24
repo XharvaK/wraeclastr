@@ -1,0 +1,105 @@
+"""The cards a coach reads from: a verdict that fits the numbers, the catch with it, and nothing that has to be worked out. See cards.py for what is asked."""
+import json, os, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+from conftest import HERE
+
+
+@pytest.fixture(scope='module')
+def cards(data, tmp_path_factory):
+    base = tmp_path_factory.mktemp('cards')
+
+    def run(kind):
+        out = base / f'{kind}.json'
+        r = subprocess.run([sys.executable, os.path.join(HERE, 'cards.py'), kind, str(base / kind), str(out)], capture_output=True, text=True, encoding='utf-8', errors='replace', env=dict(os.environ, PYTHONUTF8='1'), timeout=300)
+        assert out.exists(), (r.stdout + r.stderr)[-3000:]
+        return json.loads(out.read_text(encoding='utf-8'))
+    with ThreadPoolExecutor(int(os.environ.get('TEST_JOBS', 2))) as pool: return dict(zip(('ranger', 'warrior'), pool.map(run, ('ranger', 'warrior'))))
+
+
+def row(card, name):
+    """What stands behind a word like VERDICT, with the lines under it."""
+    out, on = [], False
+    for line in card.split('\n'):
+        if line.startswith(name + ':'): on = True; out.append(line[len(name) + 1:].strip())
+        elif on and line.startswith('  - '): out.append(line[4:])
+        else: on = False
+    return ' '.join(x for x in out if x)
+
+
+def test_every_card_is_short_and_has_a_verdict(cards):
+    for r in cards.values():
+        for ask, said in r.items():
+            if ask == 'times' or 'VERDICT' not in said: continue
+            assert row(said, 'VERDICT') and len(said[said.index('VERDICT'):].split()) < 260, ask
+            assert not any(x in said for x in ('None', 'nan', 'inf ', '\u2014', '\u2192')), ask
+
+
+def test_a_passive(cards):
+    r, w = cards['ranger'], cards['warrior']
+    assert 'has it already' in r['taken'] and 'Close to it: Prolonged Assault' in r['typo']
+    assert row(w['good'], 'VERDICT').startswith('Take it') and '% damage' in row(w['good'], 'FACTS') and row(w['good'], 'COSTS').startswith('7 points')
+    assert row(w['plants'], 'VERDICT').startswith('Skip it') and 'Plant' in row(w['plants'], 'CATCH') and 'Better for damage' in row(w['plants'], 'FACTS')
+    assert 'keystone' in row(w['keystone'], 'VERDICT') and '0.0 Critical Hit Chance' in w['keystone'], 'both sides of a keystone'
+
+
+def test_a_support(cards):
+    r = cards['ranger']
+    assert row(r['best'], 'VERDICT').startswith('Lightning Attunement') and 'Hit and Run' in row(r['best'], 'CATCH') and 'Hit and Run' not in row(r['best'], 'FACTS'), 'what needs a condition is never the best one'
+    assert row(r['condition'], 'VERDICT').startswith('Good only when') and 'moved a certain distance' in row(r['condition'], 'CATCH')
+    assert 'does not fit' in r['minions'] and 'Close to it: Lightning Attunement' in r['no such gem'] and 'It uses: Lightning Arrow' in r['no such skill']
+    assert row(r['kept'], 'VERDICT') == 'Put it in.', 'and it was not measured again'
+
+
+def test_what_was_turned_down_stays_away(cards):
+    r = cards['ranger']
+    assert 'Lightning Attunement' not in r['best then'] and 'turned this one down' in row(r['that one then'], 'VERDICT')
+    assert r['times']['best then'] < 2, 'saying no is no reason to measure everything again'
+
+
+def test_an_item(cards):
+    r, w = cards['ranger'], cards['warrior']; says = lambda x: row(x, 'VERDICT')
+    assert says(r['good bow']) == 'WEAR IT.' and says(r['later bow']).startswith('STASH IT') and 'level 70' in says(r['later bow']) and says(r['bad bow']).startswith('SELL IT')
+    assert 'no base was given' in row(r['good bow'], 'COUNTED AS TRUE') and 'Close to it: Iron Ring' in r['no base'] and 'is no weapon' in r['wrong base']
+    assert says(w['boots']).startswith('A REAL CHOICE') and 'Fire drops to 53%' in row(w['boots'], 'CATCH') and 'gets better: from a lightning hit' in row(w['boots'], 'FACTS')
+    assert 'Cold' in row(w['minus'], 'CATCH'), 'a line that starts with a minus is read'
+    assert 'Type every line' in w['nothing said'] and 'has to be one of' in w['no such slot']
+
+
+def test_now(cards):
+    said = cards['warrior']['now']
+    assert row(said, 'VERDICT').startswith('Fix this first: Spirit is 30 over') and 'lightning hit' in row(said, 'FACTS') and 'card support "Boneshatter"' in said
+    assert 'TO DO' not in said and said.count('NEXT PASSIVE') == 0, 'the card says it once'
+
+
+# ---------- changing the plan and hunting by command ----------
+
+def test_the_plan_by_command(data, monkeypatch):
+    import plan
+    monkeypatch.setattr(plan, 'passive', lambda name: name.title())
+    p, _ = plan.change({}, 'say', ['Hello', 'there']); assert p == dict(say='Hello there')
+    p, _ = plan.change(p, 'next', ['overwhelm', 'more damage']); p, said = plan.change(p, 'next', ['Heavy Blows'], first=True)
+    assert [w['target'] for w in p['next_passives']] == ['Heavy Blows', 'Overwhelm'] and 'then Overwhelm' in said and p['next_passives'][1]['why'] == 'more damage'
+    p, _ = plan.change(p, 'steps', ['Boss', 'Go left | with the stick', 'Hit it']); assert p['focus'] == dict(title='Boss', steps=[dict(do='Go left', how='with the stick'), dict(do='Hit it')])
+    p, _ = plan.change(p, 'focus', ['Stash', 'one']); assert p['focus'] == dict(title='Stash', lines=['one']); p, _ = plan.change(p, 'focus', []); assert p['focus'] is None
+    p, _ = plan.change(p, 'goal', ['Reach level 80']); p, said = plan.change(p, 'done', ['LEVEL 80']); assert p['goals'] == [] and 'Reach level 80' in said
+    p, _ = plan.change(p, 'mute', ['Snipe']); assert p['muted'] == ['Snipe']; p, _ = plan.change(p, 'unmute', ['snipe']); assert p['muted'] == []
+    p, _ = plan.change(p, 'act', ['4']); assert p['act'] == 4; p, _ = plan.change(p, 'act', ['auto']); assert 'act' not in p
+    assert p['say'] == 'Hello there', 'the rest is left alone'
+
+
+@pytest.mark.parametrize('what, words', [('say', ['x' * 91]), ('focus', ['Title only']), ('focus', ['T', *'12345678']), ('focus', ['T', 'x' * 51]), ('done', ['nothing like that']), ('act', ['9']), ('act', ['soon']), ('goal', []), ('budget', ['-2']), ('unmute', ['Snipe'])])
+def test_a_plan_that_would_not_fit_is_refused(what, words):
+    import plan
+    with pytest.raises(SystemExit): plan.change({}, what, words)
+
+
+def test_a_hunt_by_command():
+    import hunt
+    assert hunt.asked([]) is None, 'then hunt.json counts'
+    assert hunt.asked(['body', 'armour', '--budget', '10', '--want', 'life', 'cast speed', '--must', 'movement=20', 'cast speed=7.5']) == dict(slot='body armour', budget=10, want=['life', 'cast speed'], must={'movement': 20, 'cast speed': 7.5})
+    assert hunt.asked(['belt', '--unique', 'Headhunter', '--base', 'Heavy Belt']) == dict(slot='belt', unique='Headhunter', base='Heavy Belt')
+    for wrong in ('movement', 'movement=fast', '=20'):
+        with pytest.raises(hunt.Stop): hunt.asked(['boots', '--must', wrong])

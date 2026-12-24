@@ -29,6 +29,9 @@ acts in it (https://www.pathofexile.com/developer/docs). So:
 
 ### plan.json
 
+`coach.py plan` changes it by command and checks names and lengths: `plan say "..."`, `plan next "Notable" "short reason"`, `plan goal "..."`, `plan done "a part of its words"`,
+`plan focus "Title" "line" "line"`, `plan steps "Title" "do | how"`, `plan mute "Skill"`. `coach.py plan` alone prints what stands there. The file behind it:
+
 ```json
 {
   "say": "One line for the player",
@@ -40,6 +43,8 @@ acts in it (https://www.pathofexile.com/developer/docs). So:
 ```
 
 `focus` is `{"title": "...", "lines": [...]}` or `{"title": "...", "steps": [{"do": "...", "how": "..."}]}`. `act` (1 to 7) only when the log gets it wrong.
+
+`coach.py plan reject "Name"` is for good: a skill, support or passive the player turned down goes into `rejected` in `build.toml`, and no tool suggests it again. `unreject` takes it back.
 
 ## 3. How the character gets here
 
@@ -72,6 +77,21 @@ the README says what to do, then delete `player/auto/by_hand.json` or wait a day
 
 ## 4. The numbers
 
+### Cards: one question, one answer
+
+| Ask | It says |
+|---|---|
+| `coach.py card now` | what is broken or helps most, what comes after that, the next passive, the weakest side |
+| `coach.py card passive "Name"` | what the whole way there brings, which lines on it do nothing, and what is better for the same points |
+| `coach.py card support "Skill"` | the best supports for that skill, by the tier of gem they need, and those that only work under a condition |
+| `coach.py card support "Skill" "Support"` | that one: what it brings, in the place of which, and what is in the way |
+| `coach.py card item boots "line" "line" --base "Name"` | wear, stash or sell, against what is worn in that slot |
+
+- The first card about something takes some seconds, the same question again none. `--again` measures anew.
+- COUNTED AS TRUE is what the numbers took for granted. When it is not so for this player, say it in `[fight] switches`: `"-conditionEnemyShocked"` keeps one off for good.
+- Type the lines of an item as they are printed. Without `--base` the base of the worn piece counts, and the card says so. The value on the market is not known to it.
+- A switch can have a number: `multiplierRage=20`, `max` for full. `coach.py now` names a switch that Path of Building does not know.
+
 - `tools/engine.py` runs Path of Building's own code inside the LuaJIT of the Python package `lupa`, without a window. It cannot write files and cannot open the login.
 - **Damage** is the full damage of the first skill in `main_skills` that deals any, minions included. `[fight] switches` are the conditions that are true in the player's fights. `coach.py profile` drafts them from the way the build fights. Percentages hold as a comparison, the totals do not.
 - **Survival** is the biggest hit survived (physical 40%, elements 40%, chaos 20%) times how rarely a hit lands (Evasion, Block, Deflect). Life, Armour, Energy Shield and resistances are inside it. This one number only sorts: 10% more of it can be five attacks in a hundred that miss, while no hit survived gets bigger. What the tools and the page tell are facts from `tools/facts.py`, each measured by itself: "evade 30% to 35%", "Cold 62% to 75% (4% wasted)".
@@ -103,7 +123,7 @@ Areas far above the character's level belong to another character and do not cou
 
 ## 6. The market hunt
 
-`hunt.json`, everything but `slot` may be left out:
+`coach.py hunt boots --budget 5 --want movement life fire --must movement=20`. Everything but the slot may be left out. The same in `hunt.json`, for a hunt that comes back, `coach.py hunt` without words runs it:
 
 ```json
 {"slot": "boots", "budget": 5, "want": ["movement", "life", "fire"], "must": {"movement": 20}}

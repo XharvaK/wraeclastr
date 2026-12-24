@@ -2,10 +2,12 @@
 """One market hunt, start to finish: search, throw out what the character cannot wear, have Path of Building put the rest on one by one,
 keep only clear upgrades, make an exact link for each of the best three, and put them on the page as cards to click.
 
-  1. Write what to look for in hunt.json (the coach edits that file, no command needed)
-  2. coach.py hunt          (always the same command)
+  coach.py hunt boots --budget 10 --want life fire --must movement=20
+  coach.py hunt weapon --want "cast speed" --max "2 Divine"
+  coach.py hunt belt --unique "Headhunter" --base "Heavy Belt"
+  coach.py hunt             without a slot: what hunt.json describes
 
-hunt.json, only "slot" is needed:
+Only the slot is needed. The same words in hunt.json, for a search that comes back often:
   {
     "slot": "boots",              weapon, offhand, helmet, body armour, gloves, boots, belt, amulet, ring, second ring, jewel
     "budget": 10,                 the cheap try, in Exalted. When nothing up to there is a clear upgrade it looks further and says so. Without it: by act
@@ -25,7 +27,7 @@ Built in: instant buyout only, the character's level and Attributes, one exact l
 The address it asks is the trade site's own, GGG's rules for tools do not list it. So it only searches after a click or a question, far under
 the site's limits, and "on = false" under [market] in player/settings.toml switches it off.
 """
-import collections, copy, json, math, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, collections, copy, json, math, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -318,7 +320,7 @@ def understood(word, category):
     if not w:
         near = market.close_to(word)
         raise Stop(f'The market knows no line "{word}". Use one of these words: {", ".join(market.WORDS)}. Or the line as the game writes it.' + (f" Close to it: {'; '.join(near)}." if near else ''))
-    if not where(w, category): raise Stop(f'No {gear.called(category)} can have {w}, so take that out of hunt.json.')
+    if not where(w, category): raise Stop(f'No {gear.called(category)} can have {w}, so leave that out.')
     return w
 
 
@@ -432,10 +434,24 @@ def still_there(cards):
     return out
 
 
+def asked(words):
+    """The search in the words of the command. None: the one in hunt.json."""
+    if not words: return None
+    ap = argparse.ArgumentParser(prog='coach.py hunt', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('slot', nargs='+'); ap.add_argument('--budget', type=float); ap.add_argument('--max'); ap.add_argument('--want', nargs='+', default=[]); ap.add_argument('--must', nargs='+', default=[], metavar='WORD=NUMBER')
+    ap.add_argument('--min-level', type=int); ap.add_argument('--base'); ap.add_argument('--unique'); a = ap.parse_args(words); must = {}
+    for x in a.must:
+        k, eq, v = x.rpartition('=')
+        try: must[k.strip()] = float(v) if '.' in v else int(v)
+        except ValueError: raise Stop(f'"{x}" is not understood. A must has its least number: --must movement=20 "cast speed=10"') from None
+        if not eq or not k.strip(): raise Stop(f'"{x}" is not understood. A must has its least number: --must movement=20')
+    return {k: v for k, v in dict(slot=' '.join(a.slot), budget=a.budget, max=a.max, want=a.want, must=must, min_level=a.min_level, base=a.base, unique=a.unique).items() if v}
+
+
 def main(argv=None):
     core.utf8()
     if '-h' in (argv or sys.argv[1:]) or '--help' in (argv or sys.argv[1:]): return print(__doc__)
-    try: f = hunt()
+    try: f = hunt(asked(sys.argv[1:] if argv is None else argv))
     except Stop as e: raise SystemExit(str(e))
     spec, worn, cards = f['spec'], f['worn'], f['cards']
     print(f"{f['total']} listings with clearly more {re.sub(r'^[+]?#%? (?:to )?', '', spec['want'][0])} for {label_of(spec)}{'' if f['every'] else ', too many to read all'}. Read {f['looked']}, tried {f['tried']} on, {f['good']} are a clear upgrade." + (f" Left out {f['broke'].total()}: {', '.join(f'{n} {why}' for why, n in f['broke'].most_common(3))}." if f['broke'] else ''))

@@ -20,6 +20,10 @@ Everything of that kind is in two small files that setup writes and you can read
 6. **The campaign counts as much as the endgame.** Every tool asks "which act?" first.
 7. **1.0 and later, never Early Access.** The old data is wrong in too many places, also when it would fill a gap after a patch.
 
+8. **The engine decides, the model talks.** Any assistant has to coach well, also a small and quick one. Whenever a coach has to add up, compare,
+   remember a trap or judge whether two things go together, a piece of Wraeclastr is missing, and that piece is what gets built. What a tool prints says the
+   verdict, the numbers behind it, the catch, and what it took for granted.
+
 ## Folders
 
 | Folder | What | In git |
@@ -79,9 +83,10 @@ weapon = ["Sceptre"]         # the weapon types it uses
 offhand = ["Shield"]
 defences = ["energy shield"] # armour, evasion, energy shield: the kind of armour it wears
 ignore = ["Block"]           # words. A passive or line that is only about these counts for nothing
+rejected = []                # skills, supports and passives the player turned down. `coach.py plan reject "Name"` writes it
 
 [fight]
-switches = ["conditionHitSpellRecently"]  # Path of Building's own switches that are on in every fight
+switches = ["conditionHitSpellRecently"]  # Path of Building's own switches that are on in every fight. A number goes behind it, a minus in front keeps one off
 damage_weight = 1.0          # how much 1% damage counts against 1% survival
 
 [worth]                      # percent for one point, for what the engine cannot measure. Yours win over the general ones
@@ -123,6 +128,15 @@ decides (the weapon in hand, the kind of skill). A condition that a fight can sw
 
 **Damage** is the full damage of the first main skill, with the minions' damage added when it has minions. For skills that Path of Building shows
 as one average hit it is that hit times how often it lands in a second, damage over time included, or nothing that makes them faster would count.
+
+**What is true in a fight** decides half of the lines in this game. In this order: what the player says in `switches`, also with a minus in front. Then what
+the numbers show: Energy Shield when there is a good deal of it, and Shock, Chill, Ignite, Bleeding or Poison when the main skills keep them up at least
+half of the time. Charges, Rage and the like count as full when something in the build makes them, that is what the draft of the profile writes. Everything
+that counts as true without the player's word is named: COUNTED AS TRUE on a card.
+
+**Cards** (`tools/card.py`) answer one question each: what now, this passive, this support, this item. A card is plain text of some 150 words: verdict, facts, costs, catch, what was
+counted as true, what nobody can tell, the next step. They are measured when somebody asks and kept until the character, the act, the profile or Path of
+Building changes. A support that only works under a condition is never called the best one: the card names the condition, because Path of Building counts it as if it was always so.
 
 **What a stat is worth** is measured too: the engine gets one line more ("+30 to maximum Life") and looks at damage and
 survival. Only what it cannot measure (movement speed, slows, mana comfort) comes from a short general list, which the profile can overrule.

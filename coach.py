@@ -4,10 +4,12 @@
   coach.py setup              first run, and every change of mind later
 
   for the coach
-  coach.py start              the start of a chat: opens the page when the game runs, then everything about the character
+  coach.py start              the start of a chat: opens the page when the game runs, then how the character stands
+  coach.py card ...           one question, one answer with its numbers and its catch: now, passive "Name", support "Skill", item boots "line" "line"
+  coach.py plan ...           what the page shows and what was decided: say, focus, next, goal, done, mute, reject
   coach.py now                fetch the character, then what changed, what is broken, what helps most
   coach.py now --watch        wait in the background and end when something is worth a message
-  coach.py hunt               the market hunt that hunt.json describes
+  coach.py hunt boots --budget 10 --want life fire     a market hunt. Without a slot it does what hunt.json describes
   coach.py waystone "..."     can this build run that map?
   coach.py db ...             passives, gems, supports, bases and ways through the tree, 1.0 and later
   coach.py wiki "..."         the offline wiki copy
@@ -33,7 +35,7 @@ Every command knows --help. It starts the tool with the Python that setup prepar
 import os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-TOOLS = {'start': 'start', 'now': 'now', 'hunt': 'hunt', 'waystone': 'waystone', 'db': 'reference', 'wiki': 'wiki', 'tree': 'tree_scan', 'worth': 'worth', 'numbers': 'engine', 'filter': 'loot_filter', 'share': 'share',
+TOOLS = {'start': 'start', 'card': 'card', 'plan': 'plan', 'now': 'now', 'hunt': 'hunt', 'waystone': 'waystone', 'db': 'reference', 'wiki': 'wiki', 'tree': 'tree_scan', 'worth': 'worth', 'numbers': 'engine', 'filter': 'loot_filter', 'share': 'share',
          'sync': 'imports', 'login': 'login', 'profile': 'draft', 'update': 'update', 'patch': 'patch', 'art': 'tree_art', 'prices': 'prices', 'farm': 'farm', 'log': 'gamelog', 'characters': 'roster', 'play': 'roster', 'display': '../display/server', 'setup': '../setup'}
 
 

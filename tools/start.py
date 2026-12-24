@@ -1,8 +1,9 @@
 """The start of every chat, for any coach on any service. One command, plain text out.
 
   coach.py start          game running: open the page if it is not open yet and wait for a fresh import. Then what is known about the player,
-                          what changed, and NOW.md
+                          what changed, and the card for "what now?"
   coach.py start --open   the same, also when the game is not up yet (the player says it is starting)
+  coach.py start --all    with all of NOW.md and the farming news as well, for an assistant that likes to read
 
 Without the game it leaves the page alone, so a chat about the project itself opens nothing. It is safe to run twice.
 """
@@ -33,10 +34,19 @@ def wait_for_sync(sync):
     return False
 
 
+def notes_of(path, most=60):
+    """HANDOFF.md, so that nobody has to open a file first. A long one only by its name."""
+    try:
+        with open(path, encoding='utf-8-sig') as f: text = f.read().strip()
+    except OSError: return ''
+    rows = text.split('\n')
+    return text if len(rows) <= most else '\n'.join(rows[:most]) + f'\n(... {len(rows) - most} more lines in {core.shown(path)}, read them too)'
+
+
 def main(argv=None):
     core.utf8()
     ap = argparse.ArgumentParser(prog='coach.py start', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--open', action='store_true'); a = ap.parse_args(argv)
+    ap.add_argument('--open', action='store_true'); ap.add_argument('--all', action='store_true'); a = ap.parse_args(argv)
     try: ready = core.ready()
     except core.Broken as e: raise SystemExit(f'{e}\nFix that line, or run setup again.')
     import roster
@@ -63,7 +73,16 @@ def main(argv=None):
     try:
         with open(core.LEARNED, encoding='utf-8-sig') as f: print('\n' + f.read())
     except OSError: pass
-    now.main(['--show', 'all'])
+    now.main(['--show', 'all'] if a.all else ['--card'])
+    notes = notes_of(core.HANDOFF)
+    if notes: print('\n' + notes)
+    if not a.all: return print(f'''
+WHAT YOU DO NOW, as the coach:
+1. {'The notes above say what was decided. ' if notes else ''}Correct what the page shows when it is old:  {core.CMD} plan  prints it, {core.CMD} plan --help says how to change it.
+2. Start your watcher (the last line of the import above).
+3. Say hi in two or three lines: what is new, and the verdict of the card. Nothing else, no list.
+Before every answer about the character:  {core.CMD} card now, or the card of what was asked. It has the numbers, so never work one out yourself.
+Not printed, to keep this short: {core.CMD} now --show all  (everything about the character)''' + (f', {core.CMD} farm --look  (what sells today)' if (runs or a.open) and now.build()['act'] >= core.ENDGAME else '') + '.')
     if (runs or a.open) and now.build()['act'] >= core.ENDGAME:  # prices and farming news say nothing to somebody in the campaign
         try: print('\n' + farm.look())
         except Exception as e: print(f'The daily look failed: {type(e).__name__}: {e}')

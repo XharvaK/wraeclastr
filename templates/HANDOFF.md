@@ -17,6 +17,8 @@ are not in here, because `NOW.md` has them fresh.
 
 ## Rejected, leave it alone
 
+With the reason. `coach.py plan reject "Name"` keeps it out of what the tools suggest.
+
 - (none yet)
 
 ## Gearing

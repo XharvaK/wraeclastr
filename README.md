@@ -84,6 +84,7 @@ does an import by hand reach the page, and does the page open where you want it.
 You rarely need them, the coach does. `py -3 coach.py` (Windows) or `python3 coach.py` (Linux) lists all of them. The most useful ones for you:
 
 ```
+coach.py card now           what to do next, in ten lines
 coach.py display --link     the address of the page, for the phone as a picture to scan
 coach.py characters         who is there, and who is coached now
 coach.py play "Name"        coach another one
