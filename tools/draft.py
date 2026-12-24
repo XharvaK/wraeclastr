@@ -1,7 +1,7 @@
 """Drafts the build profile from an import: what wins the fights, which weapons and armour the build uses, and which of Path of Building's
 switches are on in its fights. It is a first guess from what the character wears and has socketed. The player confirms it.
 """
-import collections, os, sys
+import collections, os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import character, core, engine, gear, reference  # noqa: E402
@@ -16,6 +16,13 @@ STARTS = {'Warrior': ['armour'], 'Ranger': ['evasion'], 'Huntress': ['evasion'],
 KINDS = ('armour', 'evasion', 'energy shield')
 DAMAGE = ('Physical', 'Fire', 'Cold', 'Lightning', 'Chaos')
 WORDS = {'melee': 'fights up close', 'ranged': 'fights from a distance', 'spell': 'casts spells', 'minion': 'lets minions fight'}
+
+
+# What a character has to make in the fight first, and what then counts as full: Path of Building knows no half. That is the best case.
+RESOURCES = {'Power Charge': ('usePowerCharges', 'conditionGainedPowerChargeRecently'), 'Frenzy Charge': ('useFrenzyCharges', 'conditionGainedFrenzyChargeRecently'), 'Endurance Charge': ('useEnduranceCharges',),
+             'Rage': ('multiplierRage=max',), 'Combo': ('multiplierCombo=max',)}
+MAKES = r'\b(?<!cannot )(?:gain|grant|generat|regenerat|build|give|fuel)(?:s|e|es|ed|ing)?\b(?: you| your| up to| at least| a| an| one| additional| maximum| \d+(?:\.\d+)?%?)* '
+OTHERS = re.compile(r'(?:Allies|Minions|Companions|Supports Skills which generate)\b|.*(?:would|when you|you.ve) gain', re.I)  # it is not the character who has it, or somebody else has to make it first
 
 
 def gem(name):
@@ -53,6 +60,31 @@ def armour_kinds(c, cls):
     return [k for k in KINDS if seen[k] * 2 >= pieces] if pieces >= 2 and seen else STARTS.get(cls, ['armour'])
 
 
+def makes(c):
+    """{'Rage': 'Rage II', ...}: what the character makes in a fight, and the first gem, passive or item that says so."""
+    says = []
+    for g in c.get('skills') or []:
+        for name in [g.get('typeLine')] + [s.get('typeLine') for s in g.get('socketedItems') or []]: says += [(name, d) for (d,) in reference.rows('SELECT description FROM gems WHERE name = ?', name)]
+    cls = character.class_of(c)
+    for i in character.allocated(c):
+        if i in reference.nodes(): name, stats = reference.display(i, cls); says += [(name, character.clean(s)) for s in stats]
+    for it in (c.get('equipment') or []) + (c.get('jewels') or []): says += [(it.get('name') or it.get('typeLine'), x) for x in character.lines_of(it)]
+    out = {}
+    for name, text in says:
+        for part in re.split(r'(?<=\.) |\n', text or ''):
+            part = re.sub(r'(Power|Frenzy|Endurance)(?=(?:,| or| and|, or) (?:Power|Frenzy|Endurance)\b.* Charge)', r'\1 Charge', part)
+            if OTHERS.match(part): continue
+            for what in RESOURCES:
+                if what not in out and re.search(MAKES + (r'(?:(?:Power|Frenzy|Endurance) Charges?,? (?:or |and )?)*' if 'Charge' in what else '') + what + (r'|\bCombo has been built' if what == 'Combo' else ''), part, re.I): out[what] = name
+    return out
+
+
+def missing(c):
+    """{'Rage': 'Rage II'} the character makes and the profile neither counts nor rules out."""
+    said = {re.sub(r'^-|\s*=.*$', '', x) for x in core.profile()['fight']['switches']}
+    return {what: name for what, name in makes(c).items() if not any(s.partition('=')[0] in said for s in RESOURCES[what])}
+
+
 def draft(source, act):
     """(the profile, [(what, why)] to show the player). Keys the player has set for this character before are not looked at here."""
     c = character.load(source); cls = character.class_of(c); p = core.load_toml(os.devnull if core.WINDOWS else '/dev/null', core.PROFILE_SHAPE)
@@ -67,11 +99,11 @@ def draft(source, act):
     skills = [n for n, *_ in main[:3]]
     said = f"{character.ascendancy_of(c) or cls} that {WORDS[styles[0]]}" if styles else f'{character.ascendancy_of(c) or cls}, still finding its skills'
     p['build'].update(summary=said + (f" with {skills[0]}" if skills else ''), style=styles, main_skills=skills, weapon=weapon, offhand=offhand, defences=defences, damage=damage)
-    p['fight']['switches'] = list(dict.fromkeys(s for x in styles[:1] for s in FIGHTS[x]))
+    made = makes(c); p['fight']['switches'] = list(dict.fromkeys([s for x in styles[:1] for s in FIGHTS[x]] + [s for what in made for s in RESOURCES[what]]))
     why = [('Character', f"{c.get('name')}, level {c.get('level')} {character.ascendancy_of(c) or cls}, {c.get('league')}"),
            ('Fights', ' and '.join(WORDS[s] for s in styles) or 'I cannot tell yet'),
            ('Main skills', ', '.join(f"{n} ({k} support{'s' * (k != 1)})" for n, k, _ in main[:3]) or 'none that deals damage'),
-           ('Weapon', ', '.join(weapon + offhand) or 'none'), ('Armour', ' and '.join(defences)), ('Damage', ', '.join(damage) or 'I cannot tell yet')]
+           ('Weapon', ', '.join(weapon + offhand) or 'none'), ('Armour', ' and '.join(defences)), ('Damage', ', '.join(damage) or 'I cannot tell yet')] + ([('Counted as full', ', '.join(f'{what} (from {name})' for what, name in made.items()))] if made else [])
     return p, why
 
 
@@ -86,7 +118,7 @@ def merge(old, new):
     """A new draft over a profile that is in use: what the character shows is new, what the player set by hand stays."""
     out = {s: dict(v) for s, v in old.items()}
     out['character'] = dict(new['character'])
-    out['build'].update({k: v for k, v in new['build'].items() if k != 'ignore'}); out['fight']['switches'] = new['fight']['switches']
+    out['build'].update({k: v for k, v in new['build'].items() if k != 'ignore'}); off = [x for x in old['fight']['switches'] if x.startswith('-')]; out['fight']['switches'] = [x for x in new['fight']['switches'] if '-' + x.partition('=')[0] not in off] + off
     return out
 
 

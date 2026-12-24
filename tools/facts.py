@@ -131,6 +131,12 @@ def dead(lines, gains, seen, key='line:{}'.format):
     return out['dead'], out['side']
 
 
+def best(line):
+    """Path of Building counts charges, Rage and Combo as full once they are switched on. In a fight they come and go."""
+    m = re.search(r'(?:per|for each|have|maximum) (?:\d+ )?(Power Charge|Frenzy Charge|Endurance Charge|Rage|Combo)', line)
+    return f" (at best, with full {m[1]}{'s' if 'Charge' in m[1] else ''})" if m else ''
+
+
 def answer(gain, seen):
     """One line of text for one stat line."""
     what, why = judged(gain, seen)

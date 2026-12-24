@@ -160,3 +160,35 @@ def test_a_question_that_comes_back_is_a_free_port(monkeypatch):
     def echo(*a, **k): raise http.client.BadStatusLine('GET /hello HTTP/1.1')
     monkeypatch.setattr(urllib.request, 'urlopen', echo); monkeypatch.setattr(server, 'port_open', lambda p: False)
     assert server.who_is_there(8763) is None
+
+
+# ---------- what a character makes in the fight ----------
+
+def gems(*names): return [dict(typeLine=n, socketedItems=[dict(typeLine=s) for s in more]) for n, *more in names]
+
+
+@pytest.mark.parametrize('skills, makes', [
+    ([('Killing Palm',)], {'Power Charge': 'Killing Palm'}), ([('Falling Thunder',)], {}),  # one makes them, the other only spends them
+    ([('Boneshatter', 'Rage II')], {'Endurance Charge': 'Boneshatter', 'Rage': 'Rage II'}), ([('Boneshatter', 'Rageforged I')], {'Endurance Charge': 'Boneshatter'}),
+    ([('Lightning Arrow', 'Ferocity')], {}),  # "cannot generate Frenzy Charges"
+    ([("Sniper's Mark",)], {'Frenzy Charge': "Sniper's Mark"}), ([('Tempest Bell',)], {'Combo': 'Tempest Bell'})])
+def test_what_the_character_makes(data, monkeypatch, skills, makes):
+    import core, draft
+    c = dict(skills=gems(*skills), equipment=[], jewels=[], passives=dict(hashes=[])); monkeypatch.setattr(draft.character, 'class_of', lambda c: 'Monk'); monkeypatch.setattr(draft.character, 'allocated', lambda c: set())
+    assert draft.makes(c) == makes
+    monkeypatch.setattr(core, 'profile', lambda: dict(fight=dict(switches=['conditionHitRecently']))); assert draft.missing(c) == makes
+    monkeypatch.setattr(core, 'profile', lambda: dict(fight=dict(switches=['usePowerCharges', 'useFrenzyCharges', '-useEnduranceCharges', 'multiplierRage=10', 'multiplierCombo=max']))); assert draft.missing(c) == {}
+
+
+def test_a_line_that_only_helps_who_makes_it_already(data, monkeypatch):
+    import draft
+    monkeypatch.setattr(draft.character, 'class_of', lambda c: 'Monk'); monkeypatch.setattr(draft.character, 'allocated', lambda c: set())
+    worn = lambda *x: dict(skills=[], jewels=[], equipment=[dict(name='Some Ring', typeLine='Iron Ring', explicitMods=list(x))])
+    assert draft.makes(worn('25% chance when you gain a Power Charge to gain an additional Power Charge', '5% increased Damage per Frenzy Charge', '+1 to Maximum Endurance Charges')) == {}
+    assert draft.makes(worn('20% chance to gain a Power, Frenzy or Endurance Charge on Kill')) == {f'{k} Charge': 'Some Ring' for k in ('Power', 'Frenzy', 'Endurance')}
+
+
+def test_what_the_player_switched_off_stays_off():
+    import draft
+    old = dict(character={}, build=dict(ignore=[]), fight=dict(switches=['conditionHitRecently', '-usePowerCharges'])); new = dict(character={}, build={}, fight=dict(switches=['conditionHitRecently', 'usePowerCharges', 'multiplierRage=max']))
+    assert draft.merge(old, new)['fight']['switches'] == ['conditionHitRecently', 'multiplierRage=max', '-usePowerCharges']

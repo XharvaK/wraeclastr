@@ -16,7 +16,7 @@ import argparse, json, math, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'display')]
-import acts, character, core, engine, facts, farm, gamelog, gear as gearing, imports, reference, roster, slots, sync, todo, totals, worth  # noqa: E402
+import acts, character, core, engine, draft, facts, farm, gamelog, gear as gearing, imports, reference, roster, slots, sync, todo, totals, worth  # noqa: E402
 from core import clock, read_json, write_json  # noqa: E402
 from totals import SHORT  # noqa: E402
 
@@ -407,7 +407,7 @@ def build(note=None):
         import_time=os.path.getmtime(newest), snapshot=os.path.relpath(newest, core.hero()), note=note, plan_error=broken, act=act, act_name=acts.act_name(act), ahead=ahead, ahead_name=acts.act_name(ahead), area=area,
         penalty=n['penalty'], resistances=n['resistances'], later=later['resistances'] if ahead != act else None, lost=next((d['was'] for d in deaths()[-1:] if d['after'] == hero.get('experience')), None), pool=hits, session=play, open=every,
         spirit=n['spirit'], attributes=n['attributes'], lights=lights(n, skills, c.get('level') or 1, cap, hidden), tight=totals.tight(n), passive_count=len(alloc), notables=sorted(reference.display(i, cls)[0] for i in alloc if i in nodes and nodes[i]['notable']),
-        skills=skills, gear=gear, routes=[r for r in routes if r['found'] and not r['done']], done=[r['target'] for r in routes if r['done']], map=tree_map(c), jobs=open_,
+        skills=skills, gear=gear, uncounted=draft.missing(c), routes=[r for r in routes if r['found'] and not r['done']], done=[r['target'] for r in routes if r['done']], map=tree_map(c), jobs=open_,
         traps=wrong + [say(j) for j in open_ if j['kind'] == 'fix' or j['key'].startswith(('socket:', 'campaign', 'empty:'))], todo=[say(j) for j in open_ if j['kind'] != 'done'], away=[say(j) for j in jobs if j['key'] in hidden],
         goals=standing(plan.get('goals') or []), heads=heads(hero, open_, play, act, ahead, area, later['resistances'], bool(card) and card['kind'] == 'step'), hunting=next((h for h in [read_json(HUNTING, {})] if time.time() - h.get('at', 0) < 90), None),
         sound=core.settings()['display']['sound'], market=core.market_on(), said=said(plan), board=card, coach=watching(), auto=sync.status(), journal=journal(snaps, muted(plan)), swaps=rated, kept=kept, zone=core.settings()['you']['time_zone'])
@@ -511,6 +511,8 @@ def report(s, found, effect, since):
     L = [f'CHANGED SINCE YOU LAST LOOKED (import of {clock(since)}):'] + [f"  - {e['text']}" for e in found] if found else ['NOTHING NEW since you last looked.']
     if effect: L += ['WHAT IT DID:'] + [f'  - {x}' for x in effect]
     if s['traps'] or s['tight'] or s['plan_error']: L += ['TRAPS:'] + [f'  - {x}' for x in ([s['plan_error']] if s['plan_error'] else []) + s['traps'] + s['tight']]
+    if s['uncounted']: L.append(f"NOT COUNTED: the character makes {', '.join(f'{k} ({v})' for k, v in s['uncounted'].items())}, and the build profile does not know. So nothing that depends on it is measured.  {core.CMD} profile --write  counts it as full, "
+                                f"a minus in front of the switch in build.toml keeps it off for good.")
     old = [f'  - "{g}", since {clock(at)}' for g, at in s['goals'] if time.time() - at > 2 * 3600]
     if old: L += ['GOALS THAT HAVE STOOD FOR HOURS. Done, dropped or still right? Give one that can be finished in this session (goals in plan.json):'] + old
     return '\n'.join(L)

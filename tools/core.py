@@ -156,7 +156,7 @@ PROFILE_SHAPE = {
               'defences': ([], 'the kind of armour it wears: armour, evasion, energy shield'),
               'damage': ([], 'damage types it deals: physical, fire, cold, lightning, chaos'),
               'ignore': ([], 'words: a passive or line that is only about one of these counts for nothing')},
-    'fight': {'switches': ([], "Path of Building's switches that are on in every fight of this build"),
+    'fight': {'switches': ([], "Path of Building's switches that are on in every fight of this build. A number goes behind it, max is full: multiplierRage=max. A minus in front keeps one off for good"),
               'damage_weight': (1.0, 'how much 1% damage counts against 1% survival')},
     'worth': {},
     'gear': {'keep': ([], 'slots the coach leaves alone, for example "belt"'),

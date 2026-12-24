@@ -60,7 +60,7 @@ def run(source, act, tests=(), skills=None, ahead=None):
         if t[1] == 'wear': items.append(t[2]); t = [t[0], 'wear', len(items)]
         plain.append(list(t))
     with open(source, encoding='utf-8-sig') as f: character = f.read()
-    ask = dict(character=character, penalty=acts.penalty(act), ahead=acts.penalty(ahead or act), skills=list(p['build']['main_skills'] if skills is None else skills), fight=list(p['fight']['switches']), want=WANT, facts=facts.FACTS, tests=plain, items=json.dumps(items) if items else None)
+    ask = dict(character=character, penalty=acts.penalty(act), ahead=acts.penalty(ahead or act), skills=list(p['build']['main_skills'] if skills is None else skills), fight=[x for x in p['fight']['switches'] if not x.startswith('-')], want=WANT, facts=facts.FACTS, tests=plain, items=json.dumps(items) if items else None)
     try:
         r = subprocess.run([sys.executable.replace('pythonw.exe', 'python.exe'), os.path.abspath(__file__), '--inside'], input=json.dumps(ask).encode(), capture_output=True, timeout=PATIENCE,
                            creationflags=core.HIDDEN | getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0), **({} if core.WINDOWS else dict(preexec_fn=lambda: os.nice(10))))

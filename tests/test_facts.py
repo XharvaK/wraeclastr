@@ -83,6 +83,16 @@ def test_a_body_armour_without_evasion_makes_the_evasion_line_dead(by):
     assert by['ranger'][x][0] == 'works' and 'evade' in by['ranger'][x][2] and by['warrior'][x][0] == 'dead'
 
 
+def test_charges_and_rage_count_as_full_once_they_are_switched_on(data, monkeypatch):
+    """One more Power Charge measured as worth nothing for as long as nobody had told Path of Building that the character uses them."""
+    import core
+    lines = (CHARGE, '+1 to Maximum Power Charges', "20% increased Damage if you've gained a Power Charge Recently", '8% increased Damage per 10 Rage'); profile = core.profile()
+    def on(*switches): monkeypatch.setattr(core, 'profile', lambda: {**profile, 'fight': {**profile['fight'], 'switches': list(switches)}}); return said('warrior', *lines)
+    off = on('-usePowerCharges'); assert all(off[x][0] == 'unsure' for x in lines), {x: off[x][:3] for x in lines}
+    full = on('usePowerCharges', 'conditionGainedPowerChargeRecently', 'multiplierRage=max'); assert full[CHARGE][0] == 'works' and '% damage' in full[CHARGE][2] and full[lines[2]][0] == 'works', {x: full[x][:3] for x in lines}
+    assert facts.best(CHARGE) == ' (at best, with full Power Charges)' and facts.best(lines[3]) == ' (at best, with full Rage)' and not facts.best(CHAOS)
+
+
 # ---------- the words, without Path of Building ----------
 
 def seen(land=(60, 60), **moved): return dict(moved=moved, land=list(land))

@@ -1,6 +1,6 @@
 -- Path of Building without a screen, for engine.py. Files can only be read, and the one with the login not even that.
 -- REQUEST comes from Python: character (JSON text), penalty and ahead (what an act takes off the resistances, now and where gear is
--- judged for), skills, fight, want, facts, tests, items, lua (folder of the Lua libraries).
+-- judged for), skills, fight, want, facts, tests, items, more (the Lua code of further tests), lua (folder of the Lua libraries).
 -- The answer is a table: stats, first, strange, gains, seen (what else moved with a test, see facts.py), now (those facts today), left (the
 -- lines of an item it cannot read), trouble.
 local open, preload = io.open, package.preload
@@ -70,11 +70,11 @@ local config = build.configTab
 config.input.resistancePenalty = REQUEST.penalty
 config.input.enemyIsBoss = "None"
 local answer = { stats = {}, strange = {}, gains = {}, left = {}, trouble = {}, seen = {} }
-for _, k in ipairs(REQUEST.fight) do  -- "usePowerCharges", or with a number: "multiplierRage=30"
-	local name, n = tostring(k):match("^(%w+)%s*=%s*(%d+)$")
+for _, k in ipairs(REQUEST.fight) do  -- "usePowerCharges", or with a number: "multiplierRage=10", "multiplierRage=max"
+	local name, n = tostring(k):match("^(%w+)%s*=%s*(%w+)$")
 	name = name or k
 	if not config.varControls[name] then answer.strange[#answer.strange + 1] = k end
-	config.input[name] = n and tonumber(n) or true
+	config.input[name] = n == "max" and 999 or tonumber(n) or true
 end
 config:BuildModList()
 build.buildFlag = true
@@ -128,11 +128,22 @@ end
 local function itemOf(name)
 	for _, item in pairs(build.itemsTab.items) do if (item.name or ""):find(name, 1, true) then return item end end
 end
+-- Path of Building counts everything three times over: for its totals, for the page with the calculations, and to be ready for a click in the
+-- tree. Here nobody looks at the page, and the last one is made when a passive is asked for. Nor does the window have to be drawn each time.
+do local calcs, last = build.calcsTab.calcs, nil
+	local whole, ready = calcs.buildOutput, calcs.getMiscCalculator
+	calcs.buildOutput = function(b, mode, ...) if mode == "CALCS" and last then return last end last = whole(b, mode, ...) return last end
+	calcs.getMiscCalculator = function(b)
+		local real
+		return function(...) real = real or ready(b) return real(...) end, last and last.player.output
+	end
+end
 local first, bases = 1, {}
 local function count(group)
 	build.mainSocketGroup = group or first
-	build.buildFlag = true
-	run("OnFrame")
+	wipeGlobalCache()
+	build.outputRevision, build.buildFlag = build.outputRevision + 1, false
+	build.calcsTab:BuildOutput()
 	local o = build.calcsTab.mainOutput
 	return damage(o), lasts(o), o
 end
@@ -317,9 +328,16 @@ local function wear(n, key)
 	return r
 end
 
+-- The synergy map has tests of its own (synergy.lua). What they find goes into answer.map, in any shape.
+answer.map = {}
+local more = REQUEST.more and assert(loadstring(REQUEST.more, "@synergy.lua"))({ build = build, config = config, groups = groups, first = first, count = count, base = base, damage = damage, lasts = lasts,
+	facts = facts, apart = apart, against = against, groupOf = groupOf, weigh = weigh, change = change, switch = switch }) or {}
+local ready = false  -- is the character as it is counted, for the skill that all is measured on? Then the next passives need no new start
 for _, t in ipairs(REQUEST.tests) do
 	local key, kind, x, y = t[1], t[2], t[3], t[4]
+	if kind ~= "nodes" then ready = false end
 	local ok, r = pcall(function()
+		if more[kind] then answer.map[key] = more[kind](x, y) return end
 		if kind == "wear" then return wear(tonumber(x), key) end
 		if kind == "save" then  -- the whole build as Path of Building writes it, without what it knows about the account
 			build.savers.Import = nil  build.importLink = nil
@@ -334,7 +352,8 @@ for _, t in ipairs(REQUEST.tests) do
 			return r
 		end
 		if kind == "nodes" then
-			local dps, ehp, _, now = base() count()
+			local dps, ehp, _, now = base()
+			if not ready then count() ready = true end
 			local add = {}
 			for id in tostring(y):gmatch("%d+") do local n = build.spec.nodes[tonumber(id)] if n then add[n] = true end end
 			local o = build.calcsTab:GetMiscCalculator()({ addNodes = add })

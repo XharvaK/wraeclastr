@@ -110,7 +110,7 @@ def by_line(source, act, ahead, order, alloc, cls, names):
         got = {x: next((r for r in runs.values() if facts.judged(gain(r, 'line:' + x), r['seen'].get('line:' + x))[0] == 'works'), first) for x in dict.fromkeys(on)}
         nothing = [x for x, r in got.items() if facts.judged(gain(r, 'line:' + x), r['seen'].get('line:' + x))[0] == 'dead']
         if nothing or facts.wasted(first['seen'].get(k)): print('  SAY THIS FIRST: ' + '. '.join(filter(None, [f"{sum(on.count(x) for x in nothing)} of {len(on)} lines do nothing" if nothing else '', f"wasted over the cap: {', '.join(facts.wasted(first['seen'].get(k)))}" if facts.wasted(first['seen'].get(k)) else ''])))
-        for x, r in got.items(): print(f"  - {x}{f' ({on.count(x)} times)' if on.count(x) > 1 else ''}: {'yours to choose' if 'any Attribute' in x else facts.answer(gain(r, 'line:' + x), r['seen'].get('line:' + x))}")
+        for x, r in got.items(): print(f"  - {x}{f' ({on.count(x)} times)' if on.count(x) > 1 else ''}: {'yours to choose' if 'any Attribute' in x else facts.answer(gain(r, 'line:' + x), r['seen'].get('line:' + x)) + (facts.best(x) if facts.judged(gain(r, 'line:' + x), r['seen'].get('line:' + x))[0] == 'works' else '')}")
 
 
 def main(argv=None):
@@ -160,6 +160,8 @@ def main(argv=None):
             dead, side = facts.dead(on_the_way(found[i][1], cls), one, by)
             if dead: print(f"    DOES NOTHING for this character: {'; '.join(dead)}")
             if side: print(f"    only for a side skill: {'; '.join(side)}")
+            for x in on_the_way(found[i][1], cls):
+                if facts.best(x) and facts.judged(one.get('line:' + x), by.get('line:' + x))[0] == 'works': print(f'    {x}{facts.best(x)}')
             if facts.wasted(seen[i]): print(f"    wasted over the cap: {', '.join(facts.wasted(seen[i]))}")
             only = [m[1] for x in lines(i, cls) for m in [ONLY.search(x)] if m]
             asks, knows = [x for x in only if not settled.search(x)], [x for x in only if settled.search(x)]
