@@ -43,6 +43,7 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 #town{color:var(--ash);font-size:1.2rem}#town b{color:var(--bone);font-size:1.35rem}
 #state{color:var(--ash)}#state i{display:inline-grid;place-items:center;width:1.7rem;height:1.7rem;margin-right:.6rem;border-radius:50%;background:var(--warn);color:#190b04;font-style:normal;font-size:1.3rem;line-height:1}#state .note,#state button{color:var(--warn)}#state button{text-decoration:underline;text-underline-offset:.2em}
 #clock{font-family:var(--big);font-size:2.9rem;line-height:1;margin-left:.6rem}
+#help{align-self:center;width:1.9rem;height:1.9rem;border:1px solid var(--line-hi);border-radius:50%;color:var(--ash);font-family:var(--big);font-size:1.2rem;line-height:1}#help:hover,#help:focus-visible{color:var(--gold-hi);border-color:var(--gold-hi);outline:0}
 
 /* panels: dark glass in a thin double frame of gold with cut corners */
 .panel,#plan{position:relative;min-width:0;min-height:0;isolation:isolate}
@@ -67,7 +68,9 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 #todo section{min-width:0}#todo section:first-of-type h2{color:var(--gold)}
 #todo ul{list-style:none;margin-top:.85rem;display:grid;gap:.85rem}
 #todo li{display:grid;grid-template-columns:3.3rem minmax(0,1fr) auto;gap:1rem;align-items:center;line-height:1.14;min-height:3.3rem}
-#todo li[role]{cursor:pointer}
+/* a line that is clicked goes away for a while, so it says that before */
+#todo li[role]{position:relative;cursor:pointer;border-radius:.2rem}#todo li[role]:hover,#todo li[role]:focus-visible{background:linear-gradient(90deg,transparent,rgba(231,201,141,.09));outline:0}
+#todo li[role]:not(:has(.act))::after{content:"Not now";position:absolute;right:0;top:50%;transform:translateY(-50%);padding:.2rem .5rem .3rem 1.6rem;font-size:1.15rem;color:var(--gold);background:linear-gradient(90deg,transparent,#131b28 30%);opacity:0;transition:opacity .15s}#todo li[role]:hover::after,#todo li[role]:focus-visible::after{opacity:1}#todo li.away::after{content:"Keep it"!important}
 .slot{width:3.3rem;height:3.3rem;display:grid;place-items:center;border:1px solid rgba(222,188,126,.38);border-radius:.2rem;background:radial-gradient(circle at 50% 38%,#24324a,#0b1019 78%);box-shadow:inset 0 0 0 2px #070a0f,inset 0 0 .7rem #000}
 .slot img{width:2.75rem;height:2.85rem;object-fit:contain}.slot .paint{--m:2.65rem}
 .slot>u{width:.8rem;height:.8rem;transform:rotate(45deg);background:var(--leaf)}
@@ -97,7 +100,7 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 .orb b{position:relative;width:max-content;margin-inline:auto}.orb em{position:absolute;left:calc(100% + .2rem);bottom:.22rem;font-style:normal;font-size:1.08rem;line-height:1;color:var(--ash)} /* what is above the cap, in town */
 #pool{margin-top:.35rem;color:var(--ash);line-height:1.1}
 #pool div{display:flex;gap:3px;height:.42rem;margin-bottom:.25rem}#pool div i{border-radius:1px;background:linear-gradient(color-mix(in srgb,var(--c),#fff 28%),var(--c) 45%,color-mix(in srgb,var(--c),#000 45%))}
-#pool p{display:flex;justify-content:space-between}#pool b{font-family:var(--big);font-size:1.5rem;color:var(--bone);margin-right:.3rem}#pool .bad,#pool .bad b{color:var(--warn)}
+#pool p{display:flex;justify-content:space-between;gap:.6rem;white-space:nowrap}#pool p:has(span:nth-child(3)){font-size:1.02rem}#pool p:has(span:nth-child(3)) b{font-size:1.32rem;margin-right:.22rem}#pool b{font-family:var(--big);font-size:1.5rem;color:var(--bone);margin-right:.3rem}#pool .bad,#pool .bad b{color:var(--warn)}
 /* the panel is as high as the page leaves it, so it spreads out, and with room to spare everything is bigger */
 #orbs{container-type:size;display:flex;flex-direction:column;justify-content:space-between}
 @container (min-height:16.5rem){#weak b{font-size:2.95rem}.orb{--m:3.05rem}.orb b{font-size:1.75rem;margin-top:.2rem}}
@@ -123,7 +126,7 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 /* the tree around the next step. It runs on, faint, under the road */
 #map{flex:1;min-width:0;cursor:pointer}
 #tree{position:absolute;inset:.42rem;overflow:hidden}
-#view{width:100%;height:100%;display:block;mask:linear-gradient(90deg,transparent,rgba(0,0,0,.1) 8%,rgba(0,0,0,.1) 28%,#000 41%,#000 93%,transparent) intersect,linear-gradient(transparent,#000 12% 88%,transparent)}
+#view{width:100%;height:100%;display:block;mask:linear-gradient(90deg,transparent,rgba(0,0,0,.07) 8%,rgba(0,0,0,.07) 34%,#000 45%,#000 93%,transparent) intersect,linear-gradient(transparent,#000 12% 88%,transparent)}
 #names b{position:absolute;font-family:var(--big);font-variant-caps:small-caps;letter-spacing:.03em;line-height:1;white-space:nowrap;text-shadow:0 0 .3rem #000,0 0 .3rem #000,0 0 .8rem #000}
 #names .goal{font-size:1.9rem;color:var(--route)}#names .mark{font-size:1.35rem;color:var(--gold)}.big #names .goal{font-size:2.3rem}.big #names .mark{font-size:1.5rem}
 #names i{display:inline-block;width:.6rem;height:.6rem;border:solid var(--gold);border-width:2px 2px 0 0;margin:0 .55rem .12rem .2rem}
@@ -153,8 +156,8 @@ button.find:hover,button.find:focus-visible{border-color:var(--gold-hi);outline:
 /* one step at a time */
 #one{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 2rem;align-items:center;padding:0 .6rem 0 .2rem}#one b{display:block;font-family:var(--big);font-size:2.35rem;line-height:1.14;text-wrap:balance}#one p{font-size:1.45rem;line-height:1.28;color:var(--ash);margin-top:.6rem;text-wrap:pretty}
 #one nav{display:grid;gap:.8rem;justify-items:center}#one nav button{font-size:1.4rem;color:var(--ash)}#one nav .act{font-size:1.7rem;padding:.5rem 2.2rem .6rem;color:var(--gold-hi)}
-#steps{flex:1;min-height:0;container-type:size}
-#lines{list-style:none;counter-reset:n;display:grid;gap:.26em;font-size:min(1.8rem,calc(100cqh/var(--n)/1.47));line-height:1.2}
+#steps{flex:1;min-height:0;container-type:size;display:grid;align-content:center}
+#lines{list-style:none;counter-reset:n;display:grid;gap:.26em;font-size:min(2.05rem,calc(100cqh/var(--n)/1.47));line-height:1.2}
 #lines li{counter-increment:n;display:grid;grid-template-columns:2rem minmax(0,1fr)}#lines li::before{content:counter(n);color:var(--gold)}
 
 #xp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:1.5rem;align-items:center;height:1.7rem;padding:0 .3rem}
@@ -175,6 +178,12 @@ button.find:hover,button.find:focus-visible{border-color:var(--gold-hi);outline:
 #news{position:fixed;left:50%;bottom:16.5rem;transform:translateX(-50%);min-width:30rem;max-width:56rem;padding:1.4rem 2.6rem 1.4rem;text-align:center;visibility:hidden;opacity:0;transition:opacity .4s,visibility .4s}
 #news.on{visibility:visible;opacity:1}
 #news h2{color:var(--gold);font-size:1.8rem}#news p{font-size:1.5rem}
+/* the first look: what is what, written on the page itself. The "?" at the top brings it back */
+#tour{position:absolute;inset:0;z-index:8;display:none}#tour.on{display:block}
+#tour section{position:absolute;display:flex;flex-direction:column;justify-content:center;gap:.35rem;padding:.6rem 1.6rem;border-radius:.5rem;background:rgba(9,13,21,.965);box-shadow:inset 0 0 0 1px var(--line-hi);line-height:1.25}
+#tour h2{display:flex;align-items:center;gap:.8rem;color:var(--gold);font-size:1.75rem;white-space:normal}#tour h2 i{flex:none;display:grid;place-items:center;width:2rem;height:2rem;border:1px solid var(--gold-lo);border-radius:50%;font:1.15rem/1 var(--big);letter-spacing:0;color:var(--gold-hi)}
+#tour p{font-size:1.32rem;text-wrap:pretty}#tour p b{color:var(--gold)}#tour .hello{align-items:flex-start;gap:.7rem;padding:1rem 2.2rem;background:radial-gradient(120% 140% at 80% 0,#22304a,#0c121d 70%)}#tour .hello h2{font-size:2.5rem;line-height:1.05}#tour .hello p{font-size:1.45rem}#tour .hello .act{margin-top:.35rem;padding:.45rem 2rem .55rem;font-size:1.45rem}
+[role=button]:focus-visible,[data-step]:focus-visible{outline:1px solid var(--gold);outline-offset:.2rem}
 #lost{position:fixed;inset:0;display:none;place-items:center;background:rgba(6,8,12,.92);font-size:1.7rem;text-align:center;z-index:9}
 #lost.on{display:grid}
 /* a phone held upright: one column that scrolls */
@@ -184,13 +193,13 @@ button.find:hover,button.find:focus-visible{border-color:var(--gold-hi);outline:
   #page>#plan,#page.big>#plan{height:auto;flex:none;grid-template-columns:minmax(0,1fr)}#next{grid-area:auto;padding:1rem}#left,#left.board{grid-area:auto;padding:0;height:62vw}#left.board{height:auto}#left.board::before{display:none}#lines{font-size:1.4rem}#steps,#orbs{container-type:normal}
   #view{mask:none}#page>#work,#page.big>#work{height:auto;flex:none;grid-template-columns:minmax(0,1fr)}#todo,#todo.wide{grid-template-columns:minmax(0,1fr);gap:1rem}#todo .art{inset:.42rem}
   #finds{grid-template-columns:minmax(0,1fr)}.find{overflow:visible}#one{grid-template-columns:minmax(0,1fr)}#say{grid-template-columns:minmax(0,1fr)}#say p,#say p:has(~nav),#say.dead p{white-space:normal}
-  #news{min-width:0;width:94vw}}
+  #news{min-width:0;width:94vw}#tour section{padding:.8rem 1.2rem}#tour .hello{padding:1rem 1.4rem}#tour .hello h2{font-size:2rem}}
 @media (prefers-reduced-motion:reduce){#news,#track *{transition:none}}
 </style>
 </head>
 <body>
 <div id="page">
-  <header><div id="who"></div><div id="here"></div><div id="town"></div><div id="state"></div><b id="clock" class="leaf"></b></header>
+  <header><div id="who"></div><div id="here"></div><div id="town"></div><div id="state"></div><button id="help" aria-label="What is what on this page?" title="What is what?">?</button><b id="clock" class="leaf"></b></header>
   <div id="plan">
     <section class="panel" id="next"></section>
     <div id="left"><section class="panel" id="map" aria-label="Passive tree"></section><section class="panel" id="board" aria-label="From your coach"></section></div>
@@ -200,7 +209,8 @@ button.find:hover,button.find:focus-visible{border-color:var(--gold-hi);outline:
   <div id="xp"></div>
 </div>
 <div class="panel framed" id="news" role="status"></div>
-<div id="lost"><p>The display lost its data.<br>Start it again: coach.py display</p></div>
+<div id="tour" role="dialog" aria-label="What is what on this page"></div>
+<div id="lost"><p>This page has gone to sleep.<br>Say hi to your coach, or double click <b class="leaf">page</b> in the folder of Wraeclastr.</p></div>
 <script>
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -232,7 +242,7 @@ const inGame=()=>S.game!==false&&!!S.session?.here,PHONE=!['127.0.0.1','localhos
 function fresh(){
   if(!S)return;
   const p=S.session,h=p?.here,t=Date.now()/1000;
-  put('here',inGame()?`<b>${esc(h.name)}</b>${h.town?'':`, area level ${h.level}, ${span(t-(h.began??h.since))}`}${!h.town&&h.deaths?`<em>${plural(h.deaths,'death')} here</em>`:''}`:S.session?'The game is not running':'');
+  put('here',inGame()?`<b>${esc(h.name)}</b>${h.town?'':`, area level ${h.level}, ${span(t-(h.began??h.since))}`}${!h.town&&h.deaths?`<em>${plural(h.deaths,'death')} here</em>`:''}`:S.session?'The game is not running':`<b>${esc(S.character.ascendancy||S.character.cls||'')}</b>, ${S.act===7?'the endgame':'Act '+S.act}`);
   const late=t-S.import_time,a=S.auto.state; /* one failed try is nothing to see: the next one comes in minutes */
   const sync=S.pob==='open'&&a!=='manual'?'Path of Building is open, sync waits'
     :a==='login'?(PHONE?'The import needs a login, on your PC':'<button data-post="/login">Log in for the import</button>')
@@ -250,7 +260,7 @@ function fresh(){
 }
 /* one line at a time, the most urgent one: a death, a search that was clicked, a heads-up, the coach */
 function line(t){
-  const p=S.session,d=p?.deaths.at(-1),h=S.heads?.[0],s=S.said,w=weakest();let cls='',html='';
+  const p=S.session,d=p?.deaths.at(-1),h=S.heads?.find(x=>!S.jobs.some(j=>j.a===x.a||x.b.startsWith(j.a+'.'))),s=S.said,w=weakest();let cls='',html='';
   if(d&&t-d.at<600){cls='on dead';html=`<h2>Died</h2><p>${d.where?'In '+esc(d.where):'At '+time(d.at)}${d.lost?`, ${d.lost}% XP lost`:d.map&&S.character.xp>0?', XP loss follows in a few minutes':''}<span>${w?`You are weakest to ${w[0]}`:''}</span></p><small>${ago(d.at)}</small>`}
   else if(S.hunting){cls='on';html=`<h2>${esc(S.hunting.title||'Market')}</h2><p>${esc(S.hunting.text)}${S.hunting.busy?'&hellip;':''}</p><small></small>`}
   else if(h&&inGame()&&p.here.town){cls='on';html=`<h2>Heads up</h2><p>${esc(h.a)}<span>${esc(h.b)}</span></p><nav>${h.hunt?`<button class="act" data-post="/hunt/${encodeURIComponent(h.key)}">Find one</button>`:h.filter?'<button class="act" data-post="/filter">Update it</button>':''}<button class="act" data-post="/away/${encodeURIComponent(h.key)}">Not now</button></nav>`}
@@ -259,6 +269,9 @@ function line(t){
   $('say').className=cls;put('say',html);
   if($('say').offsetHeight!==tall)for(const id of['todo','next','orbs'])$(id)._html=''; /* there is more or less room now, so fill it again */
 }
+/* "15% bigger physical, fire and cold hits survived" is a line for a coach. Here it is read in a glance, and what does not fit stays away */
+const short=x=>x.replace(/^(\d+%) bigger (.*?)hits? survived$/,(_,n,k)=>`survives ${n} bigger ${/ and /.test(k)?'':k}hits`);
+const gets=r=>(r.gains||[r.gain]).map(short).reduce((a,x)=>a&&(a+x).length>32?a:a?a+', '+x:x,'');
 function weakest(){const p=S.pool;if(!p)return null;return[['physical',p.physical],['chaos',p.chaos],['fire',p.fire],['cold',p.cold],['lightning',p.lightning]].reduce((a,b)=>b[1]<a[1]?b:a)}
 
 function board(){
@@ -390,9 +403,9 @@ function paint(){
   const lv=r=>r.level<=c.level?(S.act<7?'this act':'now'):r.level>100?'after 100':'level '+r.level;
   const road=S.routes.length>2,later=road?S.routes.slice(1):[],rows=Math.min(later.length,big?6:3);
   panel('next',`<h2 class="head">${road?'Your road':S.routes[0]?.suggested?'Worth your next points':S.routes.length>1?'Next passive, your pick':'Next passive'}${S.routes[0]?`<span>${lv(S.routes[0])}</span>`:''}</h2>`+(S.routes.slice(0,road?1:2).map(r=>
-    `<div class="pick"><b class="caps">${esc(r.target)}</b><p class="gets">${plural(r.points,'point')}${r.gain?`, <span>${esc(r.gain.split(', ').slice(0,2).join(', '))}</span>`:''}</p><p>${esc(r.gain?r.where[0]?.toUpperCase()+r.where.slice(1):r.why||r.where)}</p>${r.dead?.length||r.waste?.length?`<p class="idle">${esc([r.dead?.length&&'Does nothing for you: '+r.dead[0]+(r.dead.length>1?` and ${r.dead.length-1} more`:''),r.waste?.length&&'Over the cap: '+r.waste.join(', ')].filter(Boolean).join('. '))}</p>`:''}</div>`).join('')
+    `<div class="pick"><b class="caps">${esc(r.target)}</b><p class="gets">${plural(r.points,'point')}${r.gain?`, <span>${esc(gets(r))}</span>`:''}</p><p>${esc(r.gain?r.where[0]?.toUpperCase()+r.where.slice(1):r.why||r.where)}</p>${r.dead?.length||r.waste?.length?`<p class="idle">${esc([r.dead?.length&&'Does nothing for you: '+r.dead[0]+(r.dead.length>1?` and ${r.dead.length-1} more`:''),r.waste?.length&&'Over the cap: '+r.waste.join(', ')].filter(Boolean).join('. '))}</p>`:''}</div>`).join('')
     ||'<p style="margin-top:.8rem;font-size:1.4rem">No target set. Ask your coach what to take next.</p>')
-    +(road?'<div class="then">'+later.slice(0,rows).map(r=>`<span>${r.points}</span><span class="${step===S.routes.indexOf(r)?'on':''}" data-step="${S.routes.indexOf(r)}">${esc(r.target)}</span><span>${lv(r)}</span>`).join('')+'</div>':''));
+    +(road?'<div class="then">'+later.slice(0,rows).map(r=>`<span>${r.points}</span><span class="${step===S.routes.indexOf(r)?'on':''}" data-step="${S.routes.indexOf(r)}" role="button" tabindex="0">${esc(r.target)}</span><span>${lv(r)}</span>`).join('')+'</div>':''));
   const act=S.act===7?'':`Act ${S.act}`,sp=S.spirit,arrow=(n,l,s)=>S.act===7||S.session?'':`<button data-act="${n}" aria-label="${l}">${s}</button>`,w=weakest();
   const P=S.pool,armour=P&&(P.armour>=P.evasion?[P.armour,'Armour']:[P.evasion,'Evasion']),shield=P&&P.es>.05*P.life;
   const pools=P&&[['--life',P.life,'Life'],...(shield?[['--shield',P.es,'Shield']]:[]),...(P.ward>.05*P.life?[['--gold',P.ward,'Ward']]:[])];
@@ -403,7 +416,7 @@ function paint(){
       return`<div class="orb${r.under&&r.element!=='Chaos'||S.act===7&&r.short?' short':''}">${medal(r.element,r.shown,top)}<b>${r.immune?'∞':r.shown}${next&&next.shown!==r.shown?`<em>${next.shown}</em>`:inGame()&&S.session.here.town&&r.real>r.cap?`<em>+${r.real-r.cap}</em>`:''}</b></div>`}).join('')+`</div>`+
     `<div id="pool">${pools?`<div>${pools.map(([c,v])=>`<i style="--c:var(${c});flex:${v}"></i>`).join('')}</div><p>${pools.map(([,v,n])=>`<span><b>${num(v)}</b>${n}</span>`).join('')}${!shield&&armour[0]?`<span><b>${num(armour[0])}</b>${armour[1]}</span>`:''}${sp.spare<0||sp.spare>=30?`<span class="${sp.spare<0?'bad':''}"><b>${sp.spare<0?'&minus;':'+'}${Math.abs(sp.spare)}</b>Spirit</span>`:''}</p>`:''}</div>`+
     (S.lights?.length?`<div id="attr">${S.lights.map(a=>`<p class="${a.light}" style="--c:var(--${a.light})">${a.name}<b>${a.have}</b>${a.more?`<em>&minus;${a.more}</em>`:inGame()&&S.session.here.town&&a.room?`<em>+${a.room}</em>`:''}</p>`).join('')}</div>`:''));
-  todo();tree();
+  todo();tree();tour();
 }
 
 /* To do. Out in the world the left side is what to pick up, in town it is what can be done right there. The order is what each line
@@ -420,7 +433,7 @@ function todo(){
   const now=Date.now(),all=S.jobs.slice(),map=inGame()&&!S.session.here.town;
   if(gone&&now<gone.until&&!all.some(j=>j.key===gone.job.key))all.unshift({...gone.job,kind:'away',b:'Put away for 12 hours. Click to keep it.',gain:''});
   const row=j=>{const g=j.gain&&!/this skill$/.test(j.gain)&&fact(j.gain),find=j.hunt&&S.market&&!map&&inGame()&&j.kind==='next';
-    return`<li class="${j.kind}" data-key="${esc(j.key)}"${j.kind==='done'?'':' role="button" title="Not now"'}><span class="slot">${j.kind==='done'?'&#10003;':img(j.icon)||(ART[j.key.split(':')[0]]?.(j)||'<u></u>')}</span><p>${esc(j.a)}${j.b?`<small>${esc(j.b).replace(/(\d%?) (?=[A-Z])/g,'$1&nbsp;')}</small>`:''}</p>${find?`<button class="act" data-post="/hunt/${encodeURIComponent(j.key)}">Find one</button>`:g?`<em>${esc(g[0])}<small> ${esc(g[1])}</small></em>`:'<span></span>'}</li>`};
+    return`<li class="${j.kind}" data-key="${esc(j.key)}"${j.kind==='done'?'':' role="button" tabindex="0"'}><span class="slot">${j.kind==='done'?'&#10003;':img(j.icon)||(ART[j.key.split(':')[0]]?.(j)||'<u></u>')}</span><p>${esc(j.a)}${j.b?`<small>${esc(j.b).replace(/(\d%?) (?=[A-Z])/g,'$1&nbsp;')}</small>`:''}</p>${find?`<button class="act" data-post="/hunt/${encodeURIComponent(j.key)}">Find one</button>`:g?`<em>${esc(g[0])}<small> ${esc(g[1])}</small></em>`:'<span></span>'}</li>`};
   const urgent=all.filter(j=>j.kind==='done'&&now/1000-j.at<600).slice(-1).concat(all.filter(j=>j.kind==='fix'||j.kind==='away')),rest=all.filter(j=>j.kind==='next'||j.kind==='goal');
   const buy=j=>j.hunt&&S.market&&!map&&inGame(),doing=rest.filter(j=>j.where!=='look'||buy(j)),finding=rest.filter(j=>j.where==='look'&&!buy(j)) /* in town a hunt is one click away */,room=big?3:4;
   const part=(title,list,none)=>!list.length&&!none?'':`<section><h2 class="head">${title}</h2>${list.length?`<ul class="${Math.max(urgent.length+doing.length,finding.length)>3?'many':''}">${list.slice(0,room).map(row).join('')}</ul>`:`<p class="none">${none}</p>`}</section>`;
@@ -429,6 +442,24 @@ function todo(){
   $('todo').classList.toggle('wide',!map&&finding.length>urgent.length+doing.length); /* the longer list gets the room */
   $('todo').classList.toggle('two',!!b);panel('todo','<div class="art"></div>'+a+b);
 }
+
+/* The first look. Each text stands on what it is about, so nobody has to look for it. It goes with a click, or by itself after some minutes:
+   on a TV there may be no mouse. */
+let asked=false,since=0;
+const wantsTour=()=>S&&mode!=='shop'&&(asked||S.tour);
+function tour(){
+  const e=$('tour'),on=wantsTour();e.classList.toggle('on',on);if(!on){since=0;return}
+  since||=Date.now();const c=S.character,at=(id,cls,html)=>{const r=$(id).getBoundingClientRect(),o=$('page').getBoundingClientRect();
+    return`<section class="${cls}" style="left:${r.left}px;top:${r.top+scrollY}px;width:${r.width}px;height:${r.height}px">${html}</section>`};
+  const html=at('next','','<h2><i>1</i>Your next points</h2><p>The passives worth taking next, what they bring, and the way there.</p>')
+    +at('left',$('left').offsetWidth>$('next').offsetWidth*1.5?'hello half':'hello',`<h2>Hello, ${esc(c.name)}</h2><p>This page follows your game by itself. Just play, and glance at it. For everything else say hi to your coach: <b>what now?</b> or <b>should I wear this?</b></p><button class="act" data-tour>Got it</button>`)
+    +at('todo','','<h2><i>2</i>What to do</h2><p>The best thing first. Orange is broken and comes before the rest. Click a line to put it away for a while.</p>')
+    +at('orbs','','<h2><i>3</i>Can you take it?</h2><p>The hit you are weakest to, then your resistances. A full ring is enough'+(S.act<7?' for this act':'')+'.</p>');
+  if(e._html!==html){e._html=html;e.innerHTML=html;
+    const h=e.querySelector('.half'),n=$('next').getBoundingClientRect();if(h&&n.width){const r=$('left').getBoundingClientRect();if(r.left<n.right){h.style.left=n.right+'px';h.style.width=r.right-n.right+'px'}}
+    e.querySelector('[data-tour]').focus({preventScroll:true})}
+}
+function leave(){if(!wantsTour())return;asked=false;if(S.tour){S.tour=false;send('/seen')}tour()}
 
 function news(){
   const list=S.journal.filter(j=>j.at===S.import_time&&j.kind!=='death').map(j=>j.text);
@@ -483,7 +514,13 @@ async function ask(){
   setTimeout(ask,2500);
 }
 const send=async url=>{try{const r=await fetch(url.replace(/^\//,''),{method:'POST',headers:{'X-Display':'1'}});if(r.ok)take(await r.text(),true)}catch{}};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')leave();
+  else if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button]')){e.preventDefault();e.target.click()}
+});
 document.addEventListener('click',e=>{
+  if(e.target.closest('[data-tour]'))return leave();
+  if(e.target.closest('#help')){asked=!wantsTour();if(!asked)leave();return tour()}
   const b=e.target.closest('[data-act],[data-post]');
   if(b){const card=/^\/open\/(\d)$/.exec(b.dataset.post||'');
     if(card&&PHONE)return void window.open(S.board.cards[card[1]-1].link,'_blank','noopener'); /* the phone has a browser of its own */
@@ -497,7 +534,7 @@ document.addEventListener('click',e=>{
   const go=e.target.closest('[data-step]');if(go){step=step===+go.dataset.step?0:+go.dataset.step;back=Date.now()+90000;draw();return}
   if(e.target.closest('#map')){look=big?0:Date.now()+90000;step=0;draw()}
 });
-loadTree();addEventListener('resize',()=>{if(S){for(const id of['todo','next','orbs'])$(id)._html='';paint()}});setInterval(()=>{if(step&&Date.now()>back)step=0;if(S){draw_if();todo()}},2000);
+loadTree();addEventListener('resize',()=>{if(S){for(const id of['todo','next','orbs'])$(id)._html='';paint()}});setInterval(()=>{if(step&&Date.now()>back)step=0;if(S){draw_if();todo();if(since&&Date.now()-since>240000)leave()}},2000);
 clock();setInterval(clock,1000);setInterval(()=>{fresh();if(S&&!$('orbs')._html)paint()},20000);
 /* Shift by a pixel or two now and then, so a screen that always shows it never burns in. */
 setInterval(()=>{const d=()=>Math.round(Math.random()*4-2)+'px';$('page').style.translate=d()+' '+d()},300000);

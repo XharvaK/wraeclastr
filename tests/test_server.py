@@ -86,6 +86,11 @@ def test_put_away_and_back(page):
     back = json.loads(ask(page, '/away/' + quote(key, safe=''), 'POST')[1]); assert key in [j['key'] for j in back['jobs']]
 
 
+def test_the_first_look_is_over_after_a_click(page):
+    """Also the next time the page starts, so it stands in a file."""
+    assert json.loads(ask(page, '/state.json')[1])['tour'] is True
+    assert json.loads(ask(page, '/seen', 'POST')[1])['tour'] is False and json.loads(ask(page, '/state.json')[1])['tour'] is False
+
 
 def test_the_page_follows_to_another_character(running):
     """Last in this file: afterwards another program answers on the same port."""

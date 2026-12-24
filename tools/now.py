@@ -394,7 +394,7 @@ def build(note=None):
     skills, gear = worn(c, plan); hero = totals.ahead(c)
     play, hits = playing(hero, session), pool(); gains, seen = (hits or {}).get('gains') or {}, (hits or {}).get('seen') or {}
     for r in routes:
-        key = 'node:' + r['target']; r['gain'] = ', '.join(facts.told(gains.get(key), seen.get(key)))
+        key = 'node:' + r['target']; r['gains'] = facts.told(gains.get(key), seen.get(key)); r['gain'] = ', '.join(r['gains'])
         r['waste'] = facts.wasted(seen.get(key)); r['dead'], r['side'] = facts.dead(lines_of(r), gains, seen)
     rated, kept = slots.order(c, later, cls, ahead, gains, slots.just_bought(snaps, c), seen)
     jobs = to_do(c, plan, cls, act, ahead, snaps, (skills, gear), next((r['target'] for r in routes if r['found'] and not r['done']), None), area, gains, rated, cap := gamelog.gem_cap(play['area'] or area) if play else None)

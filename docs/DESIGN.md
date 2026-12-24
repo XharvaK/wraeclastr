@@ -160,6 +160,12 @@ The act comes from the log (the area codes say it), from the character's level w
 
 ## The page
 
+A newcomer meets three things: the README, setup and the page. Each says first what to do now, and the rest is one step away.
+
+- **Setup** has four steps. The quick way asks only what nobody can guess and says in a line what it chose. What is outside GGG's rules (the market hunt) or opens a door (the phone) is never on by itself.
+- **The page** explains itself once, with each text on the panel it is about.
+- **Nothing ends in an error of the system.** `page.bat` before setup starts setup, `setup.bat` without Python says where to get it.
+
 One page, served to this PC only. Where it shows is a choice in setup:
 
 - **full**: full screen on a second monitor

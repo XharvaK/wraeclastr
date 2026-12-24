@@ -22,6 +22,8 @@ acts in it (https://www.pathofexile.com/developer/docs). So:
   screen on the main monitor and gives the focus back when opening took it.
 - **On a phone:** `[display] phone = true` and a `secret`, both from `coach.py setup display`. `coach.py display --link` prints the link and a picture to scan. Only then the server listens in the home network. Without the
   secret in the link nobody gets an answer. The link is not encrypted, so it is for home only. A phone can put lines away, search the market and open trade links, but it cannot start or stop programs.
+- **The first look:** a new player sees the page explained once, on the page itself. It goes with "Got it", with Escape or after four minutes, and the "?" next to the clock brings it back. For everybody again: delete `player/auto/welcome.json`.
+- **A click on a line** in the lists puts it away for a while, a second click keeps it.
 - After a change in the code run `coach.py display` again: the new server takes over the port, the open window stays and loads itself again.
 - It ends four minutes after nobody looks at it any more. With `phone` or `none` it stays as long as the game runs.
 - What it shows comes from `plan.json` and `auto/` in the folder of the character. A typo in `plan.json` keeps the last good version and says so.
@@ -65,7 +67,7 @@ that is played. Anything else is named and left alone.
 Path of Building runs there with [rusty-path-of-building](https://github.com/meehl/rusty-path-of-building). For the automatic import the page makes a folder of links to it in `data/timer`, puts the timer in front, and starts it in a
 virtual screen (`xvfb-run`). That needs rusty-path-of-building as an ordinary program (not the Flatpak) and the package `xvfb` (Debian, Ubuntu) or `xorg-server-xvfb` (Arch). When it does not answer twice, the page switches to imports by
 hand for a day and says why. `player/auto/timer.log` and `player/auto/status.txt` have what the program said. The usual reason for "syntax error ... near '+'" is an old LuaJIT:
-the README says what to do, then delete `player/auto/by_hand.json` or wait a day.
+[docs/LINUX.md](docs/LINUX.md) says what to do, then delete `player/auto/by_hand.json` or wait a day.
 
 ### More than one character
 
@@ -196,4 +198,5 @@ The steps for the coach are in `AGENTS.md`, section 4, "Patch day". This is how 
 | Levels and deaths do not show up | They are read from English log lines. With the game in another language only areas are seen |
 | "the last import was X, not Y" | Import the right character in Path of Building, or `coach.py setup character` |
 | A setting cannot be read | The message names file and line. A text in quotes is missing one most of the time |
+| A question was never asked, because setup went the quick way | `coach.py setup` asks everything, `coach.py setup display` only that part. Imports: `sync`, the market hunt: `market`, the loot filter: `filter`, the wiki: `wiki` |
 | Everything looks odd after moving the folder | Delete `.venv` and run setup again |

@@ -7,10 +7,10 @@
 
 Parts: packages, you, pob, game, data, character, display, sync, market, filter, wiki, coach.
 
-It asks before every download and says where it comes from and how big it is. The login happens inside Path of Building, and nothing here ever
+The first time it offers a quick way, with only the questions that nobody else can answer. It asks before every download and says where it comes from and how big it is. The login happens inside Path of Building, and nothing here ever
 sees it. For tests and for a coach that has asked the questions already:  --answers file.json  holds {"name of the question": "answer"}.
 """
-import argparse, json, os, re, secrets, shutil, subprocess, sys, time
+import argparse, functools, json, os, re, secrets, shutil, subprocess, sys, time
 
 if sys.version_info < (3, 11): sys.exit(f'Wraeclastr needs Python 3.11 or newer, this is {sys.version.split()[0]}. Get one from https://www.python.org/downloads/ or from your Linux distribution.')
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -23,11 +23,40 @@ VENV = os.path.join(ROOT, '.venv')
 COACHES = {'claude-code': 'Claude Code', 'codex': 'Codex', 'gemini': 'Gemini CLI', 'antigravity': 'Antigravity', 'other': 'another one'}
 say = core.say
 answers = None  # {} when somebody answered beforehand
+first = False   # nothing was ever set up here
+quick = False   # only what nobody can guess, the rest as most people have it
+NEEDED = {'name', 'coach', 'input', 'download_pob', 'pob_folder', 'pob_update', 'log_path', 'this_character', 'character', 'login', 'fetch', 'draft_again', 'profile_fits', 'change', 'new_value', 'extras', 'phone', 'look'}  # asked in the quick way too
+STAGES = (('You', ('packages', 'you')), ('Path of Building and the game', ('pob', 'game', 'data')), ('Your character', ('character',)), ('The page and the extras', ('display', 'sync', 'market', 'filter', 'wiki')))
+stage = 0
+
+
+def colour(text, code):
+    """Gold for a heading, where the terminal can do that. A file or an old console gets the plain words."""
+    return f'\x1b[{code}m{text}\x1b[0m' if colours() else text
+
+
+@functools.lru_cache(None)
+def colours():
+    if not sys.stdout.isatty() or os.environ.get('NO_COLOR'): return False
+    if not core.WINDOWS: return True
+    import ctypes
+    k, mode = ctypes.windll.kernel32, ctypes.c_ulong(); h = k.GetStdHandle(-11)
+    return bool(k.GetConsoleMode(h, ctypes.byref(mode)) and k.SetConsoleMode(h, mode.value | 4))
 
 
 # ---------- asking ----------
 
-def title(text): say(f'\n--- {text} ' + '-' * max(3, 74 - len(text)))
+def title(text, part=None):
+    """The heading of a part. A new one of the four steps says where setup is, and in the quick way that is all."""
+    global stage
+    at = next((n for n, (_, parts) in enumerate(STAGES, 1) if part in parts), 0)
+    if at > stage: stage = at; say('\n\n' + colour(f'Step {at} of {len(STAGES)}: {STAGES[at - 1][0]}', '1;33') + '\n')
+    if not quick and not (at and STAGES[at - 1][0] == text): say(f'\n--- {text} ' + '-' * max(3, 74 - len(text)))
+
+
+def taken(key, default):
+    """In the quick way: is this one of the questions that are answered already?"""
+    return quick and key not in NEEDED and default is not None
 
 
 def given(key, question, default):
@@ -38,6 +67,7 @@ def given(key, question, default):
 
 def ask(key, question, default='', valid=None):
     """A line of text. Enter takes the default."""
+    if taken(key, default): return str(default)
     while True:
         if answers is not None: got = str(given(key, question, default)); say(f'{question} {got}')
         else:
@@ -50,6 +80,7 @@ def ask(key, question, default='', valid=None):
 
 
 def yes(key, question, default=True):
+    if taken(key, default): return default
     if answers is not None: got = given(key, question, default) in (True, 'yes', 'y', 'true'); say(f"{question} {'yes' if got else 'no'}"); return got
     while True:
         got = ask(key, f"{question} ({'Y/n' if default else 'y/N'})").lower()
@@ -58,15 +89,14 @@ def yes(key, question, default=True):
         say('  Please type y or n.')
 
 
-def choose(key, question, options, default=None):
-    """options: {value: text}. The number or the value itself is an answer."""
+def choose(key, question, options, default=None, must=False):
+    """options: {value: text}. The number or the value itself is an answer. must: ask in the quick way too."""
     values = list(options)
-    if answers is None: say(question); [say(f"  {n}. {options[v]}{'  (now)' if v == default else ''}") for n, v in enumerate(values, 1)]
+    if not must and taken(key, default): return default
+    if answers is None: say(question); [say(f"  {n}. {options[v]}{'  (now)' if v == default and os.path.exists(core.SETTINGS) else ''}") for n, v in enumerate(values, 1)]
     got = ask(key, 'Which number?' if answers is None else question, values.index(default) + 1 if default in values and answers is None else default if default in values else '',
               lambda x: '' if x in values or x.isdigit() and 1 <= int(x) <= len(values) else f'Please type a number from 1 to {len(values)}.')
     return got if got in values else values[int(got) - 1]
-
-
 
 
 # ---------- the parts ----------
@@ -97,7 +127,7 @@ def packages():
 
 
 def you(s):
-    title('You')
+    title('You', 'you')
     s['you']['name'] = ask('name', 'What should the coach call you?', s['you']['name'], lambda x: '' if x.strip() else 'A name or a nickname, please.')
     s['you']['coach'] = choose('coach', 'Which AI assistant do you use?', COACHES, s['you']['coach'])
     s['you']['input'] = choose('input', 'How do you play?', {'keyboard': 'mouse and keyboard', 'gamepad': 'gamepad'}, s['you']['input'])
@@ -119,7 +149,7 @@ def get_pob():
 
 
 def pob(s):
-    title('Path of Building')
+    title('Path of Building', 'pob')
     say('Path of Building does the calculating and brings your character here. It is a free program by its community.')
     have = s['pob']['folder']; found = [p for p in dict.fromkeys(([have] if have and not finder.good_pob(have) else []) + finder.pobs())]
     given = (answers or {}).get('pob_folder')
@@ -127,10 +157,10 @@ def pob(s):
     elif found:
         options = {**{p: f"{p}, version {version(p)}" for p in found}, 'other': 'another folder', **({'fetch': 'download a fresh one, only for Wraeclastr'} if core.WINDOWS and finder.MINE not in found else {})}
         folder = choose('pob', 'I found it here. Which one should I use?', options, found[0])
-    elif core.WINDOWS: folder = choose('pob', 'I did not find it on this PC.', {'fetch': 'download it for me', 'other': 'I have it, I will tell you where'}, 'fetch')
+    elif core.WINDOWS: folder = choose('pob', 'I did not find it on this PC.', {'fetch': 'download it for me', 'other': 'I have it, I will tell you where'}, 'fetch', True)
     else:
         if not finder.pob_command(): raise Later(f'On Linux Path of Building runs with "rusty-path-of-building". Install it first, for example:\n    flatpak install flathub {finder.FLATPAK}\nor the package rusty-path-of-building of your distribution (only that one can import by itself). Open Path of Building for PoE 2 once, it fetches its own files, then run setup again.')
-        folder = choose('pob', 'The program is here, but it has not fetched its files yet. Open Path of Building for PoE 2 once and close it, then run setup again. Or:', {'other': 'tell me the folder with Launch.lua'}, 'other')
+        folder = choose('pob', 'The program is here, but it has not fetched its files yet. Open Path of Building for PoE 2 once and close it, then run setup again. Or:', {'other': 'tell me the folder with Launch.lua'}, 'other', True)
     if folder == 'fetch': folder = get_pob()
     if folder == 'other': folder = ask('pob_folder', 'The folder that holds Launch.lua?', '', lambda x: finder.good_pob(x.strip('"')) and f"That does not work: {finder.good_pob(x.strip(chr(34)))}.")
     folder = os.path.abspath(os.path.expanduser(folder.strip('"')))
@@ -161,18 +191,19 @@ def pick_path(key, what, found, now, check):
 
 
 def game(s):
-    title('The game')
+    title('The game', 'game')
     say('The game writes a text file about areas, levels and deaths. The coach reads it to know where you are, which act you play and when something changed. It only reads: nothing here changes a file of the game, presses a key or looks into its memory.')
     s['game']['log'] = pick_path('log', "May I read the game's log? I found:", finder.logs(), s['game']['log'], os.path.isfile)
-    if not s['game']['log']: say('Fine. Then the coach goes by your level and does not see areas and deaths.')
+    if quick: say(f"The log is at {s['game']['log']}." if s['game']['log'] else f'I did not find it. Without it the coach goes by your level. Later:  {core.CMD} setup game')
+    elif not s['game']['log']: say('Fine. Then the coach goes by your level and does not see areas and deaths.')
     s['game']['filters'] = pick_path('filters', 'The folder for item filters:', finder.filter_folders(), s['game']['filters'], os.path.isdir)
 
 
 def data(s):
-    title('Reference database')
+    title('Reference database', 'data')
     if not s['pob']['folder']: raise Later('That needs Path of Building first.')
     import build, tables
-    say('Made on your PC from your own Path of Building: passives, gems, bases, modifiers. Some seconds.')
+    say('I read the passives, gems and items out of Path of Building. Some seconds.' if quick else 'Made on your PC from your own Path of Building: passives, gems, bases, modifiers. Some seconds.')
     if not build.current(): build.build(say)
     if not tables.current(): tables.make(say)
     say('Ready.')
@@ -259,7 +290,7 @@ def bring(s):
 
 
 def character_part(s):
-    title('Your character')
+    title('Your character', 'character')
     if not s['pob']['folder'] or not os.path.exists(core.DB): raise Later('That needs Path of Building and the database first.')
     import acts, character, draft, gamelog, imports, now, roster, totals
     name = bring(s); path = core.answers()
@@ -297,50 +328,54 @@ def character_part(s):
     if trouble: say(f'Something could not be measured: {trouble}')
     p = state['pool']
     if p: say(f"Measured: {p['life']} Life, {p['es']} Energy Shield. Resistances: " + ', '.join(totals.said(r, 'shown') for r in state['resistances']) + '.')
-    say(f"All of it is in {core.shown(core.PROFILE)}, a text file you may edit. The notes of the coach about {name} are in the same folder." + (f' You have {len(roster.everybody())} characters here now. Switch with:  {core.CMD} play "Name"' if len(roster.everybody()) > 1 else ''))
+    if not quick or len(roster.everybody()) > 1: say(f"All of it is in {core.shown(core.PROFILE)}, a text file you may edit. The notes of the coach about {name} are in the same folder." + (f' You have {len(roster.everybody())} characters here now. Switch with:  {core.CMD} play "Name"' if len(roster.everybody()) > 1 else ''))
 
 
 CAN = {'style': ['melee', 'ranged', 'spell', 'minion'], 'defences': ['armour', 'evasion', 'energy shield'], 'damage': ['physical', 'fire', 'cold', 'lightning', 'chaos']}
 
 
 def display(s):
-    title('The page')
+    title('The page', 'display')
     import pc
     screens = pc.monitors(); d = s['display']; two = len(screens) > 1
     say(f"The page shows your next step, what to fix and your defences while you play. {f'I see {len(screens)} screens.' if two else 'I see one screen.' if screens else ''}")
-    if not two and screens: say('With one screen the page is a small window that stays behind the game. Set the game to "Windowed Fullscreen" to look at it with Alt+Tab, or use your phone.')
+    if not two and screens and not quick: say('With one screen the page is a small window that stays behind the game. Set the game to "Windowed Fullscreen" to look at it with Alt+Tab, or use your phone.')
     options = {**({'full': 'full screen on the other screen'} if two else {}), 'window': 'a small window, always behind the game', 'phone': 'on my phone or tablet', 'none': 'not at all, the chat is enough'}
-    d['mode'] = choose('display', 'Where do you want it?', options, d['mode'] if d['mode'] in options and os.path.exists(core.PROFILE) else next(iter(options)))
+    d['mode'] = choose('display', 'Where do you want it?', options, d['mode'] if d['mode'] in options and not first else next(iter(options)), two)
     if d['mode'] == 'phone' or answers and 'phone' in answers or d['phone']:
         say('For the phone the page has to answer in your home network, not only on this PC. The link holds a long secret, and without it nobody gets an answer. The link is not encrypted, so use it at home only.' + (' Windows will ask once whether Python may use the network: allow "Private networks" only.' if core.WINDOWS else ' If you use a firewall, it has to let that port in.'))
         d['phone'] = yes('phone', 'Open the page to your home network?', False)
         if d['phone'] and (not d['secret'] or yes('new_secret', 'Make a new secret? Old links stop working.', False)): d['secret'] = secrets.token_urlsafe(18)
         if not d['phone'] and d['mode'] == 'phone': d['mode'] = 'window' if screens else 'none'; say('Then it stays on this PC' + (', as a small window.' if screens else '.'))
+    if quick and not two: say(f"{'It is a small window that stays behind the game' if d['mode'] == 'window' else 'It stays closed'}. Somewhere else, or on your phone:  {core.CMD} setup display")
     d['sound'] = yes('sound', 'A soft sound when something needs you?', d['sound'])
 
 
 def sync_part(s):
-    title('Imports')
+    title('Imports', 'sync')
     import hidden
     why = hidden.why_not()
     if why: s['pob']['sync'] = 'manual'; return say(f'Imports go by hand here: {why}.\nThat is one click in Path of Building ("Import/Export Build") whenever something changed, and the page follows within seconds.')
-    say('While the page is open, Path of Building can fetch your character by itself: every five minutes, after a level, a death and in town. It runs in the background without a window, with the login you gave it, and ends with the page.' + ('' if core.WINDOWS else ' On Linux this is new and hardly tested. When it does not answer within two minutes, the page says so and imports go by hand.'))
+    if quick: say(f'While the page is open your character comes in by itself: after a level, a death and in town, in the background. By hand instead:  {core.CMD} setup sync')
+    else: say('While the page is open, Path of Building can fetch your character by itself: every five minutes, after a level, a death and in town. It runs in the background without a window, with the login you gave it, and ends with the page.' + ('' if core.WINDOWS else ' On Linux this is new and hardly tested. When it does not answer within two minutes, the page says so and imports go by hand.'))
     s['pob']['sync'] = 'auto' if yes('sync', 'Do that?', s['pob']['sync'] == 'auto') else 'manual'
 
 
 def market(s):
-    title('The market')
+    title('The market', 'market')
+    if quick: return  # outside GGG's rules for tools: nobody gets that without having read about it
     say("The coach can search the trade site for an item when you click or ask. It uses the site's own address, which Grinding Gear Games does not offer to tools and their developer rules do not allow. It is slow on purpose, never runs by itself and never buys or writes to anybody. Whether you want that is up to you.")
     s['market']['on'] = yes('market', 'Switch the market hunt on?', s['market']['on'] if os.path.exists(core.SETTINGS) and core.character() else False)
 
 
 def filter_part(s):
-    title('Loot filter')
+    title('Loot filter', 'filter')
     import loot_filter
     if not core.ready(): raise Later('That needs a character first.')
     if not s['game']['filters']: return say('No folder for item filters, so there is nothing to do.')
     here = all(os.path.exists(os.path.join(loot_filter.STORE, loot_filter.file_of(k))) for k in range(len(loot_filter.VERSIONS)))
     if not here:
+        if quick and not extras(): return
         if not yes('download_filter', "Your loot filter builds on NeverSink's (free, MIT licence). Download it from github.com/NeverSinkDev, about 2 MB?", answers is None): return say(f'Fine. Later:  {core.CMD} filter --get')
         try: loot_filter.get(say)
         except (OSError, ValueError) as e: raise Later(f'That did not work ({e}). Try again later:  {core.CMD} filter --get') from None
@@ -348,30 +383,59 @@ def filter_part(s):
         loot_filter.install(); say(f'In the game: Options, Game, Item Filter, then choose "{loot_filter.title()}".')
 
 
-def wiki_part(s):
-    title('Wiki')
+@functools.lru_cache(None)
+def extras():
+    """One question for both downloads that are worth having."""
     import wiki
-    if wiki.complete(): return say(f'The copy is there. Only what changed:  {core.CMD} wiki --update')
-    say(f'An offline copy of the PoE 2 wiki lets the coach look things up without guessing. www.poe2wiki.net, about {wiki.ABOUT_PAGES} pages, {wiki.ABOUT_MB} MB. It takes about {wiki.ABOUT_MINUTES} minutes, because I ask slowly, and it runs in the background.')
+    return yes('extras', f"\nTwo extras worth having: NeverSink's loot filter, fitted to your character (github.com/NeverSinkDev, 2 MB, one new file in the game's folder for filters, yours stay as they are), and an offline copy of the wiki, so that the coach looks things up instead of guessing (poe2wiki.net, {wiki.ABOUT_MB} MB, {wiki.ABOUT_MINUTES} minutes in the background).\nGet both?", True)
+
+
+def wiki_part(s):
+    title('Wiki', 'wiki')
+    import wiki
+    if quick and not wiki.complete() and not extras(): return say(f'Fine. Later:  {core.CMD} setup filter wiki')
+    if wiki.complete(): return None if quick else say(f'The copy is there. Only what changed:  {core.CMD} wiki --update')
+    if not quick: say(f'An offline copy of the PoE 2 wiki lets the coach look things up without guessing. www.poe2wiki.net, about {wiki.ABOUT_PAGES} pages, {wiki.ABOUT_MB} MB. It takes about {wiki.ABOUT_MINUTES} minutes, because I ask slowly, and it runs in the background.')
     if not yes('download_wiki', 'Get it now?', answers is None): return say(f'Fine. Later:  {core.CMD} wiki --download')
     os.makedirs(core.WIKI, exist_ok=True)
     with open(os.path.join(core.WIKI, 'download.log'), 'w', encoding='utf-8') as log:
         subprocess.Popen([sys.executable, os.path.join(ROOT, 'tools', 'wiki.py'), '--download'], stdout=log, stderr=log, stdin=subprocess.DEVNULL, env=dict(os.environ, PYTHONUTF8='1'), **(dict(creationflags=core.HIDDEN | 0x200) if core.WINDOWS else dict(start_new_session=True)))
-    say('It is on its way. If this PC goes to sleep, the same command goes on where it stopped.')
+    say('The wiki is on its way. If this PC goes to sleep, the same command goes on where it stopped.' if not quick else 'The wiki is on its way, in the background.')
 
 
 def coach_part(s):
-    title('Ready')
-    how = {'claude-code': 'start Claude Code in this folder (the desktop app, or "claude" in a terminal)', 'codex': 'start Codex in this folder', 'gemini': 'start "gemini" in this folder', 'antigravity': 'open this folder in Antigravity', 'other': 'open this folder with your assistant and tell it to read AGENTS.md first'}
-    say(f"Start the game, then {how.get(s['you']['coach'], how['other'])} and say hi:\n    {ROOT}\n\nThe coach opens the page by itself when the game runs. By hand:  {core.CMD} display" + (f'\nThe link for your phone:  {core.CMD} display --link' if s['display']['phone'] else ''))
-    say(f"Changed your mind about something?  {core.CMD} setup  asks everything again, or only a part:  {core.CMD} setup display")
+    title('Ready', 'coach')
+    if not core.ready(): return say(f'Your settings are saved. The coach still needs a character:  {core.CMD} setup character')
+    how = {'claude-code': 'Start Claude Code in this folder (the desktop app, or "claude" in a terminal)', 'codex': 'Start Codex in this folder', 'gemini': 'Start "gemini" in this folder', 'antigravity': 'Open this folder in Antigravity', 'other': 'Open this folder with your assistant, tell it to read AGENTS.md'}
+    say('\n\n' + colour(f'All set, {core.name()}. Now you play:', '1;33') + f"""
+
+  1. Start Path of Exile 2.
+  2. {how.get(s['you']['coach'], how['other'])} and say hi:
+     {ROOT}
+
+Ask it things like:  what now?   should I wear this? (with a picture of the item)   which passive is next?
+The page opens by itself when you play. By hand: double click {'page.bat' if core.WINDOWS else 'page.sh'}.""" + (f'\nThe link for your phone:  {core.CMD} display --link' if s['display']['phone'] else '') + f'\nChanged your mind about something?  {core.CMD} setup')
+    if s['display']['mode'] in ('full', 'window') and yes('look', '\nDo you want to see the page now?', True):
+        import server
+        say('It is open. The first time it explains itself.' if server.start_in_background() else f'It did not come up. What went wrong stands in {core.shown(server.LOG)}')
 
 
+HELLO = """
+A coach for Path of Exile 2 that sits next to you while you play.
+
+In about five minutes:
+  1. You: what to call you, and which AI assistant you use
+  2. Path of Building and the game: I look for both on this PC
+  3. Your character: you log in on the website of the game, and it comes in by itself
+  4. The page that shows your next step while you play
+
+Every download asks first. Nothing here plays for you, and nobody here sees your login.
+In a question, Enter takes what stands in [brackets]."""
 STEPS = dict(you=you, pob=pob, game=game, data=data, character=character_part, display=display, sync=sync_part, market=market, filter=filter_part, wiki=wiki_part, coach=coach_part)
 
 
 def main():
-    global answers
+    global answers, quick, first
     core.utf8()
     ap = argparse.ArgumentParser(prog='setup.py', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('parts', nargs='*', metavar='part'); ap.add_argument('--answers'); ap.add_argument('--go-on', action='store_true', help=argparse.SUPPRESS); a = ap.parse_args()
@@ -380,11 +444,14 @@ def main():
         with open(a.answers, encoding='utf-8-sig') as f: answers = json.load(f)
     parts = a.parts or PARTS
     if not a.go_on:
-        say('Wraeclastr, a coach for Path of Exile 2 that sits next to you while you play.\nSome questions, then you can start. Enter takes what stands in [brackets].')
+        say('\n' + colour('WRAECLASTR', '1;33') + (HELLO if not a.parts and not os.path.exists(core.SETTINGS) else '\nEnter keeps what stands in [brackets].'))
         if os.path.exists(venv_python()) and not os.path.samefile(sys.prefix, VENV) or packages():
             return subprocess.call([venv_python(), os.path.abspath(__file__), *sys.argv[1:], '--go-on'])
         if a.parts == ['packages']: return 0
     if a.go_on and not packages_ok(): packages()
+    first = not os.path.exists(core.SETTINGS)
+    if answers is not None: quick = bool(answers.get('quick'))
+    elif not a.parts and not core.ready(): quick = choose('quick', '\nHow do you want to do this?', {'quick': 'The quick way: a handful of questions, and I pick what suits most players. You can change all of it later.', 'all': 'Every question.'}, 'quick') == 'quick'
     try: core.hero(); s, open_ = {k: dict(v) for k, v in core.settings().items()}, []  # hero first: a player folder from before is put in order there, and the settings with it
     except core.Broken as e: sys.exit(str(e))
     for p in parts:

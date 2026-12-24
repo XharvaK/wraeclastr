@@ -1,0 +1,21 @@
+# What it does with your PC, your login and your data
+
+- **It never plays for you.** No key presses, no clicks in the game, no reading of its memory, no changed game files. It reads the text log the game writes, which Grinding Gear Games allows when you know about it. Now you do.
+- **Your login stays in Path of Building.** You log in on GGG's website, in your own browser, and Path of Building keeps what comes back. Nothing in this project opens the file where it does, and the address of the login goes into your browser and nowhere else.
+- **Path of Building runs in the background, without a window.** It starts with the page and ends with it. Open your own whenever you like: the one in the background steps aside and comes back after.
+- **The market hunt is outside GGG's rules for tools.** It searches with the trade site's own address, which GGG does not offer to tools. It is slow on purpose, runs only when you click or ask, and never buys or writes to anybody. It is off until you switch it on in setup, and whether you do is up to you.
+- **What leaves your PC:** your AI assistant sees what the coach reads, so your character, your notes and your game's areas go to the company behind it, under your agreement with them. Path of Building talks to GGG's server for the import. If you switched the market
+  hunt on, the trade site gets the searches. poe.ninja is asked for prices: when a loot filter is written for a trade league, for a hunt, and once a day in maps, together with the headlines of maxroll.gg. GitHub and the wiki get the downloads above. No request carries your name, account or character. Nothing is sent to the makers of this project, and there is no telemetry.
+- **What stays:** everything about you is in `player/`, with a folder for each character, everything made on your PC in `data/`. Git ignores both. Delete the folder and all of it is gone, except the loot filter in the game's folder.
+- The project ships no game art, no Path of Building files, no wiki text and no database. Setup makes them on your PC from your own copy.
+
+## What setup downloads
+
+It asks before each of them.
+
+| Download | From | Size |
+|---|---|---|
+| Five Python packages, into a folder of their own | pypi.org | about 13 MB (Linux 18 MB) |
+| Path of Building, if you do not have it (Windows) | its makers on GitHub | about 500 MB |
+| NeverSink's loot filter | GitHub | about 2 MB |
+| A copy of the PoE 2 wiki, optional | poe2wiki.net | about 20 MB, 15 minutes in the background |

@@ -1,5 +1,5 @@
 """Setup from the first question to the last, for two characters after each other, and once with somebody who types."""
-import json, os, subprocess, sys
+import json, os, shutil, subprocess, sys
 
 import pytest
 
@@ -79,3 +79,34 @@ def test_one_of_several_characters(asked, capsys):
     assert asked('n', '2') == ('Testor', 1), 'the highest level comes first'
     text = capsys.readouterr().out
     assert 'level 82' in text and 'level 36 Witch, Test League' in text and 'Standard' in text
+
+
+def test_the_quick_way_asks_only_what_nobody_can_guess(data, tmp_path):
+    """The answers are "strict": a question that is not in the list below would end setup. It says yes to the phone and no to the downloads."""
+    import core
+    said = play.answers('sorceress', str(tmp_path)); all_ = json.loads((tmp_path / 'said.json').read_text(encoding='utf-8'))
+    keep = ('strict', 'name', 'coach', 'input', 'pob_folder', 'pob_answers', 'log', 'filters', 'character', 'profile_fits', 'look')
+    (tmp_path / 'said.json').write_text(json.dumps({**{k: all_[k] for k in keep if k in all_}, 'quick': True, 'display': 'phone', 'phone': True, 'extras': False}), encoding='utf-8')
+    r = subprocess.run([sys.executable, os.path.join(ROOT, 'setup.py'), '--go-on', '--answers', said], capture_output=True, text=True, encoding='utf-8', env=dict(os.environ, WRAECLASTR_PLAYER=str(tmp_path / 'player'), PYTHONUTF8='1'), timeout=240)
+    out = r.stdout + r.stderr; assert r.returncode == 0, out
+    steps = [out.index(f'Step {n} of 4: ') for n in (1, 2, 3, 4)]; assert steps == sorted(steps) and '---' not in out and out.index('All set, Sam') > steps[-1], out
+    s = core.load_toml(str(tmp_path / 'player' / 'settings.toml'), core.SETTINGS_SHAPE)
+    assert s['display']['phone'] and not s['market']['on'], 'what is outside the rules of GGG is never switched on by itself'
+
+
+def test_somebody_new_is_asked_how_first(data, tmp_path):
+    """Enter takes the quick way, and then the first of the four steps begins."""
+    r = subprocess.run([sys.executable, os.path.join(ROOT, 'setup.py'), '--go-on'], input='\n', capture_output=True, text=True, encoding='utf-8', env=dict(os.environ, WRAECLASTR_PLAYER=str(tmp_path / 'player'), PYTHONUTF8='1'), timeout=60)
+    out = r.stdout; assert out.index('The quick way') < out.index('Step 1 of 4: You') < out.index('What should the coach call you?') and '(now)' not in out, out + r.stderr
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='files of Windows')
+def test_a_double_click_never_ends_in_an_error_of_windows(tmp_path):
+    """page.bat before setup starts setup. setup.bat without Python says where to get it. The copy only prints the address, it opens no browser."""
+    def run(name, **env): return subprocess.run(['cmd', '/c', str(tmp_path / name)], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', env={**os.environ, **env}, timeout=30)
+    shutil.copy(os.path.join(ROOT, 'page.bat'), tmp_path); (tmp_path / 'setup.bat').write_text('@echo off\necho SETUP RUNS\n')
+    r = run('page.bat'); assert 'Setup comes first' in r.stdout and 'SETUP RUNS' in r.stdout and 'not recognized' not in r.stdout + r.stderr
+    with open(os.path.join(ROOT, 'setup.bat'), encoding='utf-8') as f: text = f.read()
+    assert text.count('start "" https://www.python.org') == 1; (tmp_path / 'setup.bat').write_text(text.replace('start ""', 'echo OPENS'))
+    windows = os.path.join(os.environ['SystemRoot'], 'System32')
+    r = run('setup.bat', PATH=windows); assert 'needs Python' in r.stdout and 'PATH' in r.stdout and 'OPENS https://www.python.org/downloads/' in r.stdout and r.returncode == 1, r.stdout + r.stderr

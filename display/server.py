@@ -30,6 +30,7 @@ PORT = int(os.environ.get('WRAECLASTR_PORT') or core.settings()['display']['port
 SPAN = 8  # ports to try from there on
 LOG = os.path.join(core.AUTO, 'display.log')
 WINDOW = os.path.join(core.AUTO, 'window.json')  # the port the open window looks at
+WELCOME = os.path.join(core.AUTO, 'welcome.json')  # the first look at the page is over
 IDLE_LIMIT = 240  # seconds without a page asking for data
 ANSWERS = 90      # seconds the hidden Path of Building gets to say something
 
@@ -69,10 +70,11 @@ def state():
         cache['last_ask'] = time.time()
         snaps, a = imports.snapshots(), sync.status(); mine = hidden.others(engine.pid)
         stamp = (mtime(core.answers()), mtime(core.PLAN) + mtime(core.PROFILE) + mtime(core.SETTINGS), mtime(now.MARKET) + mtime(now.MAPCARD), mtime(now.CLOSED) + mtime(now.AWAY) + mtime(engine_.STATS), snaps[-1] if snaps else '',
-                 a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER) + mtime(now.PATCH), mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.STATE) + mtime(prices.FILE))
+                 a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER) + mtime(now.PATCH), mtime(WELCOME) + mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.STATE) + mtime(prices.FILE))
         if stamp != cache['stamp']:
             s = now.refresh()
             s['pob'] = 'open' if mine else 'timer' if engine.running() else 'manual' if not sync.automatic() else 'closed'
+            s['tour'] = not os.path.exists(WELCOME)
             s['game'], s['rev'] = stamp[11], HELLO  # when rev changes, the page loads itself again inside its window
             cache['body'] = json.dumps(s, ensure_ascii=False).encode('utf-8')
             snaps = imports.snapshots(); busy = s['note'] and 'still writing' in s['note']  # a half-written import is tried again on the next ask
@@ -175,7 +177,7 @@ def put_away(key):
 # ---------- who may ask what ----------
 
 TREE = {'tree/tree.json': 'application/json', **{f'tree/{n}.webp': 'image/webp' for n in ('icons', 'glows', 'frames', 'hero', 'medals')}}  # made by tools/tree_art.py
-POST = re.compile(r"(?:act/([1-7])|open/([1-3])|(close|pob|login|quit|filter)|(away|hunt)/([\w%.:~!*()'-]{1,400})|step/(\d{1,2}))")
+POST = re.compile(r"(?:act/([1-7])|open/([1-3])|(close|pob|login|quit|filter|seen)|(away|hunt)/([\w%.:~!*()'-]{1,400})|step/(\d{1,2}))")
 
 
 def phone_on():
@@ -236,6 +238,7 @@ class Handler(BaseHTTPRequestHandler):
             if m[3] == 'quit': stop.set(); return self.reply(200, b'{}')  # a newer page takes over
             if m[3] == 'pob':
                 if sync.automatic(): engine.start()
+            elif m[3] == 'seen': core.write_json(WELCOME, dict(at=time.time()))
             elif m[3] == 'login': threading.Thread(target=log_in, daemon=True).start()
             else:
                 with lock:

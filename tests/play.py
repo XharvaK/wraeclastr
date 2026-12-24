@@ -57,7 +57,7 @@ def answers(kind, base, **more):
     with open(at('Client.txt'), 'w', encoding='utf-8') as f: f.write(log_text(kind, name, 1.78e9))
     said = dict(strict=True, fetch=False, name='Sam', coach='codex', input='gamepad', clock_of_pc=False, time_zone='Europe/Paris', download_packages=True, pob_answers=at('answer.json'), log=at('Client.txt'),
                 filters=at('filters'), character=name, profile_fits=True, draft_again=False, summary=None,
-                display='window', phone=False, sound=True, sync=False, market=False, download_filter=True, install_filter=False, download_wiki=False); said.update(more)
+                display='window', phone=False, sound=True, sync=False, market=False, download_filter=True, install_filter=False, download_wiki=False, look=False); said.update(more)
     said.update(dict(pob_folder=os.environ['WRAECLASTR_POB']) if os.environ.get('WRAECLASTR_POB') else dict(pob=None, download_pob=True, pob_update=True))  # a PC that has nothing gets it from GitHub
     with open(at('said.json'), 'w', encoding='utf-8') as f: json.dump(said, f)
     return at('said.json')

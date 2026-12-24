@@ -1,5 +1,5 @@
 """How the page looks to somebody who plays: is everything in the Defences panel there, and does nothing run out of it? A browser without a window
-draws seven views of two made-up characters at once and measures them. The size is that of a TV with 1920x1080 at a scale of 150%."""
+draws the views of two made-up characters at once and measures them. The size is that of a TV with 1920x1080 at a scale of 150%."""
 import json, os, re, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -12,7 +12,14 @@ MEASURE = '''<script>setTimeout(function look(n){
   const o=document.querySelector('#orbs'),end=o.getBoundingClientRect().bottom+1,seen=q=>{const e=document.querySelector(q);return!!e&&e.offsetHeight>0},wide=q=>[...document.querySelectorAll(q)].some(e=>e.scrollWidth>e.clientWidth+1);
   parent.postMessage({view:location.pathname.split('/')[1],page:document.querySelector('#page').className,attr:seen('#attr'),pool:seen('#pool p'),weak:seen('#weak'),orbs:document.querySelectorAll('.orb').length,say:seen('#say'),
     out:[...o.querySelectorAll('*')].filter(e=>e.offsetHeight&&e.getBoundingClientRect().bottom>end).map(e=>e.id||e.className||e.tagName),wide:wide('#attr')||wide('#pool p')||wide('#row'),
-    lights:[...document.querySelectorAll('#attr p')].map(p=>[p.className,p.textContent,getComputedStyle(p.querySelector('b')).color]),high:o.offsetHeight},'*')},1500,40)</script>'''
+    lights:[...document.querySelectorAll('#attr p')].map(p=>[p.className,p.textContent,getComputedStyle(p.querySelector('b')).color]),high:o.offsetHeight,below:Math.round(Math.max(...[...document.querySelectorAll('#page>*')].map(e=>e.getBoundingClientRect().bottom))-innerHeight),
+    line:document.querySelector('#say').textContent,...look_at_tour()},'*')},1500,40);
+  function look_at_tour(){const t=[...document.querySelectorAll('#tour section')],r=t.map(e=>e.getBoundingClientRect()),before=t.length;
+    const x={cards:before,cut:t.filter(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1).map(e=>e.textContent),aside:r.filter(b=>b.left<0||b.right>innerWidth+1).length,
+      over:r.some((a,i)=>r.some((b,j)=>j>i&&a.left<b.right-2&&b.left<a.right-2&&a.top<b.bottom-2&&b.top<a.bottom-2))};
+    if(before){document.querySelector('#tour [data-tour]').click();x.after=seen_('#tour section');document.querySelector('#help').click();x.again=document.querySelectorAll('#tour section').length;document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));x.gone=!seen_('#tour section')}
+    return x}
+  function seen_(q){const e=document.querySelector(q);return!!e&&e.offsetHeight>0}</script>'''
 
 
 def views(warrior, witch):
@@ -24,7 +31,9 @@ def views(warrior, witch):
     calm = dict(calm, session=here(calm, True), lights=lights); act = dict(act, session=here(act, True))
     says = dict(at=now, text='Two points wait for you, the next one is a big one. Then the belt.')
     return dict(coach=(dict(calm, said=says), 1280, 720), calm=(calm, 1280, 720), big=(dict(calm, jobs=[dict(key='points', kind='fix', a='2 points to spend', b='', icon=None, where='look'), *calm['jobs']]), 1280, 720),
-                act=(act, 1280, 720), actcoach=(dict(act, said=says), 1280, 720), spirit=(dict(calm, said=says, spirit=dict(total=142, reserved=100, spare=42)), 1280, 720), unknown=(dict(calm, lights=[]), 1280, 720), phone=(calm, 390, 844))
+                act=(act, 1280, 720), actcoach=(dict(act, said=says), 1280, 720), spirit=(dict(calm, said=says, spirit=dict(total=142, reserved=100, spare=42)), 1280, 720), unknown=(dict(calm, lights=[]), 1280, 720), phone=(calm, 390, 844),
+                tour=(dict(act, tour=True), 1280, 720), tourwindow=(dict(calm, tour=True), 946, 503), tourphone=(dict(calm, tour=True, said=says), 390, 844),
+                twice=(dict(calm, heads=[dict(key='x', a=calm['jobs'][0]['a'], b='The same again')]), 1280, 720))
 
 
 @pytest.fixture(scope='module')
@@ -74,3 +83,18 @@ def test_without_known_attributes_the_row_is_not_there(seen): assert not seen['u
 def test_the_colours_say_what_the_numbers_mean(seen):
     red, yellow, green = seen['calm']['lights']
     assert red[:2] == ['up', 'Str212\u221213'] and yellow[:2] == ['ok', 'Dex101+3'] and green[:2] == ['well', 'Int88+57'] and len({red[2], yellow[2], green[2]}) == 3
+
+@pytest.mark.parametrize('view', ['tour', 'tourwindow', 'tourphone'])
+def test_the_first_look_explains_the_page_and_goes_away(seen, view):
+    x = seen[view]
+    assert x['cards'] == 4 and not x['cut'] and not x['aside'] and not x['over'], x
+    assert not x['after'] and x['again'] == 4 and x['gone'], 'a click ends it, the "?" brings it back, Escape ends it too'
+
+
+def test_the_first_look_comes_only_once(seen): assert seen['calm']['cards'] == 0
+
+
+def test_a_heads_up_does_not_repeat_the_list(seen): assert 'The same again' not in seen['twice']['line']
+
+
+def test_the_whole_page_fits_on_a_screen(seen): assert {v: x['below'] for v, x in seen.items() if 'phone' not in v and x['below'] > 0} == {}, 'nobody scrolls on a TV'
