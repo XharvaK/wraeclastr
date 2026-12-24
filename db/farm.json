@@ -9,6 +9,6 @@
   {"id": "breach", "a": "Keep the wombgifts from Breaches", "b": "The Genesis Tree can turn them into {item}: {price} Exalted", "items": {"Reaver Catalyst": 30, "Sibilant Catalyst": 30, "Xoph's Catalyst": 30}, "source": "wiki: Reaver Catalyst (from a Lavish Wombgift). Maxroll: Breach guide, updated for 1.0", "date": "2026-12-15"},
   {"id": "essence", "a": "Free every monster frozen in essence", "b": "{item}: {price} Exalted. An Abyss next to it adds one more", "items": {"Essence of Abrasion": 40, "Essence of the Body": 40}, "source": "wiki: Essence of Abrasion. Maxroll: Abyss guide, updated for 1.0", "date": "2026-12-15"},
   {"id": "spirits", "a": "Kill the monsters a spirit has possessed", "b": "They can drop idols. {item}: {price} Exalted", "items": {"Ox Idol": 35, "Primate Idol": 35}, "source": "wiki: Ox Idol, Primate Idol", "date": "2026-12-15"},
-  {"id": "logbook", "a": "Do the Expeditions in your maps", "b": "They can drop an {item}: {price} Exalted", "items": {"Expedition Logbook": 78}, "source": "wiki: Expedition Logbook", "date": "2026-09-21"}
+  {"id": "logbook", "a": "Do the Expeditions in your maps", "b": "They can drop an {item}: {price} Exalted", "items": {"Expedition Logbook": 78}, "source": "wiki: Expedition, edited on the day of 1.0", "date": "2026-12-11"}
  ]
 }

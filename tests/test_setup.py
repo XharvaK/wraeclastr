@@ -86,7 +86,7 @@ def test_the_quick_way_asks_only_what_nobody_can_guess(data, tmp_path):
     import core
     said = play.answers('sorceress', str(tmp_path)); all_ = json.loads((tmp_path / 'said.json').read_text(encoding='utf-8'))
     keep = ('strict', 'name', 'coach', 'input', 'pob_folder', 'pob_answers', 'log', 'filters', 'character', 'profile_fits', 'look')
-    (tmp_path / 'said.json').write_text(json.dumps({**{k: all_[k] for k in keep if k in all_}, 'quick': True, 'display': 'phone', 'phone': True, 'extras': False}), encoding='utf-8')
+    (tmp_path / 'said.json').write_text(json.dumps({**{k: all_[k] for k in keep if k in all_}, 'quick': True, 'display': 'phone', 'phone': True, 'loot_filter': False, 'wiki': False}), encoding='utf-8')
     r = subprocess.run([sys.executable, os.path.join(ROOT, 'setup.py'), '--go-on', '--answers', said], capture_output=True, text=True, encoding='utf-8', env=dict(os.environ, WRAECLASTR_PLAYER=str(tmp_path / 'player'), PYTHONUTF8='1'), timeout=240)
     out = r.stdout + r.stderr; assert r.returncode == 0, out
     steps = [out.index(f'Step {n} of 4: ') for n in (1, 2, 3, 4)]; assert steps == sorted(steps) and '---' not in out and out.index('All set, Sam') > steps[-1], out

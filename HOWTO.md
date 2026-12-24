@@ -21,9 +21,10 @@ acts in it (https://www.pathofexile.com/developer/docs). So:
 - **Where it shows** is `[display] mode`: `full` (full screen on a monitor that is not the main one), `window` (960 by 540, at the lower right, put behind all other windows), `phone`, `none`. It never goes full
   screen on the main monitor and gives the focus back when opening took it.
 - **On a phone:** `[display] phone = true` and a `secret`, both from `coach.py setup display`. `coach.py display --link` prints the link and a picture to scan. Only then the server listens in the home network. Without the
-  secret in the link nobody gets an answer. The link is not encrypted, so it is for home only. A phone can put lines away, search the market and open trade links, but it cannot start or stop programs.
+  secret in the link nobody gets an answer. The link is not encrypted, so it is for home only. A phone can put lines away, search the market, update the loot filter and open trade links, but it cannot start or stop programs.
 - **The first look:** a new player sees the page explained once, on the page itself. It goes with "Got it", with Escape or after four minutes, and the "?" next to the clock brings it back. For everybody again: delete `player/auto/welcome.json`.
-- **A click on a line** in the lists puts it away for a while, a second click keeps it.
+- **A click on a line** in the lists puts it away for 12 hours, a second click keeps it. A heads-up that was put away can be kept for some seconds. A click on the second suggestion shows that one on the tree, the button in the corner makes the tree bigger.
+- Everything on it can be reached with Tab and Enter. The arrows next to the act are only there when the game's log cannot be read.
 - After a change in the code run `coach.py display` again: the new server takes over the port, the open window stays and loads itself again.
 - It ends four minutes after nobody looks at it any more. With `phone` or `none` it stays as long as the game runs.
 - What it shows comes from `plan.json` and `auto/` in the folder of the character. A typo in `plan.json` keeps the last good version and says so.
@@ -166,10 +167,11 @@ Areas far above the character's level belong to another character and do not cou
 - `coach.py db` is the reference database, made by `coach.py update` from Path of Building: passives with the names of every class, gems, supports, bases, uniques, areas.
 - `coach.py wiki` searches the offline copy of the PoE 2 wiki. `--update` fetches what changed. Look at the mark on every result: `unverified_pre_1_0` may be out of date.
 - `coach.py prices` asks poe.ninja once an hour at most. `coach.py farm` says what is worth picking up at the player's level, from `db/farm.json`.
+  That file comes with Wraeclastr, so nobody edits it. What a coach finds goes in `player/farm.json`, in the same shape. The same `id` takes the place of a tip, `{"id": "...", "off": true}` takes it out.
 
 ## 9. After a patch
 
-The steps for the coach are in `AGENTS.md`, section 4, "Patch day". This is how `coach.py patch` works.
+The steps for the coach are under "Patch day" in the rules, and `coach.py patch` always says the next one. This is how `coach.py patch` works.
 
 - **It notices a patch** at the start of a chat, and when the watcher reads the game's log anyway. Steam: the build number in `steamapps/appmanifest_2694490.acf`,
   the same file in Windows and Linux. Without Steam: the line "There has been a patch that you need to update to" in the log, which only comes while the game is open.
@@ -181,7 +183,7 @@ The steps for the coach are in `AGENTS.md`, section 4, "Patch day". This is how 
 - **`--update`** goes on where something fails and says so. It fetches Path of Building only when the copy is setup's own (`data/PathOfBuilding`) and `[pob] update` in
   `player/settings.toml` says yes. The hidden one steps aside for that, and login and saved builds move along unopened. The download is about 500 MB, so it waits
   while the game runs.
-- **`--check`**: one fresh import, the engine, the market's list of base types against the names in the loot filter, one market search. With the market hunt switched off
+- **`--check`**: one fresh import, the engine, the market's list of base types against the names in the loot filter (NeverSink's newest one is fetched for that), one market search. With the market hunt switched off
   the last two are left out. The first check has no older list to compare with, so it only names what looks odd.
 - **"Data is older than the game"**: the installed Path of Building came out before the patch. `start` looks for a new one every three hours at most. When it is there, every
   character is counted again with the same import as before. More than 3% in damage, survival, Life or Energy Shield, or any change in Spirit or an Attribute, is worth a second brief.

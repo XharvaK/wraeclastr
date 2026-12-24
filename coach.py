@@ -50,11 +50,12 @@ def main():
     what = sys.argv[1]
     if what not in TOOLS: print(f"There is no command '{what}'. The commands: {', '.join(TOOLS)}"); return 2
     if sys.version_info < (3, 11): print(f'Wraeclastr needs Python 3.11 or newer, this is {sys.version.split()[0]}.'); return 2
+    more = ['--list'] if what == 'characters' else sys.argv[2:]  # that one only shows, "play" is the one that switches
     script = os.path.normpath(os.path.join(ROOT, 'tools', TOOLS[what] + '.py'))
     exe = sys.executable if what == 'setup' else python()
     env = dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONUTF8='1')
-    if os.name != 'nt': os.execve(exe, [exe, script, *sys.argv[2:]], env)  # one process, so whoever stops a watcher really stops it
-    try: return subprocess.call([exe, script, *sys.argv[2:]], env=env)
+    if os.name != 'nt': os.execve(exe, [exe, script, *more], env)  # one process, so whoever stops a watcher really stops it
+    try: return subprocess.call([exe, script, *more], env=env)
     except KeyboardInterrupt: return 130
 
 

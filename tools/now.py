@@ -359,7 +359,7 @@ def heads(c, jobs, play, act, ahead, area, res, busy=False):
         if len(opens) > cap and opens[cap] <= lv and need - play['area'] <= 5 and any(j['key'].startswith('level:') for j in jobs):
             out.append(dict(key=f'head:maps:{cap + 1}', a='Try higher maps', b=f"From area level {need} on gem {cap + 1} should drop, yours are {play['area']}", hunt=None))
     f = read_json(FILTER, None)
-    if f and f.get('key'): out.append(dict(key=f['key'], a=f.get('a') or 'Your item filter can follow your gear', b=f['b'], hunt=None, filter=True))
+    if f and f.get('key'): out.append(dict(key=f['key'], a=f.get('a') or 'Your loot filter can follow your gear', b=f['b'], hunt=None, filter=True))
     tips = farm.tips(farm_area(play), jobs) if act >= core.ENDGAME else []
     out += tips[:1]
     for j in jobs:
@@ -435,7 +435,7 @@ def markdown(s):
     for r in s['routes']:
         L.append(f"- **{r['target']}**, {r['points']} point{'s' if r['points'] != 1 else ''}, done at level {r['level']}, {r['where']}. {r['why']}" + (f". Path of Building says {r['gain']}" if r['gain'] else '') + wasted(r))
         L += [f"  {k}. {st['name']}: {'; '.join(st['stats'])}" for k, st in enumerate(r['steps'], 1)]
-    if not s['routes']: L.append(f'- Nothing planned. `{core.CMD} tree` finds the best notables near. Put the next target in `plan.json`.')
+    if not s['routes']: L.append(f'- Nothing planned. `{core.CMD} tree` finds the best notables near, `{core.CMD} plan next "Name"` puts one on the page.')
     if s['done']: L.append(f"- Already allocated, so remove from the plan: {', '.join(s['done'])}")
     L += ['', '## Skills']
     for k in s['skills']:
@@ -483,16 +483,19 @@ def unseen(mark=True):
     return found, effect, os.path.getmtime(old)
 
 
+def many(n, word): return f"{n} {word}{'s' * (n != 1)}"
+
+
 def standing_now(s, short=False):
     """Where the character is right now, in a few lines. short: without what to do next, a card has it."""
     c, p, x = s['character'], s['session'], s['pool']
     L = [f"NOW: level {c['level']}, {s['act_name']}, " + (f"since {clock(c['logged'])} by the game's log, the server is still behind. " if c['logged'] else f"{c['xp']}% in. ") + ', '.join(totals.said(r, 'shown') for r in s['resistances']) + f". Spirit left {s['spirit']['spare']}"
          + (f". {x['life']} Life, {x['es']} Energy Shield, biggest hit survived: physical {x['physical']}, chaos {facts.hit(x['chaos'])}, elemental {min(x[k] for k in ('fire', 'cold', 'lightning'))}" if x and not x['old'] else '') + '.']
     if p and p['here'] and time.time() - p['last'] < 6 * 3600:
-        L.append(f"PLAYING: in {p['here']['name']} (area level {p['here']['level']}) since {clock(p['here']['since'])}. This session: {p['played'] // 60} minutes, " + (f"{p['maps']} maps, " if s['act'] >= core.ENDGAME else '') + f"{len(p['deaths'])} deaths"
-                 + (f", {p['rate']}% XP an hour, next level in {p['left'] // 60} minutes of play" if p['rate'] else '') + (f". Gems up to level {gamelog.gem_cap(p['area'] or s['area'])} should drop there" if p['area'] or s['area'] else '') + '.')
+        L.append(f"PLAYING: in {p['here']['name']} (area level {p['here']['level']}) since {clock(p['here']['since'])}. This session: {many(p['played'] // 60, 'minute')}, " + (f"{many(p['maps'], 'map')}, " if s['act'] >= core.ENDGAME else '') + many(len(p['deaths']), 'death')
+                 + (f", {p['rate']}% XP an hour, next level in {many(p['left'] // 60, 'minute')} of play" if p['rate'] else '') + (f". Gems up to level {gamelog.gem_cap(p['area'] or s['area'])} should drop there" if p['area'] or s['area'] else '') + '.')
     if short: return '\n'.join(L)
-    if s['routes']: r = s['routes'][0]; L.append(f"NEXT PASSIVE: {r['target']}, {r['points']} points, {r['where']}." + (f" Path of Building says {r['gain']}" if r['gain'] else '') + wasted(r) + ('.' if r['gain'] or wasted(r) else ''))
+    if s['routes']: r = s['routes'][0]; L.append(f"NEXT PASSIVE: {r['target']}, {many(r['points'], 'point')}, {r['where']}." + (f" Path of Building says {r['gain']}" if r['gain'] else '') + wasted(r) + ('.' if r['gain'] or wasted(r) else ''))
     if s['board'] and s['board']['kind'] == 'step': L.append(f"STEP CARD: at {s['board']['n']} of {s['board']['of']}: {s['board']['do']}")
     if s['heads']: L.append(f"HEADS-UP on the page now: {s['heads'][0]['a']}: {s['heads'][0]['b']}")
     return '\n'.join(L + ['TO DO, best first: ' + ('; '.join(s['todo'][:5]) or 'nothing, all is well')])
@@ -508,26 +511,32 @@ def parts(text, names):
     return '\n'.join('## ' + x for x in text.split('\n## ')[1:] if any(x.lower().startswith(h.lower()) for h in want))
 
 
-def report(s, found, effect, since):
-    """The part a coach reads first."""
+def uncounted(s):
+    if not s['uncounted']: return ''
+    return (f"NOT COUNTED: the character makes {', '.join(f'{k} ({v})' for k, v in s['uncounted'].items())}, and the build profile does not know. So nothing that depends on it is measured. In a quiet moment ask the player whether it is there in most "
+            f"fights. If so:  {core.CMD} profile --write  counts it as full. If not: a minus in front of its switch in build.toml keeps it off for good.")
+
+
+def report(s, found, effect, since, short=False):
+    """The part a coach reads first. short: without what is broken and what is for the coach alone, the card and private() have that."""
     L = [f'CHANGED SINCE YOU LAST LOOKED (import of {clock(since)}):'] + [f"  - {e['text']}" for e in found] if found else ['NOTHING NEW since you last looked.']
     if effect: L += ['WHAT IT DID:'] + [f'  - {x}' for x in effect]
+    if short: return '\n'.join(L + ([f"  - {s['plan_error']}"] if s['plan_error'] else []))
     if s['traps'] or s['tight'] or s['plan_error']: L += ['TRAPS:'] + [f'  - {x}' for x in ([s['plan_error']] if s['plan_error'] else []) + s['traps'] + s['tight']]
-    if s['uncounted']: L.append(f"NOT COUNTED: the character makes {', '.join(f'{k} ({v})' for k, v in s['uncounted'].items())}, and the build profile does not know. So nothing that depends on it is measured.  {core.CMD} profile --write  counts it as full, "
-                                f"a minus in front of the switch in build.toml keeps it off for good.")
+    if s['uncounted']: L.append(uncounted(s))
     old = [f'  - "{g}", since {clock(at)}' for g, at in s['goals'] if time.time() - at > 2 * 3600]
-    if old: L += ['GOALS THAT HAVE STOOD FOR HOURS. Done, dropped or still right? Give one that can be finished in this session (goals in plan.json):'] + old
+    if old: L += [f'GOALS THAT HAVE STOOD FOR HOURS. Done, dropped or still right? Give one that can be finished in this session ({core.CMD} plan done "..."  and  plan goal "..."):'] + old
     return '\n'.join(L)
 
 
 def ring(s, news, wrong):
     """Text for the coach when something needs the player."""
     return '\n'.join(['SOMETHING NEEDS THE PLAYER:'] + [f'  - {x}' for x in wrong] + [report(s, *news), standing_now(s), '',
-        f'{core.name()} is playing. Send ONE short message, under 40 words, in the tone of AGENTS.md: what is wrong and the one thing that fixes it. No recap, no list. Put the same\n'
-        f'thought in "say" in {core.shown(core.PLAN)} (under 90 characters) and correct anything there that is no longer true. For more: {core.CMD} now --show gear (or road, skills, all).'])
+        f'{core.name()} is playing. Send ONE short message, under 40 words, warm and plain: what is wrong and the one thing that fixes it. No recap, no list. Put the\n'
+        f'same thought on the page, under 90 characters:  {core.CMD} plan say "..."  and look with  {core.CMD} plan  whether the rest there still holds. For more: {core.CMD} now --show gear (or road, skills, all).'])
 
 
-AGAIN = f'Last step, every time: start  {core.CMD} now --watch  again as a background command that wakes you when it ends (AGENTS.md, "Speak up by yourself").'
+AGAIN = f'Last step, every time: start  {core.CMD} now --watch  again as a background command that wakes you when it ends.'
 PATIENCE = 420  # seconds something may stay broken before a coach is woken: it may be in work already, and a new point is often spent at once
 
 
@@ -576,6 +585,20 @@ def watch():
     print('Nothing happened for 12 hours. End your turn without writing a message.')
 
 
+OLD = 20  # minutes from which the age of an import is worth a word
+
+
+def private(s, trouble):
+    """What only the coach needs, in one block with a name, so that nobody reads it out to the player."""
+    age = round((time.time() - s['import_time']) / 60); state = s['auto']['state']; by_hand = state == 'manual'; L = []
+    if age >= OLD or state in ('login', 'signing', 'error', 'off'):
+        L.append(f"The import is {many(age, 'minute')} old." + (f" Note: {s['note']}." if s['note'] else '') + (' Ask for a new one only when gear, a gem or a level changed since.' if by_hand else '') + (' ' + sync.advice(s['auto'])).rstrip())
+    if trouble: L.append(f'The numbers could not be worked out: {trouble}')
+    if s['uncounted']: L.append(uncounted(s))
+    if not s['coach']: L.append(f'Your watcher is not running. {AGAIN}')
+    return 'NOTES FOR YOU, never read them out:\n' + '\n'.join(f'  - {x}' for x in L) if L else ''
+
+
 def main(argv=None):
     core.utf8()
     ap = argparse.ArgumentParser(prog='coach.py now', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -590,13 +613,12 @@ def main(argv=None):
         return print(ring(*found) if found else 'NOTHING TO SAY. Nothing is broken and no point stands unspent. End your turn now and do not write a message.')
     if not a.peek: sync.import_now()
     imports.save(); trouble = count_again(); s = refresh()
-    print(report(s, *unseen(mark=not a.peek))); print(standing_now(s, a.card))
-    if a.card: import card; print('\n' + card.standing(s) + '\n')
-    age = (time.time() - s['import_time']) / 60
-    print(f'The import is {round(age)} minutes old.' + (f" Note: {s['note']}." if s['note'] else '') + (' ' + sync.advice(s['auto'])).rstrip())
+    print(report(s, *unseen(mark=not a.peek), short=a.card)); print(standing_now(s, a.card))
+    if a.card: import card; return print('\n' + '\n\n'.join(filter(None, [card.standing(s), private(s, trouble)])))
+    print(f"The import is {many(round((time.time() - s['import_time']) / 60), 'minute')} old." + (f" Note: {s['note']}." if s['note'] else '') + (' ' + sync.advice(s['auto'])).rstrip())
     if trouble: print(f'The numbers could not be worked out: {trouble}')
     if not s['coach']: print(f'Your watcher is not running. {AGAIN}')
-    if not a.card: print('\n' + parts(markdown(s), a.show.split(',')) if a.show else f"For more: --show {', '.join(PARTS)} or all.")
+    print('\n' + parts(markdown(s), a.show.split(',')) if a.show else f"For more: --show {', '.join(PARTS)} or all.")
 
 
 if __name__ == '__main__': main()

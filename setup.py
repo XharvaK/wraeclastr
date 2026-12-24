@@ -25,7 +25,7 @@ say = core.say
 answers = None  # {} when somebody answered beforehand
 first = False   # nothing was ever set up here
 quick = False   # only what nobody can guess, the rest as most people have it
-NEEDED = {'name', 'coach', 'input', 'download_pob', 'pob_folder', 'pob_update', 'log_path', 'this_character', 'character', 'login', 'fetch', 'draft_again', 'profile_fits', 'change', 'new_value', 'extras', 'phone', 'look'}  # asked in the quick way too
+NEEDED = {'name', 'coach', 'input', 'pob_folder', 'log_path', 'this_character', 'character', 'fetch', 'draft_again', 'profile_fits', 'change', 'new_value', 'loot_filter', 'wiki', 'phone', 'look'}  # asked in the quick way too
 STAGES = (('You', ('packages', 'you')), ('Path of Building and the game', ('pob', 'game', 'data')), ('Your character', ('character',)), ('The page and the extras', ('display', 'sync', 'market', 'filter', 'wiki')))
 stage = 0
 
@@ -141,10 +141,12 @@ def you(s):
         s['you']['time_zone'] = ask('time_zone', 'Your time zone, like Europe/Paris?', zone or finder.time_zone(), real)
 
 
+FROM = 'free, about 500 MB from its makers, github.com/PathOfBuildingCommunity'
+
+
 def get_pob():
     """The official portable version. Returns its folder."""
-    d = fetch_pob.newest()
-    if not yes('download_pob', f"Download Path of Building {d['version']} from github.com/PathOfBuildingCommunity, {size(d['size'])}?", answers is None): raise Later(f'Then please install it yourself from {fetch_pob.PAGE} and run setup again.')
+    d = fetch_pob.newest(); say(f"Path of Building {d['version']}, {size(d['size'])}.")
     return fetch_pob.exchange(fetch_pob.download(d, say))
 
 
@@ -155,9 +157,9 @@ def pob(s):
     given = (answers or {}).get('pob_folder')
     if given: folder = given
     elif found:
-        options = {**{p: f"{p}, version {version(p)}" for p in found}, 'other': 'another folder', **({'fetch': 'download a fresh one, only for Wraeclastr'} if core.WINDOWS and finder.MINE not in found else {})}
+        options = {**{p: f"{p}, version {version(p)}" for p in found}, 'other': 'another folder', **({'fetch': f'download a fresh one, only for Wraeclastr ({FROM})'} if core.WINDOWS and finder.MINE not in found else {})}
         folder = choose('pob', 'I found it here. Which one should I use?', options, found[0])
-    elif core.WINDOWS: folder = choose('pob', 'I did not find it on this PC.', {'fetch': 'download it for me', 'other': 'I have it, I will tell you where'}, 'fetch', True)
+    elif core.WINDOWS: folder = choose('pob', 'I did not find it on this PC.', {'fetch': f'download it for me ({FROM})', 'other': 'I have it, or I get it myself: I will tell you where'}, 'fetch', True)
     else:
         if not finder.pob_command(): raise Later(f'On Linux Path of Building runs with "rusty-path-of-building". Install it first, for example:\n    flatpak install flathub {finder.FLATPAK}\nor the package rusty-path-of-building of your distribution (only that one can import by itself). Open Path of Building for PoE 2 once, it fetches its own files, then run setup again.')
         folder = choose('pob', 'The program is here, but it has not fetched its files yet. Open Path of Building for PoE 2 once and close it, then run setup again. Or:', {'other': 'tell me the folder with Launch.lua'}, 'other', True)
@@ -169,7 +171,7 @@ def pob(s):
     if core.WINDOWS and not command: say('There are only files in that folder and no program. That is enough to calculate. To import, use your own Path of Building and tell me about its file in player/settings.toml, [pob] answers.')
     s['pob']['start'] = [] if core.WINDOWS else command
     say(f'Using {folder}, version {version(folder)}.')
-    if fetch_pob.is_ours(folder) and not s['pob']['update']:  # asked once, player/settings.toml remembers it
+    if fetch_pob.is_ours(folder) and not s['pob']['update'] and not quick:  # asked once, player/settings.toml remembers it. In the quick way the coach asks on the first patch day
         s['pob']['update'] = 'yes' if yes('pob_update', 'That copy belongs to Wraeclastr. When the game gets a patch, may the coach fetch the new version by itself (about 500 MB)?', True) else 'no'
 
 
@@ -196,7 +198,7 @@ def game(s):
     s['game']['log'] = pick_path('log', "May I read the game's log? I found:", finder.logs(), s['game']['log'], os.path.isfile)
     if quick: say(f"The log is at {s['game']['log']}." if s['game']['log'] else f'I did not find it. Without it the coach goes by your level. Later:  {core.CMD} setup game')
     elif not s['game']['log']: say('Fine. Then the coach goes by your level and does not see areas and deaths.')
-    s['game']['filters'] = pick_path('filters', 'The folder for item filters:', finder.filter_folders(), s['game']['filters'], os.path.isdir)
+    s['game']['filters'] = pick_path('filters', 'The folder for loot filters:', finder.filter_folders(), s['game']['filters'], os.path.isdir)
 
 
 def data(s):
@@ -244,10 +246,10 @@ def who(s, start):
     """The name of the character to coach, picked by the player from what Path of Building got from the game's server. Never a guess.
     start() brings Path of Building up in the background and says '' or why it cannot."""
     import login
-    path = core.answers(); kind, seen = in_file(path); now = core.character(); wish = (answers or {}).get('character'); again = f"Go on later with:  {core.CMD.replace('coach.py', 'setup.py')} character"
+    path = core.answers(); kind, seen = in_file(path); now = core.character(); wish = (answers or {}).get('character'); again = f'Go on later with:  {core.CMD} setup character'
     if kind == 'one' and (wish == seen['name'] or not wish and yes('this_character', f"The last import in Path of Building is {about(seen)}. Is that the one?", seen['name'] == now or not now)): return seen['name']
     if kind != 'list':
-        why = start() or login.characters(say, lambda: yes('login', 'Open it now?'))
+        why = start() or login.characters(say, lambda: True)  # "Go ahead?" was about that too
         if why:
             before = core.read_json(path, None)
 
@@ -273,7 +275,7 @@ def bring(s):
 
         def start():
             if not said:
-                say('\nPath of Building asks the server of the game for your characters. It does that in the background, you will not see a window of it.')
+                say('\nPath of Building asks the server of the game for your characters. It does that in the background, you will not see a window of it. The first time the website of the game opens in your browser: you log in there, and nobody here sees it.')
                 said.append(yes('fetch', 'Go ahead?'))
             if not said[0]: return 'you want it that way'
             why = service()
@@ -282,10 +284,10 @@ def bring(s):
             return service()
         name = who(s, start)
         if not imports.why_not_usable(path, name): return name
-        say(f'\nNow {name}, with everything it wears and has learned.')
+        say(f'\nNow {name}, with gear, skills and passives.')
         why = start() or sync.import_of(name)
     if why and not by_hand('Path of Building needs a login first' if why == 'login' else why, f'{LOG_IN}\n  3. Choose {name} from the list and click "Passive Tree and Jewels".', f'Waiting for {name}...', lambda: not imports.why_not_usable(path, name)) or imports.why_not_usable(path, name):
-        raise Later(f"{name} was not imported yet: {imports.why_not_usable(path, name)}. Go on later with:  {core.CMD.replace('coach.py', 'setup.py')} character")
+        raise Later(f"{name} was not imported yet: {imports.why_not_usable(path, name)}. Go on later with:  {core.CMD} setup character")
     return name
 
 
@@ -294,16 +296,16 @@ def character_part(s):
     if not s['pob']['folder'] or not os.path.exists(core.DB): raise Later('That needs Path of Building and the database first.')
     import acts, character, draft, gamelog, imports, now, roster, totals
     name = bring(s); path = core.answers()
-    c = character.load(path); say(f"\nThat is {name}, level {c['level']} {character.ascendancy_of(c) or character.class_of(c)}. I look at what it wears and does.")
+    c = character.load(path); say(f"\nThat is {name}, level {c['level']} {character.ascendancy_of(c) or character.class_of(c)}. One look at the gear and the skills...")
     session = gamelog.session(); act = acts.current({}, c, session['stays'] if session else ()); was = core.character(); roster.take(name)
     old = core.profile() if core.character() else None
     if old and was != name: say('I know this character from before, with its notes and its build profile.')
     new, why = draft.draft(path, act); mine = new['fight']['switches']
     if old:
-        if not yes('draft_again', 'There is a build profile already. Draft it again from what the character wears now? What you set by hand stays.', False): new, mine = draft.refresh(old, path, act), None
+        if not yes('draft_again', 'There is a build profile already. Draft it again from the gear and skills of now? What you set by hand stays.', False): new, mine = draft.refresh(old, path, act), None
         else: new = draft.merge(old, new, core.read_json(draft.DRAFTED, {}).get('switches'))
     b = new['build']; why = dict(why)
-    say(f"\nThis is how I read your build:\n  It is        {b['summary']}\n  Act          {acts.act_name(act)}")
+    say(f"\nThis is how I read your build:\n  Build        {b['summary']}\n  Act          {acts.act_name(act)}")
     while True:
         rows = {'style': ('Fights', b['style']), 'main_skills': ('Main skills', b['main_skills']), 'weapon': ('Weapon', b['weapon']), 'offhand': ('Offhand', b['offhand']), 'defences': ('Armour kinds', b['defences']), 'damage': ('Damage types', b['damage'])}
         for t, v in rows.values(): say(f"  {t + ' ' * (13 - len(t))}{', '.join(v) or 'none'}")
@@ -372,10 +374,10 @@ def filter_part(s):
     title('Loot filter', 'filter')
     import loot_filter
     if not core.ready(): raise Later('That needs a character first.')
-    if not s['game']['filters']: return say('No folder for item filters, so there is nothing to do.')
+    if not s['game']['filters']: return say('No folder for loot filters, so there is nothing to do.')
     here = all(os.path.exists(os.path.join(loot_filter.STORE, loot_filter.file_of(k))) for k in range(len(loot_filter.VERSIONS)))
     if not here:
-        if quick and not extras(): return
+        if quick and not yes('loot_filter', f"\nA loot filter that follows {core.character()}? It builds on NeverSink's (free, github.com/NeverSinkDev, 2 MB) and is one new file in the game's folder, yours stay as they are."): return say(f'Fine. Later:  {core.CMD} setup filter')
         if not yes('download_filter', "Your loot filter builds on NeverSink's (free, MIT licence). Download it from github.com/NeverSinkDev, about 2 MB?", answers is None): return say(f'Fine. Later:  {core.CMD} filter --get')
         try: loot_filter.get(say)
         except (OSError, ValueError) as e: raise Later(f'That did not work ({e}). Try again later:  {core.CMD} filter --get') from None
@@ -383,17 +385,10 @@ def filter_part(s):
         loot_filter.install(); say(f'In the game: Options, Game, Item Filter, then choose "{loot_filter.title()}".')
 
 
-@functools.lru_cache(None)
-def extras():
-    """One question for both downloads that are worth having."""
-    import wiki
-    return yes('extras', f"\nTwo extras worth having: NeverSink's loot filter, fitted to your character (github.com/NeverSinkDev, 2 MB, one new file in the game's folder for filters, yours stay as they are), and an offline copy of the wiki, so that the coach looks things up instead of guessing (poe2wiki.net, {wiki.ABOUT_MB} MB, {wiki.ABOUT_MINUTES} minutes in the background).\nGet both?", True)
-
-
 def wiki_part(s):
     title('Wiki', 'wiki')
     import wiki
-    if quick and not wiki.complete() and not extras(): return say(f'Fine. Later:  {core.CMD} setup filter wiki')
+    if quick and not wiki.complete() and not yes('wiki', f'\nAn offline copy of the wiki, so that the coach looks things up instead of guessing? {wiki.ABOUT_MB} MB from poe2wiki.net, about {wiki.ABOUT_MINUTES} minutes in the background while you play.'): return say(f'Fine. Later:  {core.CMD} setup wiki')
     if wiki.complete(): return None if quick else say(f'The copy is there. Only what changed:  {core.CMD} wiki --update')
     if not quick: say(f'An offline copy of the PoE 2 wiki lets the coach look things up without guessing. www.poe2wiki.net, about {wiki.ABOUT_PAGES} pages, {wiki.ABOUT_MB} MB. It takes about {wiki.ABOUT_MINUTES} minutes, because I ask slowly, and it runs in the background.')
     if not yes('download_wiki', 'Get it now?', answers is None): return say(f'Fine. Later:  {core.CMD} wiki --download')
@@ -406,7 +401,7 @@ def wiki_part(s):
 def coach_part(s):
     title('Ready', 'coach')
     if not core.ready(): return say(f'Your settings are saved. The coach still needs a character:  {core.CMD} setup character')
-    how = {'claude-code': 'Start Claude Code in this folder (the desktop app, or "claude" in a terminal)', 'codex': 'Start Codex in this folder', 'gemini': 'Start "gemini" in this folder', 'antigravity': 'Open this folder in Antigravity', 'other': 'Open this folder with your assistant, tell it to read AGENTS.md'}
+    how = {'claude-code': 'Open this folder in Claude Code (the desktop app, or "claude" in a terminal)', 'codex': 'Open this folder in Codex (the app, or "codex" in a terminal)', 'gemini': 'Open a terminal in this folder, type "gemini"', 'antigravity': 'Open this folder in Antigravity', 'other': 'Open this folder with your assistant, tell it to read AGENTS.md'}  # on every one of them "and say hi" follows
     say('\n\n' + colour(f'All set, {core.name()}. Now you play:', '1;33') + f"""
 
   1. Start Path of Exile 2.

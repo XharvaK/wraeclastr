@@ -193,7 +193,7 @@ def which(wish, there):
 def main(argv=None):
     core.utf8()
     ap = argparse.ArgumentParser(prog='coach.py play', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('name', nargs='*'); wish = ' '.join(ap.parse_args(argv).name)
+    ap.add_argument('name', nargs='*'); ap.add_argument('--list', action='store_true', help='only show who is there'); a = ap.parse_args(argv); wish = '' if a.list else ' '.join(a.name)
     now, there = current(), everybody()
     if not there: raise SystemExit(core.NOT_READY)
     name = which(wish, there) if wish else None

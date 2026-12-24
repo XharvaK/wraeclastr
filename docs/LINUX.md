@@ -11,4 +11,5 @@
 This part is written from documentation and tried on GitHub's computers, not yet on a real PC with the game.
 
 If you are the first one, these five things are worth a look, in this order: does setup find the game's log (it changes while you play), does the login in your browser work (`coach.py login`), does the import come by itself after that,
-does an import by hand reach the page, and does the page open where you want it. `player/auto/display.log` and `player/auto/timer.log` say what happened. Neither holds your login.
+does an import by hand reach the page, and does the page open where you want it.
+In Windows the page gives the focus back to the game when it opens. In Linux nobody has tried that, so open the page before the game (`./page.sh`), or use it on your phone. `player/auto/display.log` and `player/auto/timer.log` say what happened. Neither holds your login.

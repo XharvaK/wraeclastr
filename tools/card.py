@@ -19,7 +19,7 @@ import argparse, collections, difflib, hashlib, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import acts, character, core, engine, facts, gear, imports, now, pretend, reference, slots, totals, tree_scan, worth  # noqa: E402
+import acts, character, core, engine, facts, gamelog, gear, imports, now, pretend, reference, slots, totals, tree_scan, worth  # noqa: E402
 
 FILE = core.Mine('auto', 'cards.json')
 REACH = 8       # points: further away than that nobody compares notables
@@ -50,7 +50,7 @@ class Hero:
     def stamp(self):
         """Changes with everything a card depends on."""
         code = hashlib.md5()
-        for n in ('engine.py', 'engine.lua', 'synergy.lua', 'tree_scan.py'):
+        for n in ('card.py', 'facts.py', 'engine.py', 'engine.lua', 'synergy.lua', 'tree_scan.py'):
             with open(os.path.join(HERE, n), 'rb') as f: code.update(f.read())
         profile = {**self.profile, 'build': {k: v for k, v in self.profile['build'].items() if k != 'rejected'}}  # that decides what is said, not what is measured
         said = [imports.body(self.source), self.act, self.ahead, profile, self.main, core.pob_version(), code.hexdigest()]
@@ -63,6 +63,14 @@ class Hero:
         new = json.loads(json.dumps(make())); new_file = core.read_json(FILE, {}); new_file = new_file if new_file.get('for') == at else old  # another card may have been made meanwhile
         new_file['at'][key] = new; core.write_json(FILE, new_file)
         return new
+
+    def drops(self):
+        """The highest tier of support gem that drops where somebody of this level plays, or a few areas on. Better ones are for later."""
+        return max((t for t, lv in gamelog.SUPPORT_DROPS.items() if lv <= (self.c.get('level') or 1) + 5), default=1)
+
+    def side(self, weak):
+        """'lightning hits are the weakest side in Act 6': the act belongs to it, because the next one lowers the resistances."""
+        return f"{weak} hits are the weakest side" + (f' in {acts.act_name(self.ahead)}' if self.ahead != self.act else '')
 
     def fits(self): return f"level {self.c.get('level')} {character.ascendancy_of(self.c) or self.cls}, judged for {acts.act_name(self.ahead)}"
 
@@ -148,8 +156,9 @@ def passive(h, name, again=False):
     lines = lines_on(h, [way] + [x['way'] for l in best.values() for x in l]); dead, side, nothing, of = idle(h, way, lines)
     def better(k):  # the first one whose own way is clean
         return next((x for x in best[k] if idle(h, x['way'], lines)[2] < IDLE * max(idle(h, x['way'], lines)[3], 1) and not facts.wasted(x['seen'])), None)
-    rivals = [(better(hurt), hurt, 'damage'), (better(live), live, f'staying alive ({weak} hits are the weakest side)')]
-    gain = facts.told(me['gain'], me['seen'], small=True); place = {k: 1 + sum(k(x) > k(me) for x in others) for k in (hurt, live)}; good = [k for k in (hurt, live) if k(me) >= .3 and place[k] <= 3]
+    safer = better(live)  # fewer hits that land is safety too, but nobody may read it as the cure for the weak side
+    rivals = [(better(hurt), hurt, 'damage'), (safer, live, 'staying alive' + (f' ({h.side(weak)})' if safer and facts.hits(facts.moved(safer['seen']))[weak] >= CLEAR else ''))]
+    gain = facts.told(me['gain'], me['seen'], small=True); place = {k: 1 + sum(k(x) > k(me) for x in others) for k in (hurt, live)}; good = [k for k in (hurt, live) if k(me) >= tree_scan.WORTH_IT and place[k] <= 3]
     worth_it = max(((k(me) / max(k(x), .01), x, what) for x, k, what in rivals if x), key=lambda t: t[0], default=None)
     where = f". {r['where'][0].upper()}{r['where'][1:]}" if r.get('where') and not up else ''
     on, own = tree_scan.on_the_way(way, h.cls), tree_scan.lines(goal, h.cls); foreign = tree_scan.foreign(tree_scan.about(h.c)); open_ = [x for x in dict.fromkeys(on) if facts.judged(*lines[x])[0] == 'unsure' and 'any Attribute' not in x]
@@ -165,12 +174,12 @@ def passive(h, name, again=False):
     show = lambda x: f"{x['name']}, {many(len(x['way']), 'point')}: {', '.join(facts.told(x['gain'], x['seen'])) or 'little'}"
     works = [x for x in dict.fromkeys(on) if facts.judged(*lines[x])[0] == 'works']; true = [w for x in works for w in map(facts.given, ((lines[x][1] or {}).get('line') or {}).get('given') or [])]
     fight = [m[1] for x in works for m in [tree_scan.ONLY.search(x)] if m]
-    return text(title, verdict=verdict,
-                facts=[f"{'All of it' if points > 1 else 'It gives'}: {', '.join(gain[:5]) or 'nothing that can be measured'}. Damage is that of {f['first'] or 'no skill, none deals any'}"]
-                + [f"Better for {what}: {show(x)}" for x, k, what in rivals if x and (k not in good)][:2],
+    told = [f"{'All of it' if points > 1 else 'It gives'}: {', '.join(gain[:5]) or 'nothing that can be measured'}"] + ([f"The keystone says: {'; '.join(own)}"] if key else []) + [f"Better for {what}: {show(x)}" for x, k, what in rivals if x and (k not in good)][:2]
+    if any('% damage' in x for x in told): told[0] += f". Damage is that of {f['first'] or 'no skill, none deals any'}"
+    return text(title, verdict=verdict, facts=told,
                 costs=f"{many(points, 'ascension point' if up else 'point')}{where}",
                 catch=([f"{nothing} of {of} lines do nothing for this character: {'; '.join(dead[:3])}"] if dead else []) + ([f"About something the build does not use: {'; '.join(alien[:2])}"] if alien else []) + ([f"Only for a side skill: {'; '.join(side[:2])}"] if side else []) + ([f"Over the cap and lost: {', '.join(facts.wasted(me['seen']))}"] if facts.wasted(me['seen']) else [])
-                + [f'{x}{facts.best(x)}' for x in works if facts.best(x)][:2] + (['It is counted by itself. A keystone often breaks something else: read every word of it'] if key else []),
+                + [f'{x}{facts.best(x)}' for x in works if facts.best(x)][:2] + (['It is counted by itself. A keystone often breaks something else, so go through its words with the player'] if key else []),
                 true='; '.join(dict.fromkeys(true + fight)) if true or fight else None, unsure=[f'{x}: {facts.judged(*lines[x])[1]}' for x in open_ if x not in alien][:3],
                 next=f"If the player wants it:  {core.CMD} plan next \"{name}\"  puts the way on the page" if not up else None, more=f'{core.CMD} tree --lines "{name}"  shows every line' if not up else None)
 
@@ -193,7 +202,7 @@ def ranked(h, skill, again=False, engines=2):
         gems = {n: (tier, re.sub(r'\s+', ' ', d or '').strip()) for n, tier, d in reference.rows("SELECT name, tier, description FROM gems WHERE kind = 'support'")}
         def row(x):
             s = x['seen']; need = x.get('needs') or [0, 0, 0]
-            return dict(name=x['name'], gain=[round(100 * v, 1) for v in s['gain']], told=facts.told(None, dict(s, moved=s['moved'] or {}), 1, True), over=x.get('over'), spirit=s['spirit'], colour=list(totals.SHORT.values())[need.index(max(need))] if any(need) else None,
+            return dict(name=x['name'], gain=[round(100 * v, 1) for v in s['gain']], told=facts.told(None, dict(s, moved=s['moved'] or {}), 1, True), heavy=facts.heavy(s), helps=facts.helps(s), over=x.get('over'), spirit=s['spirit'], colour=list(totals.SHORT.values())[need.index(max(need))] if any(need) else None,
                         open=[facts.condition(o) for o in s.get('open') or []], full=bool(x.get('full')), only=bool(x.get('usage') or x.get('cooldown')), lineage=bool(x.get('lineage')), tier=gems.get(x['name'], (0, ''))[0], text=gems.get(x['name'], (0, ''))[1])
         return dict(now=[row(x) for x in got[0]['map']['s']['now'] or []], new=[row(x) for r in got for x in r['map']['s']['new'] or []], damage=got[0]['stats']['damage'], assumed=got[0]['assumed'])
     return dict(h.kept('supports:' + skill, make, again), free=free)
@@ -201,7 +210,11 @@ def ranked(h, skill, again=False, engines=2):
 
 def plain(x):
     """The gem's own text without what only says which skills it fits."""
-    return ' '.join(s for s in re.split(r'(?<=\.) ', x['text']) if not re.match(r'(?:This Gem )?Cannot (?:be )?Support', s, re.I))
+    said = ' '.join(s for s in re.split(r'(?<=\.) ', x['text']) if not re.match(r'(?:This Gem )?Cannot (?:be )?Support', s, re.I))
+    return re.sub(r'^Supports [^,.]*\. (?=\S)', '', said)
+
+
+def later(x): return f"a tier {x['tier']} gem drops from areas of level {gamelog.SUPPORT_DROPS[x['tier']]} on"
 
 
 def waits(x): return x['only'] or x['full'] or bool(ONLY.search(re.sub(r'^Supports [^,.]*', '', plain(x)))) or bool(x['open'])
@@ -223,33 +236,36 @@ def catches(x):
     if x['lineage']: out.append('A Lineage support: not in the list for an ordinary Uncut Support Gem')
     if x['full']: out.append('It builds up over time, and it is counted as built up already')
     if x['gain'][0] >= CLEAR and x['gain'][3] >= .7 * x['gain'][0]: out.append('Nearly all of that is damage over time: nothing against what dies at once')
+    if x['heavy']: out.append(f"The price for it: {', '.join(x['heavy'])}")
     if x['open']: out.append(f"It counts {' and '.join(dict.fromkeys(x['open']))}, and that is not so here, so it is measured without")
     return out
 
 
 def support(h, skill, name=None, again=False):
     mine = skills_of(h); skill = {k.lower(): k for k in mine}.get(skill.lower())
-    if not skill: raise Unknown(f"The character has no such skill. It uses: {', '.join(mine)}.")
+    if not skill: raise Unknown(f"{core.character()} has no such skill. In use: {', '.join(mine)}.")
     title = f"SUPPORT {name + ' for ' if name else 'for '}{skill} ({h.fits()})"
     known = {n.lower(): n for n, in reference.rows("SELECT name FROM gems WHERE kind = 'support'")}
     if name and name.lower() not in known: raise Unknown(f'There is no support called "{name}".' + close(name, known.values()))
     r = ranked(h, skill, again); into = 'a free socket' if r['free'] or not r['now'] else None; new = sorted(r['new'], key=lambda x: -x['gain'][0])
     place = lambda x: 'in ' + into if into and not x['over'] else f"in place of {x['over']}" if x['over'] else 'in a free socket'
     if not r['damage']: return text(title, verdict='Cannot be measured: this skill deals no damage itself. Go by what the player wants from it, and by the texts of the supports.', more=f'{core.CMD} db supports "{skill}" --max-tier 5')
-    free = [x for x in new if x['name'].lower() not in h.no and x['tier'] and not x['lineage'] and not waits(x) and not room(h, x, r['now']) and x['gain'][0] >= CLEAR]
+    fine = [x for x in new if x['name'].lower() not in h.no and x['tier'] and not x['lineage'] and not waits(x) and not room(h, x, r['now']) and x['gain'][0] >= CLEAR]
+    reach = h.drops(); free = [x for x in fine if x['tier'] <= reach]
     steps, top = [], 0  # the best one of each tier, when it beats all that is easier to get
     for t in range(1, 6):
-        x = next((x for x in free if x['tier'] == t), None)
+        there = [x for x in free if x['tier'] == t]; x = next((x for x in there if not x['heavy'] and x['gain'][0] >= there[0]['gain'][0] - CLEAR), next(iter(there), None))  # nobody halves the area of a slam for nothing
         if x and x['gain'][0] > top + 1: steps.append(x); top = x['gain'][0]
     stem = lambda x: re.sub(r' [IV]+$', '', x['name'])
-    line = lambda x: f"{x['name']} (tier {x['tier']}): {percent(x['gain'][0])} damage {place(x)}" + (f", {', '.join(x['told'][:2])}" if x['told'] else '')
+    line = lambda x: f"{x['name']} (tier {x['tier']}): {percent(x['gain'][0])} damage {place(x)}" + (f", {', '.join(dict.fromkeys(x['heavy'] + x['told'][:2]))}" if x['told'] else '')
     weakest = min(r['now'], key=lambda x: -x['gain'][0], default=None); true = facts.assumed(r['assumed']).replace('Counted as true in a fight: ', '').rstrip('.') or None
     more = f'{core.CMD} card support "{skill}" "Name"  for one of them'
     if not name:
-        cond = [x for x in new if x['name'].lower() not in h.no and x['tier'] and not x['lineage'] and waits(x) and not room(h, x, r['now']) and x['gain'][0] >= max(CLEAR, .8 * top)][:2]
+        cond = [x for x in new if x['name'].lower() not in h.no and 0 < x['tier'] <= reach and not x['lineage'] and waits(x) and not room(h, x, r['now']) and x['gain'][0] >= max(CLEAR, .8 * top)][:2]
         best = steps[-3:][::-1]; also = list({stem(x): x for x in free[::-1] if stem(x) not in {stem(y) for y in best}}.values())[::-1][:5 - len(best)]; also.sort(key=lambda x: -x['gain'][0])
-        return text(title, verdict=f"{steps[-1]['name']} does most, {'when the player has a gem of tier ' + str(steps[-1]['tier']) + '. Otherwise the best one of a lower tier' if len(steps) > 1 else 'a tier ' + str(steps[-1]['tier']) + ' gem'}." if steps else 'Nothing without a catch does clearly more than what is in there now.',
-                    facts=[line(x) for x in best] + ([f"Next best: {'; '.join(x['name'] + ' (tier ' + str(x['tier']) + ') ' + percent(x['gain'][0]) for x in also)}. Each is measured by itself: two together can do more or less"] if also else []) + ([f"The weakest one in it now: {weakest['name']}, worth {-weakest['gain'][0]:.0f}% damage"] if weakest and not r['free'] else []),
+        then = next((x for x in fine if x['tier'] > reach and x['gain'][0] >= top + CLEAR), None); short = lambda x: f"{x['name']} (tier {x['tier']}) {percent(x['gain'][0])}" + (f" but {', '.join(x['heavy'])}" if x['heavy'] else '')
+        return text(title, verdict=f"{steps[-1]['name']} is the best pick, {'when the player has a gem of tier ' + str(steps[-1]['tier']) + '. Otherwise the best one of a lower tier' if len(steps) > 1 else 'a tier ' + str(steps[-1]['tier']) + ' gem'}." if steps else 'Nothing without a catch does clearly more than what is in there now.',
+                    facts=[line(x) for x in best] + ([f"Next best: {'; '.join(map(short, also))}. Each is measured by itself: two together can do more or less"] if also else []) + ([f"For later: {short(then)}, {later(then)}"] if then else []) + ([f"The weakest one in it now: {weakest['name']}, worth {-weakest['gain'][0]:.0f}% damage"] if weakest and not r['free'] else []),
                     catch=[f"{line(x)}. ONLY when this holds: {plain(x)}" for x in cond], true=true,
                     unsure='Only damage is compared. A support for area, speed or safety can be the better choice for this player.', more=more)
     x = next((x for x in r['now'] if x['name'].lower() == name.lower()), None)
@@ -258,15 +274,18 @@ def support(h, skill, name=None, again=False):
         return text(title, verdict=f"It is in there already. {'Keep it.' if x is not weakest or not swap or -x['gain'][0] >= CLEAR and swap['gain'][0] < CLEAR else 'It is the weakest one of this skill.'}", facts=[f"Without it: {percent(x['gain'][0])} damage" + (f", {', '.join(x['told'][:3])}" if x['told'] else '')] + ([f'Better there: {line(swap)}'] if swap and x is weakest else []), more=more)
     x = next((x for x in new if x['name'].lower() == name.lower()), None)
     if not x: return text(title, verdict=f'It does not fit: {known[name.lower()]} cannot support {skill}.', more=more)
-    stop, best = room(h, x, r['now']), next((y for y in free if y['tier'] <= max(x['tier'], 1) and y['name'] != x['name']), None)
+    stop, there = room(h, x, r['now']), [y for y in free if y['tier'] <= max(x['tier'], 1) and y['name'] != x['name']]; best = next((y for y in there if not y['heavy'] and y['gain'][0] >= there[0]['gain'][0] - CLEAR), next(iter(there), None))
+    cut = f"it cuts the damage of {skill} by {-x['gain'][0]:.0f}%"
     if x['name'].lower() in h.no: verdict = 'The player turned this one down before. Do not bring it up again by yourself.'
+    elif x['gain'][0] <= -CLEAR: verdict = f'Skip it: {cut}.' if not x['helps'] else f'Not for damage: {cut}. Only for what else it does, when the player wants that.'
     elif stop: verdict = f"Not yet: {'; '.join(stop)}."
-    elif x['gain'][0] < CLEAR and x['told']: verdict = 'Not for damage. Only for what else it does, when the player wants that.'
-    elif x['gain'][0] < CLEAR: verdict = 'Skip it: it does nothing here that can be measured.' if not x['open'] and not waits(x) else 'Your call: what it does cannot be measured here.'
+    elif x['gain'][0] < CLEAR and x['helps']: verdict = 'Not for damage. Only for what else it does, when the player wants that.'
+    elif x['gain'][0] < CLEAR: verdict = 'Skip it: it does nothing good here that can be measured.' if not x['open'] and not waits(x) else 'Your call: what it does cannot be measured here.'
     elif waits(x): verdict = 'Good only when its condition holds in the fights of this player. Ask, or skip it.'
+    elif x['heavy'] and best and not best['heavy'] and best['gain'][0] >= x['gain'][0] - CLEAR: verdict = f"Rather {best['name']}: as much damage, and it does not cost {', '.join(x['heavy']).lstrip('-')}."
     elif best and best['gain'][0] > 1.25 * x['gain'][0]: verdict = f"Fine, but {best['name']} does more and is as easy to get."
-    else: verdict = 'Put it in.'
-    return text(title, verdict=verdict, facts=[line(x)] + ([f'The best of the same tier or lower: {line(best)}'] if best else []), costs=[f"5 {x['colour']}" if x['colour'] else ''], catch=catches(x) + [f'The gem says: {plain(x)}'], true=true, more=f'{core.CMD} card support "{skill}"  for the best ones')
+    else: verdict = 'Put it in.' if not x['heavy'] else f"Good damage, for a price the player feels: {', '.join(x['heavy'])}. Ask whether that is fine."
+    return text(title, verdict=verdict, facts=[line(x)] + ([f'The best of the same tier or lower: {line(best)}'] if best else []), costs=[f"5 {x['colour']}" if x['colour'] else ''], catch=catches(x) + ([f'Most players have to wait for it: {later(x)}'] if x['tier'] > reach else []) + [f'The gem says: {plain(x)}'], true=true, more=f'{core.CMD} card support "{skill}"  for the best ones')
 
 
 # ---------- an item ----------
@@ -299,7 +318,7 @@ def item(h, slot, lines, base=None, quality=None, level=None, name=None, unique=
     if slot not in gear.SLOTS or slot == 'jewel': raise Unknown(f"The slot has to be one of: {', '.join(s for s in gear.SLOTS if s != 'jewel')}.")
     if not lines: raise Unknown('Type every line of the item in quotes, as it is printed.')
     worth.measure(h.source, h.act, h.ahead); rows = []
-    for s in [slot] + (['second ring'] if slot == 'ring' and slots.worn_in(h.c, 'second ring') else []):
+    for s in ['ring', 'second ring'] if slot == 'ring' else [slot]:  # an empty one too: that is where a ring does most
         it, took = made(h, s, lines, base, quality, level, name, unique); worn = slots.worn_in(h.c, s)
         rows.append(dict(slot=s, it=it, took=took, worn=worn, after=totals.numbers(hunt.put_on(h.c, it, gear.SLOTS[s][0]), h.cls, h.ahead)))
     for r, m in zip(rows, engine.try_on(h.source, h.ahead, [r['it'] for r in rows])): r['m'] = m; r['feel'] = worth.comfort(r['it']) - worth.comfort(r['worn']); r['total'] = worth.total(m['damage'], m['survival']) + r['feel'] if m else 0
@@ -307,20 +326,21 @@ def item(h, slot, lines, base=None, quality=None, level=None, name=None, unique=
     if not m: return text(title, verdict='Path of Building cannot count this item, so judge it by its lines.', next='Is the base right? Give it with --base "Name"')
     had, lv = totals.shortages(h.n), h.c.get('level') or 1
     short = {a: n for a, n in totals.shortages(after).items() if n > had.get(a, 0)}; soon = totals.closes(h.n, after, totals.gem_wants(h.c))
+    falls = [f"{y['element']} drops to {y['real']}%" for x, y in zip(h.n['resistances'], after['resistances']) if y['under'] and y['under'] > x['under'] and y['element'] != 'Chaos']
     holes = [f"{y['element']} drops to {y['real']}%, {y['goal']}% is what {acts.act_name(h.ahead)} asks for" for x, y in zip(h.n['resistances'], after['resistances']) if y['under'] and y['under'] > x['under'] and y['element'] != 'Chaos']
     stop = ([f"it asks for level {totals.asks_level(it)}"] if totals.asks_level(it) > lv else []) + [f'{n} {a} short' for a, n in short.items()] + ([f"{-after['spirit']['spare']} Spirit too much is reserved then, a buff goes off"] if after['spirit']['spare'] < min(0, h.n['spirit']['spare']) else [])
     before = {k: m['now'][k] for k in facts.HITS}; then = {**before, **{k: v[1] for k, v in facts.moved(m['seen']).items() if k in before}}; weak, low = min(before, key=before.get), min(then, key=then.get); side = 100 * (then[low] / max(before[weak], 1) - 1)  # where the character dies first
-    better = r['total'] >= CLEAR; old = slots.name_of(worn) if worn else None
-    if stop and better: verdict = f"STASH IT: better than what is worn, but not yet: {'; '.join(stop)}." if sum(short.values()) > hunt.ONE_NODE or totals.asks_level(it) > lv or not short else f"WEAR IT after one travel passive for the Attribute: {'; '.join(stop)}."
-    elif better and holes and r['total'] < 4 * CLEAR: verdict = 'STASH IT until another piece brings the resistance back.'
-    elif better: verdict = 'WEAR IT.' + (' Then fix the resistance it takes away.' if holes else '')
-    elif side >= 4 * CLEAR and not stop: verdict = f"A REAL CHOICE: in sum {old or 'an empty slot'} is better, but this one helps where the character dies first. Say both sides and ask."
+    better = r['total'] >= CLEAR; much = r['total'] >= 4 * CLEAR; one_node = short and sum(short.values()) <= hunt.ONE_NODE and totals.asks_level(it) <= lv and (much or not falls); mend = ' Then fix the resistance it takes away.' if falls else ''; old = slots.name_of(worn) if worn else None
+    if stop and better: verdict = f"WEAR IT after one travel passive for the Attribute: {'; '.join(stop)}.{mend}" if one_node else f"STASH IT: better than what is worn, but not yet: {'; '.join(stop + falls)}."
+    elif better and holes and not much: verdict = 'STASH IT until another piece brings the resistance back.'
+    elif better: verdict = 'WEAR IT.' + mend
+    elif side >= 4 * CLEAR and not stop: verdict = f"A REAL CHOICE: the weakest side, {weak} hits, gets {side:.0f}% better, and the character dies there first. But {facts.named(falls) if falls else 'in sum ' + (old or 'an empty slot') + ' is better'}. Say both sides and ask."
     elif r['total'] > -CLEAR and worn: verdict = f'KEEP {old}: this one is about the same.'
     else: verdict = f'SELL IT: {old} is better for this character.' if worn else 'SELL IT: it does nothing here.'
     if worn and worn.get('rarity') == 'Unique' and better: holes.append(f'{old} is a unique, worn for what it does. Its special line goes')
     gains = facts.told((m['damage'],), m['seen'], small=True); gone = [[x for x in l if worth.general(x)] for l in worth.oddities(it, worn)[:2]]
     return text(title, verdict=verdict,
-                facts=[f"Against {old or 'nothing in that slot'}: {', '.join(gains[:6]) or 'no difference that can be measured'}. Damage is that of the first main skill"] + ([f"The weakest side {'gets better' if side > 0 else 'gets worse'}: from a {weak} hit of {before[weak]:.0f} to a {low} hit of {then[low]:.0f}, the biggest one survived"] if abs(side) >= CLEAR else []) + ([f"What the numbers leave out: {', '.join((['gains ' + ', '.join(gone[0][:2])] if gone[0] else []) + (['loses ' + ', '.join(gone[1][:2])] if gone[1] else []))}"] if gone[0] or gone[1] else []),
+                facts=[f"Against {old or 'nothing in that slot'}: {', '.join(gains[:8]) or 'no difference that can be measured'}" + (f". Damage is that of {h.main[0] if h.main else 'the first skill'}" if abs(m['damage']) >= 1 else '')] + ([f"The weakest side {'gets better' if side > 0 else 'gets worse'}: from a {weak} hit of {before[weak]:.0f} to a {low} hit of {then[low]:.0f}, the biggest one survived"] if abs(side) >= CLEAR else []) + ([f"What the numbers leave out: {', '.join((['gains ' + ', '.join(gone[0][:2])] if gone[0] else []) + (['loses ' + ', '.join(gone[1][:2])] if gone[1] else []))}"] if gone[0] or gone[1] else []),
                 catch=holes + [f'{n} {a} short for the next gem level' for a, n in soon.items() if a not in short],
                 true='; '.join(r['took']) or None, unsure=[f"Path of Building cannot read, so not counted: {'; '.join(m['unread'][:3])}"] if m['unread'] else [],
                 next='What it would bring on the market is not known here, only what it does for this character.' if verdict.startswith('SELL') else None)
@@ -335,9 +355,10 @@ def standing(s):
     r = next(iter(s['routes']), None); slot = next((x for x in s['swaps'] if not x['new'] and x['gain'] and x['gain'] >= slots.CLEAR), None); weak = facts.weakest(p) if p else None
     hole = next((k for k in s['skills'] if k['empty'] and k['kind'] == 'attack'), None)
     road = r and f"Next passive{' (a suggestion, nobody chose it)' if r.get('suggested') else ''}: {r['target']}, {many(r['points'], 'point')}, {r['where']}" + (f": {r['gain']}" if r['gain'] else '') + now.wasted(r)
+    act = f"In {acts.act_name(s['act'])} the" if s['ahead'] != s['act'] else 'The'; soon = f". Gear and passives are judged for {acts.act_name(s['ahead'])} already" if s['ahead'] != s['act'] else ''
     return text('NOW', verdict=f"{'Fix this first' if first in fix else 'The best next step'}: {say(first)}." if first else 'All is well. Play on.',
                 facts=([f'After that: {say(j)}' for j in (fix + rest)[1:3]]) + ([road] if road else []) + ([f"The slot that would gain most: {slot['slot']}, an ordinary good one gives {', '.join(slot['facts'][:3]) or 'a bit of everything'}"] if slot else [])
-                + ([f"The weakest side: a {weak} hit of {p[weak]} is the biggest one survived"] if weak else []),
+                + ([f"{act} weakest side is {weak}: {p[weak]} is the biggest hit survived{soon}"] if weak else []),
                 catch=[f'The goal "{g}" has stood for hours: done, dropped or still right?' for g, at in s['goals'] if core.time.time() - at > 2 * 3600][:1] + s['tight'][:1],
                 true=facts.assumed(p.get('assumed') or []).replace('Counted as true in a fight: ', '').rstrip('.') if p and p.get('assumed') else None,
                 more=[f'{core.CMD} card passive "{r["target"] if r else "Name"}"', f'{core.CMD} card support "{hole["name"] if hole else "Skill"}"' + ('  for its empty socket' if hole else ''), f'{core.CMD} card item {slot["slot"] if slot else "boots"} "line" "line"  for something that was found']

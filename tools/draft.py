@@ -128,7 +128,7 @@ def merge(old, new, drafted=None):
     """A new draft over a profile that is in use: what the character shows is new, what the player set by hand stays."""
     out = {s: dict(v) for s, v in old.items()}
     out['character'] = dict(new['character'])
-    out['build'].update({k: v for k, v in new['build'].items() if k != 'ignore'})
+    out['build'].update({k: v for k, v in new['build'].items() if k not in ('ignore', 'rejected')})
     name = lambda x: x.partition('=')[0].strip(); hand = {name(x): x for x in by_hand(old['fight']['switches'], drafted)}
     out['fight']['switches'] = [hand.pop(name(x), x) for x in new['fight']['switches'] if '-' + name(x) not in hand] + [x for x in hand.values() if x not in new['fight']['switches']]
     return out
@@ -138,7 +138,7 @@ def main(argv=None):
     """Draft the build profile again from the last import, for example after a respec.
 
       coach.py profile            show the draft next to what the profile says now
-      coach.py profile --write    use it. What you set by hand (ignore, worth, gear, waystones, filter) stays
+      coach.py profile --write    use it. What you set by hand (ignore, worth, gear, waystones, filter) stays, and what you turned down
     """
     import argparse, imports, now
     core.utf8()

@@ -73,6 +73,7 @@ def test_the_command(player, capsys, monkeypatch):
     assert roster.main(['zoë']) == 0 and core.character() == 'Zoë'
     core._hero.clear(); capsys.readouterr(); assert roster.main([]) == 0 and '* Zoë' in capsys.readouterr().out
     core._hero.clear(); assert roster.main(['Test']) == 1 and core.character() == 'Zoë', 'two fit, so nothing happens'
+    core._hero.clear(); assert roster.main(['Testu', '--list']) == 0 and core.character() == 'Zoë', '"characters" only shows, whatever stands behind it'
     core._hero.clear(); assert roster.main(['Testu']) == 0 and core.character() == 'Testus'
 
 

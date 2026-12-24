@@ -28,9 +28,12 @@ WATCH = [
     (r'less Cooldown Recovery', 'Skills with a cooldown come back slower', 1, None),
     (r'increased (?:Monster )?(?:Attack|Movement|Cast)|increased Attack, Cast', 'Fast monsters: dodge earlier', 1, None),
     (r'less Accuracy', 'You miss more often', 1, 'attack'),
-    (r'Elemental Weakness', 'The curse lowers your resistances: leave its area', 2, None),
-    (r'Vulnerability|Enfeeble|Despair', 'You get cursed: leave its area', 1, None),
-    (r'Temporal Chains', 'The curse slows you: leave its area first', 2, None),
+    (r'Players are Cursed with .*Elemental Weakness', 'The whole map curses you: lower resistances, not counted here', 3, None),
+    (r'Players are Cursed with .*Temporal Chains', 'The whole map curses you: you are slower', 3, None),
+    (r'Players are Cursed with .*(?:Vulnerability|Enfeeble|Despair|Punishment)', 'The whole map curses you', 2, None),
+    (r'^(?!Players are Cursed).*Elemental Weakness', 'The curse lowers your resistances: leave its area', 2, None),
+    (r'^(?!Players are Cursed).*(?:Vulnerability|Enfeeble|Despair)', 'You get cursed: leave its area', 1, None),
+    (r'^(?!Players are Cursed).*Temporal Chains', 'The curse slows you: leave its area first', 2, None),
     (r'(?:Burning|Ignited|Chilled|Shocked|Caustic|Desecrated|Profane|Poisonous)[\w ]* Ground', 'Bad ground: do not fight on it', 1, None),
     (r'additional Projectile', 'More projectiles: come in from the side', 1, None),
     (r'(?:less|reduced) .*(?:Evasion)', 'Your Evasion is lower here', 2, 'evasion'),
@@ -133,9 +136,10 @@ def main(argv=None):
     k = max(danger, key=danger.get)
     points = danger[k] + trouble + (2 if lives == 0 else 1 if lives == 1 else 0)
     verdict = 'RUN' if points < 3 else 'CAREFUL' if points < 7 else 'CHANGE IT'
-    names = lambda x: ', '.join(f'{k} +{math.floor(100 * v + .5)}%' for k, v in sorted(x.items(), key=lambda x: -danger[x[0]])[:3] if v >= .05)
+    worst = sorted((k for k, v in harder.items() if v >= .05), key=lambda k: -danger[k])[:3]  # the three that hurt this character most, the biggest number first
+    names = ', '.join(f'{k} +{math.floor(100 * harder[k] + .5)}%' for k in sorted(worst, key=lambda k: -harder[k]))
     card = [f"{lives} revive{'s' if lives != 1 else ''}" + (': one mistake ends the map' if lives == 0 else '')]
-    if names(harder): card.append('Hits harder: ' + names(harder))
+    if names: card.append('Hits harder: ' + names)
     gap = max((r for r in maps if r['element'] in ELEMENTAL), key=lambda r: r['short'])
     if gap['short'] >= 10: card.append(f"Your {gap['element']} is only {gap['shown']}%: respect it in any map")
     card += watch[:4]

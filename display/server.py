@@ -70,11 +70,11 @@ def state():
         cache['last_ask'] = time.time()
         snaps, a = imports.snapshots(), sync.status(); mine = hidden.others(engine.pid)
         stamp = (mtime(core.answers()), mtime(core.PLAN) + mtime(core.PROFILE) + mtime(core.SETTINGS), mtime(now.MARKET) + mtime(now.MAPCARD), mtime(now.CLOSED) + mtime(now.AWAY) + mtime(engine_.STATS), snaps[-1] if snaps else '',
-                 a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER) + mtime(now.PATCH), mtime(WELCOME) + mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.STATE) + mtime(prices.FILE))
+                 a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER) + mtime(now.PATCH), mtime(WELCOME) + mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.OWN) + mtime(farm.STATE) + mtime(prices.FILE))
         if stamp != cache['stamp']:
             s = now.refresh()
             s['pob'] = 'open' if mine else 'timer' if engine.running() else 'manual' if not sync.automatic() else 'closed'
-            s['tour'] = not os.path.exists(WELCOME)
+            s['tour'], s['input'], s['log'] = not os.path.exists(WELCOME), core.settings()['you']['input'], os.path.exists(core.log_file())
             s['game'], s['rev'] = stamp[11], HELLO  # when rev changes, the page loads itself again inside its window
             cache['body'] = json.dumps(s, ensure_ascii=False).encode('utf-8')
             snaps = imports.snapshots(); busy = s['note'] and 'still writing' in s['note']  # a half-written import is tried again on the next ask
@@ -113,7 +113,7 @@ def search_market(key):
             else: tell(found['note'])
         except hunt.Stop as e: tell(str(e))
         except Exception as e: log(f'market: {type(e).__name__}: {e}'); tell('The market search failed. Try again in a few minutes.')
-    tell(f"Looking for a better {line['hunt']['slot']}", True)
+    tell(f"Looking for a better {line['hunt']['slot']}, that takes a moment", True)
     threading.Thread(target=go, daemon=True).start()
 
 
@@ -140,8 +140,8 @@ def look_at_filter():
 def update_filter():
     """The "Update it" button: the player's yes."""
     if not core.read_json(now.FILTER, None): return
-    loot_filter.install(); os.remove(now.FILTER); log('item filter updated')
-    tell('Updated. In the game: Options, Game, then the reload button next to Item Filter', at=time.time() + 180, title='Item filter')
+    loot_filter.install(); os.remove(now.FILTER); log('loot filter updated')
+    tell('Updated. In the game: Options, Game, then the reload button next to Item Filter', at=time.time() + 180, title='Loot filter')
 
 
 def close_board():
@@ -171,7 +171,7 @@ def put_away(key):
     s = now.build()
     if key not in now.away() and key not in [j['key'] for j in s['jobs'] + s['heads']]: return
     now.put_away(key)
-    if key.startswith('head:farm:'): farm.refuse(key)
+    if key.startswith('head:farm:'): farm.refuse(key, 1 if key in now.away() else -1)
 
 
 # ---------- who may ask what ----------

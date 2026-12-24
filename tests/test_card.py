@@ -7,6 +7,9 @@ import pytest
 from conftest import HERE
 
 
+WHO = ('ranger', 'warrior', 'witch', 'sorceress')
+
+
 @pytest.fixture(scope='module')
 def cards(data, tmp_path_factory):
     base = tmp_path_factory.mktemp('cards')
@@ -16,7 +19,7 @@ def cards(data, tmp_path_factory):
         r = subprocess.run([sys.executable, os.path.join(HERE, 'cards.py'), kind, str(base / kind), str(out)], capture_output=True, text=True, encoding='utf-8', errors='replace', env=dict(os.environ, PYTHONUTF8='1'), timeout=300)
         assert out.exists(), (r.stdout + r.stderr)[-3000:]
         return json.loads(out.read_text(encoding='utf-8'))
-    with ThreadPoolExecutor(int(os.environ.get('TEST_JOBS', 2))) as pool: return dict(zip(('ranger', 'warrior'), pool.map(run, ('ranger', 'warrior'))))
+    with ThreadPoolExecutor(int(os.environ.get('TEST_JOBS', 2))) as pool: return dict(zip(WHO, pool.map(run, WHO)))
 
 
 def row(card, name):
@@ -33,7 +36,7 @@ def test_every_card_is_short_and_has_a_verdict(cards):
     for r in cards.values():
         for ask, said in r.items():
             if ask == 'times' or 'VERDICT' not in said: continue
-            assert row(said, 'VERDICT') and len(said[said.index('VERDICT'):].split()) < 260, ask
+            assert row(said, 'VERDICT') and len(said[said.index('VERDICT'):].partition('NOTES FOR YOU')[0].split()) < 230, ask
             assert not any(x in said for x in ('None', 'nan', 'inf ', '\u2014', '\u2192')), ask
 
 
@@ -43,14 +46,29 @@ def test_a_passive(cards):
     assert row(w['good'], 'VERDICT').startswith('Take it') and '% damage' in row(w['good'], 'FACTS') and row(w['good'], 'COSTS').startswith('7 points')
     assert row(w['plants'], 'VERDICT').startswith('Skip it') and 'Plant' in row(w['plants'], 'CATCH') and 'Better for damage' in row(w['plants'], 'FACTS')
     assert 'keystone' in row(w['keystone'], 'VERDICT') and '0.0 Critical Hit Chance' in w['keystone'], 'both sides of a keystone'
+    assert 'Never deal Critical Hits' in row(w['keystone'], 'FACTS'), 'its own words, so nobody has to look them up'
+    assert not row(w['little'], 'VERDICT').startswith('Take it'), 'under one percent for a point is nothing to tell anybody about'
 
 
 def test_a_support(cards):
     r = cards['ranger']
     assert row(r['best'], 'VERDICT').startswith('Lightning Attunement') and 'Hit and Run' in row(r['best'], 'CATCH') and 'Hit and Run' not in row(r['best'], 'FACTS'), 'what needs a condition is never the best one'
     assert row(r['condition'], 'VERDICT').startswith('Good only when') and 'moved a certain distance' in row(r['condition'], 'CATCH')
-    assert 'does not fit' in r['minions'] and 'Close to it: Lightning Attunement' in r['no such gem'] and 'It uses: Lightning Arrow' in r['no such skill']
+    assert 'does not fit' in r['minions'] and 'Close to it: Lightning Attunement' in r['no such gem'] and 'In use: Lightning Arrow' in r['no such skill']
     assert row(r['kept'], 'VERDICT') == 'Put it in.', 'and it was not measured again'
+
+
+def test_a_support_that_costs_more_than_it_gives(cards):
+    r, w = cards['ranger'], cards['warrior']; says = lambda x: row(x, 'VERDICT')
+    assert says(r['worse']).startswith('Skip it: it cuts the damage of Lightning Arrow by'), 'worse is not the same as "not for damage"'
+    assert not says(w['heavy']).startswith('Put it in') and '-50% area' in row(w['heavy'], 'CATCH') and 'area' in says(w['heavy'])
+    assert not says(w['slam']).startswith('Concentrated Area') and 'but -50% area' in row(w['slam'], 'FACTS')
+
+
+def test_what_cannot_drop_yet_is_for_later(cards):
+    w = cards['witch']
+    assert not row(w['early'], 'VERDICT').startswith('Feeding Frenzy II') and 'For later: Feeding Frenzy II' in row(w['early'], 'FACTS') and 'tier 4' not in row(w['early'], 'VERDICT')
+    assert 'have to wait' in row(w['too early'], 'CATCH')
 
 
 def test_what_was_turned_down_stays_away(cards):
@@ -64,13 +82,17 @@ def test_an_item(cards):
     assert says(r['good bow']) == 'WEAR IT.' and says(r['later bow']).startswith('STASH IT') and 'level 70' in says(r['later bow']) and says(r['bad bow']).startswith('SELL IT')
     assert 'no base was given' in row(r['good bow'], 'COUNTED AS TRUE') and 'Close to it: Iron Ring' in r['no base'] and 'is no weapon' in r['wrong base']
     assert says(w['boots']).startswith('A REAL CHOICE') and 'Fire drops to 53%' in row(w['boots'], 'CATCH') and 'gets better: from a lightning hit' in row(w['boots'], 'FACTS')
+    assert 'Fire drops to 53%' in says(w['boots']), 'the verdict names both sides, it is all some players hear'
+    assert says(cards['witch']['boots']).startswith('STASH IT') and 'Dexterity short' in says(cards['witch']['boots']) and 'Lightning drops' in says(cards['witch']['boots'])
+    assert 'for second ring' in cards['sorceress']['ring'] and says(cards['sorceress']['ring']) == 'WEAR IT.', 'the empty finger is the one to fill'
     assert 'Cold' in row(w['minus'], 'CATCH'), 'a line that starts with a minus is read'
     assert 'Type every line' in w['nothing said'] and 'has to be one of' in w['no such slot']
 
 
 def test_now(cards):
     said = cards['warrior']['now']
-    assert row(said, 'VERDICT').startswith('Fix this first: Spirit is 30 over') and 'lightning hit' in row(said, 'FACTS') and 'card support "Boneshatter"' in said
+    assert row(said, 'VERDICT').startswith('Fix this first: Spirit is 30 over') and 'weakest side is lightning' in row(said, 'FACTS') and 'card support "Boneshatter"' in said
+    mine, _, private = said.partition('NOTES FOR YOU'); assert 'NOT COUNTED' in private and 'watcher' in private and not any(x in mine for x in ('NOT COUNTED', 'watcher', 'TRAPS')), 'what is for the coach alone stands apart'
     assert 'TO DO' not in said and said.count('NEXT PASSIVE') == 0, 'the card says it once'
 
 

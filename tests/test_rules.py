@@ -192,3 +192,22 @@ def test_what_the_player_switched_off_stays_off():
     import draft
     old = dict(character={}, build=dict(ignore=[]), fight=dict(switches=['conditionHitRecently', '-usePowerCharges'])); new = dict(character={}, build={}, fight=dict(switches=['conditionHitRecently', 'usePowerCharges', 'multiplierRage=max']))
     assert draft.merge(old, new)['fight']['switches'] == ['conditionHitRecently', 'multiplierRage=max', '-usePowerCharges']
+
+
+def test_a_new_draft_forgets_nothing_the_player_turned_down():
+    import draft
+    old = dict(character={}, build=dict(ignore=['Snipe'], rejected=['Brutality II'], style=['bow']), fight=dict(switches=[])); new = dict(character={}, build=dict(ignore=[], rejected=[], style=['bow', 'crit']), fight=dict(switches=[]))
+    b = draft.merge(old, new)['build']; assert b['rejected'] == ['Brutality II'] and b['ignore'] == ['Snipe']
+
+
+# ---------- what to farm ----------
+
+def test_the_finds_of_a_coach_go_to_the_player(tmp_path, monkeypatch):
+    """Nobody edits db/farm.json, the next update would take it away again. player/farm.json adds a tip, changes one or switches one off."""
+    import farm
+    for name in ('FILE', 'OWN', 'STATE'): monkeypatch.setattr(farm, name, str(tmp_path / f'{name}.json'))
+    tip = lambda i, **more: dict(dict(id=i, items={}, a='Pick it up', b='It sells'), **more)
+    core.write_json(farm.FILE, dict(tips=[tip('one'), tip('two')])); assert [t['id'] for t in farm.listed()] == ['one', 'two']
+    core.write_json(farm.OWN, dict(tips=[dict(id='one', off=True), tip('two', a='Leave it'), tip('three'), dict(id='half'), 'no tip at all']))
+    assert [(t['id'], t['a']) for t in farm.listed()] == [('two', 'Leave it'), ('three', 'Pick it up')]
+    farm.refuse('head:farm:two'); farm.refuse('head:farm:two', -1); farm.refuse('head:farm:two', -1); assert farm.read(farm.STATE)['no'] == {'two': 0}, 'a click that was taken back does not count'

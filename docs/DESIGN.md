@@ -137,6 +137,8 @@ that counts as true without the player's word is named: COUNTED AS TRUE on a car
 **Cards** (`tools/card.py`) answer one question each: what now, this passive, this support, this item. A card is plain text of some 150 words: verdict, facts, costs, catch, what was
 counted as true, what nobody can tell, the next step. They are measured when somebody asks and kept until the character, the act, the profile or Path of
 Building changes. A support that only works under a condition is never called the best one: the card names the condition, because Path of Building counts it as if it was always so.
+Neither is one that halves the area of a slam while another does as much damage without a price, nor one that does not drop yet: that one stands under "For later". A verdict names both sides when something is lost, because
+a small model may read nothing else. What is for the coach alone (the age of the import, the watcher, what is not counted) stands apart under NOTES FOR YOU.
 
 **What a stat is worth** is measured too: the engine gets one line more ("+30 to maximum Life") and looks at damage and
 survival. Only what it cannot measure (movement speed, slows, mana comfort) comes from a short general list, which the profile can overrule.
@@ -163,7 +165,7 @@ The act comes from the log (the area codes say it), from the character's level w
 A newcomer meets three things: the README, setup and the page. Each says first what to do now, and the rest is one step away.
 
 - **Setup** has four steps. The quick way asks only what nobody can guess and says in a line what it chose. What is outside GGG's rules (the market hunt) or opens a door (the phone) is never on by itself.
-- **The page** explains itself once, with each text on the panel it is about.
+- **The page** explains itself once, with each text on the panel it is about. Everything on it works with a mouse, a thumb and the keyboard, and nothing is said by a colour alone: broken has a "!", every kind of line has a sign of its own.
 - **Nothing ends in an error of the system.** `page.bat` before setup starts setup, `setup.bat` without Python says where to get it.
 
 One page, served to this PC only. Where it shows is a choice in setup:

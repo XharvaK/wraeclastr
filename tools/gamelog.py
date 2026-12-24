@@ -36,6 +36,9 @@ NOWHERE = ('(null)', '(unknown)', 'Atlas')
 # The highest Uncut Skill Gem that drops from an area level on. From the wiki page "Uncut gem", last edited before 1.0, so not certain.
 GEM_DROPS = ((1, 1), (4, 2), (7, 3), (11, 4), (15, 5), (19, 6), (23, 7), (27, 8), (32, 9), (37, 10), (42, 11), (47, 12), (53, 13), (58, 14), (62, 15), (66, 16), (70, 17), (74, 18), (78, 19), (80, 20))
 
+# The same page about Uncut Support Gems: from which area level on each tier drops.
+SUPPORT_DROPS = {1: 4, 2: 16, 3: 33, 4: 45, 5: 55}
+
 _state = dict(at=None, rest=b'', events=[], of=None, look=[], patched=0)
 
 

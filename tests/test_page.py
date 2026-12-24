@@ -13,7 +13,17 @@ MEASURE = '''<script>setTimeout(function look(n){
   parent.postMessage({view:location.pathname.split('/')[1],page:document.querySelector('#page').className,attr:seen('#attr'),pool:seen('#pool p'),weak:seen('#weak'),orbs:document.querySelectorAll('.orb').length,say:seen('#say'),
     out:[...o.querySelectorAll('*')].filter(e=>e.offsetHeight&&e.getBoundingClientRect().bottom>end).map(e=>e.id||e.className||e.tagName),wide:wide('#attr')||wide('#pool p')||wide('#row'),
     lights:[...document.querySelectorAll('#attr p')].map(p=>[p.className,p.textContent,getComputedStyle(p.querySelector('b')).color]),high:o.offsetHeight,below:Math.round(Math.max(...[...document.querySelectorAll('#page>*')].map(e=>e.getBoundingClientRect().bottom))-innerHeight),
-    line:document.querySelector('#say').textContent,...look_at_tour()},'*')},1500,40);
+    line:document.querySelector('#say').textContent,cards:0,cutoff:[...document.querySelectorAll('.find')].filter(e=>e.scrollHeight>e.clientHeight+1||e.getBoundingClientRect().bottom>document.querySelector('#board').getBoundingClientRect().bottom+1).map(e=>e.textContent),
+    watch:[...document.querySelectorAll('.find .watch')].map(e=>e.textContent),finds:document.querySelectorAll('.find').length,on_top:pairs('.find')||pairs('#page>*'),nested:document.querySelectorAll('button button,[role=button] button').length,fix:[...document.querySelectorAll('#todo .fix .slot')].map(e=>e.textContent),
+    head:document.querySelector('#orbs h2').textContent,arrows:document.querySelectorAll('[data-act]').length,spirit:[...document.querySelectorAll('#orbs .bad')].filter(e=>e.offsetHeight).length===1,close:!!document.querySelector('.bar [data-post="/close"]'),puts:document.querySelectorAll('#todo .put').length,inert:document.querySelector('#page').inert,
+    small:[...document.querySelectorAll('.act,#help,.bar button,#zoom:not([hidden])')].filter(e=>e.offsetHeight&&(e.offsetHeight<44||e.offsetWidth<44)).map(e=>e.textContent||e.id),...look_at_tour(),...click()},'*')},1500,40);
+  function pairs(q){const r=[...document.querySelectorAll(q)].map(e=>e.getBoundingClientRect()).filter(b=>b.height);return r.some((a,i)=>r.some((b,j)=>j>i&&a.left<b.right-2&&b.left<a.right-2&&a.top<b.bottom-2&&b.top<a.bottom-2))}
+  /* a heads-up is put away and offers the way back, a click on the second suggestion shows it, and the button makes the tree bigger and small again */
+  function click(){const x={},page=document.querySelector('#page'),no=document.querySelector('#say [data-post^="/away/"]'),pick=document.querySelectorAll('.pick[data-step]')[1],z=()=>document.querySelector('#zoom');
+    if(no){no.click();fresh();x.back=document.querySelector('#say [data-undo]')?.textContent;document.querySelector('#say [data-undo]')?.click();fresh();x.again_=!!document.querySelector('#say [data-post^="/away/"]:not([data-undo])')}
+    if(pick&&!page.className){pick.click();x.second=document.querySelectorAll('.pick')[1].className+' '+page.className;document.querySelectorAll('.pick')[1].click();document.querySelectorAll('.pick')[0].click();
+      z().click();x.bigger=page.className+z().getAttribute('aria-expanded');z().click();x.smaller=page.className+z().getAttribute('aria-expanded')}
+    return x}
   function look_at_tour(){const t=[...document.querySelectorAll('#tour section')],r=t.map(e=>e.getBoundingClientRect()),before=t.length;
     const x={cards:before,cut:t.filter(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1).map(e=>e.textContent),aside:r.filter(b=>b.left<0||b.right>innerWidth+1).length,
       over:r.some((a,i)=>r.some((b,j)=>j>i&&a.left<b.right-2&&b.left<a.right-2&&a.top<b.bottom-2&&b.top<a.bottom-2))};
@@ -30,7 +40,16 @@ def views(warrior, witch):
     lights = [dict(name='Str', have=212, room=-13, more=13, light='up'), dict(name='Dex', have=101, room=3, more=0, light='ok'), dict(name='Int', have=88, room=57, more=0, light='well')]
     calm = dict(calm, session=here(calm, True), lights=lights); act = dict(act, session=here(act, True))
     says = dict(at=now, text='Two points wait for you, the next one is a big one. Then the belt.')
-    return dict(coach=(dict(calm, said=says), 1280, 720), calm=(calm, 1280, 720), big=(dict(calm, jobs=[dict(key='points', kind='fix', a='2 points to spend', b='', icon=None, where='look'), *calm['jobs']]), 1280, 720),
+    spirit = lambda n: dict(total=100, reserved=100 - n, spare=n)
+    before = {r['element']: [r['shown'], r['cap']] for r in calm['resistances']}; much = ['Lightning -36% to 2%', '+9% damage', '+34% bigger lightning hits survived', '+12% bigger fire hits survived']
+    ring = lambda **more: dict(dict(name='Ember Coil', icon=None, rarity='Rare', price='1 Divine', cost=190, why='The strongest', facts=much, gain=['38% Lightning', '9% damage', '54 Life'], also=['2 of 3 wishes'], lose=['8% Cold', '21 Life'], warn=['2 Dexterity short'], state='open', corrupted=True, tried=True, link='',
+                                    after={**before, 'Lightning': [2, 75]}), **more)
+    shop = dict(calm, board=dict(kind='market', id='m', title='a ring', note='', before=before, wears=dict(name='Dull Loop', icon=None, rarity='Magic', has=['+8% to Cold Resistance', '+21 to maximum Life']), cards=[ring(), ring(name='Storm Band', price='5 Exalted', cost=0), ring(name='Plain Hoop')]))
+    step = dict(calm, spirit=spirit(-30), board=dict(kind='step', id='s', title='Two resistances', n=1, of=3, do='Buy a ring with Fire and Cold', how='The vendor in town, the third tab'))
+    two = [dict(target=n, points=2, ids=[1, 2], goal=2, mark=None, gain='+9% damage', gains=['+9% damage'], where='up from here', landmark='', why='', level=1, suggested=True) for n in ('First Try', 'Second Try')]
+    broken = [dict(key='broken:x', kind='fix', a='Spirit is 30 over the limit', b='', icon=None)]
+    return dict(market=(shop, 1280, 720), marketwindow=(shop, 946, 503), marketphone=(shop, 390, 844), step=(step, 1280, 720), stepwindow=(step, 946, 503), broken=(dict(calm, spirit=spirit(-30), jobs=broken + calm['jobs']), 1280, 720),
+                headsup=(dict(calm, routes=two, heads=[dict(key='head:x', a='Act 6 takes 10% off every element', b='Then this', hunt=None)]), 1280, 720), picks=(dict(calm, routes=two), 1280, 720), nolog=(dict(act, session=None, log=False), 1280, 720), closed=(dict(act, session=None, log=True, game=False), 1280, 720), coach=(dict(calm, said=says), 1280, 720), calm=(calm, 1280, 720), big=(dict(calm, jobs=[dict(key='points', kind='fix', a='2 points to spend', b='', icon=None, where='look'), *calm['jobs']]), 1280, 720),
                 act=(act, 1280, 720), actcoach=(dict(act, said=says), 1280, 720), spirit=(dict(calm, said=says, spirit=dict(total=142, reserved=100, spare=42)), 1280, 720), unknown=(dict(calm, lights=[]), 1280, 720), phone=(calm, 390, 844),
                 tour=(dict(act, tour=True), 1280, 720), tourwindow=(dict(calm, tour=True), 946, 503), tourphone=(dict(calm, tour=True, said=says), 390, 844),
                 twice=(dict(calm, heads=[dict(key='x', a=calm['jobs'][0]['a'], b='The same again')]), 1280, 720))
@@ -50,11 +69,15 @@ def seen(reports, tmp_path_factory):
     with open(os.path.join(ROOT, 'display', 'index.html'), encoding='utf-8') as f: page = f.read().replace('</body>', MEASURE + '</body>')
     assert MEASURE in page
     frames = ''.join(f'<iframe src="/{n}/" width="{w}" height="{h}" style="border:0;display:block"></iframe>' for n, (_, w, h) in all_.items())
-    top = f"<!DOCTYPE html><body><pre id=out></pre><script>addEventListener('message',e=>{{out.textContent+=JSON.stringify(e.data)+'\\n'}})</script>{frames}</body>"
+    # the browser prints the page once everything is loaded, and the picture "wait" is loaded when every view has said what it measured
+    top = f"<!DOCTYPE html><body><pre id=out></pre><img src=/wait><script>let n=0;addEventListener('message',e=>{{out.textContent+=JSON.stringify(e.data)+'\\n';if(++n==={len(all_)})fetch('/done')}})</script>{frames}</body>"
+    done = threading.Event()
 
     class Pages(BaseHTTPRequestHandler):
         def do_GET(self):
             name, _, rest = self.path.partition('?')[0].strip('/').partition('/')
+            if name == 'wait': done.wait(60)
+            if name == 'done': done.set()
             body = top if not name else page if name in all_ and not rest else json.dumps(all_[name][0]) if name in all_ and rest == 'state.json' else None
             self.send_response(200 if body else 404); self.send_header('Content-Type', 'application/json' if rest else 'text/html; charset=utf-8'); self.end_headers()
             if body: self.wfile.write(body.encode('utf-8'))
@@ -62,7 +85,7 @@ def seen(reports, tmp_path_factory):
         def log_message(self, *a): pass
     server = ThreadingHTTPServer(('127.0.0.1', 0), Pages); threading.Thread(target=server.serve_forever, daemon=True).start()
     r = subprocess.run([browser, '--headless=new', '--disable-gpu', '--no-first-run', *([] if os.name == 'nt' else ['--no-sandbox']), f"--user-data-dir={tmp_path_factory.mktemp('browser')}", '--window-size=1280,720', '--force-device-scale-factor=1.5',
-                        '--virtual-time-budget=15000', '--dump-dom', f'http://127.0.0.1:{server.server_port}/'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=90)
+                        '--dump-dom', f'http://127.0.0.1:{server.server_port}/'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=90)
     server.shutdown()
     import html
     out = {x['view']: x for x in map(json.loads, html.unescape((re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S) or ['', ''])[1]).splitlines())}
@@ -92,6 +115,31 @@ def test_the_first_look_explains_the_page_and_goes_away(seen, view):
 
 
 def test_the_first_look_comes_only_once(seen): assert seen['calm']['cards'] == 0
+
+
+@pytest.mark.parametrize('view', ['market', 'marketwindow', 'marketphone'])
+def test_a_find_is_never_cut_off(seen, view):
+    """What a card says last is what keeps the player from buying the wrong thing."""
+    x = seen[view]; assert x['finds'] == 4 and not x['cutoff'] and not x['on_top'], x
+    assert len(x['watch']) == 3 and all('2 Dexterity short' in w for w in x['watch']), x
+
+
+@pytest.mark.parametrize('view', ['step', 'stepwindow', 'broken'])
+def test_spirit_over_the_limit_is_seen_in_every_view(seen, view): assert seen[view]['spirit'] and not seen[view]['out'], seen[view]
+
+
+def test_what_can_be_clicked(seen):
+    assert {v: x['nested'] for v, x in seen.items() if x['nested']} == {}, 'a button in a button cannot be reached with the keyboard'
+    assert seen['step']['close'] and seen['calm']['puts'] and seen['tour']['inert'] and not seen['calm']['inert']
+    assert set(seen['broken']['fix']) == {'!'}, 'broken is more than another colour'
+    x = seen['headsup']; assert x['back'] == 'Keep it' and x['again_'], x
+    x = seen['picks']; assert x['second'].split() == ['pick', 'on', 'big'] and x['bigger'] == 'bigtrue' and x['smaller'] == 'false', x
+    assert {v: x['small'] for v, x in seen.items() if 'phone' in v and x['small']} == {}, 'a thumb needs 44 pixels'
+
+
+def test_the_arrows_are_for_somebody_without_a_log(seen):
+    x = seen['nolog']; act = seen['act']['head'].partition(' in ')[2]; assert x['arrows'] == 2 and act and act.split(',')[0][:5] in x['head'], x
+    assert not seen['closed']['arrows'] and not seen['calm']['arrows']
 
 
 def test_a_heads_up_does_not_repeat_the_list(seen): assert 'The same again' not in seen['twice']['line']

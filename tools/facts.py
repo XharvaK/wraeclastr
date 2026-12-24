@@ -95,9 +95,25 @@ def told(gain, seen, least=1, small=False):
             which = '' if len(ks) == len(HITS) else 'other ' if len(ks) == len(rest) > 1 else named(k for k in HITS if k in ks) + ' '
             out.append(f"{abs(v):.0f}% {'bigger' if v > 0 else 'smaller'} {which}hit{'s' * (len(ks) > 1)} survived")
     if small:
-        out += ([f'{100 * (m[k][1] / m[k][0] - 1):+.0f}% {w}' for k, w in PERCENT.items() if k in m and m[k][0] and abs(m[k][1] / m[k][0] - 1) >= .005]
-                + [f'{m[k][0]:.{n}f} to {m[k][1]:.{n}f}{"" if w[0] == "%" else " "}{w}' for k, (w, n) in SMALL.items() if k in m and f'{m[k][0]:.{n}f}' != f'{m[k][1]:.{n}f}'])[:MOST]
+        plain = {k: f'{m[k][0]:.{n}f} to {m[k][1]:.{n}f}{"" if w[0] == "%" else " "}{w}' for k, (w, n) in SMALL.items() if k in m and f'{m[k][0]:.{n}f}' != f'{m[k][1]:.{n}f}'}
+        out += ([plain.pop(k) for k in ('life', 'es') if k in plain]  # these two explain the hits above, so they never fall off the end
+                + [f'{100 * (m[k][1] / m[k][0] - 1):+.0f}% {w}' for k, w in PERCENT.items() if k in m and m[k][0] and abs(m[k][1] / m[k][0] - 1) >= .005] + list(plain.values()))[:MOST]
     return out
+
+
+HEAVY = dict(area=('area', .75), minion_area=('area of a minion', .75), uses=('uses a second', .85), minion_uses=('attacks of a minion a second', .85), projectiles=('projectiles', .75))  # what a player feels at once, and from which part of it on
+MORE_IS_WORSE = ('cost', 'cooldown', 'reload', 'delay')
+
+
+def heavy(seen):
+    """['-50% area'] of what a change takes away so that everybody feels it, however good the damage is."""
+    m = moved(seen)
+    return [f'{100 * (m[k][1] / m[k][0] - 1):.0f}% {w}' for k, (w, least) in HEAVY.items() if k in m and m[k][0] > 0 and m[k][1] <= least * m[k][0]]
+
+
+def helps(seen):
+    """Does anything but the damage get better?"""
+    return any((b < a) if k in MORE_IS_WORSE else b > a for k, (a, b) in moved(seen).items())
 
 
 def wasted(seen):

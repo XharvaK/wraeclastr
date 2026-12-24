@@ -517,7 +517,7 @@ def standing(d=None):
     """What a coach has to do about patches now, '' for nothing."""
     d = book() if d is None else d; waits, second, L = d.get('open'), d.get('second'), []
     if waits:
-        L.append(f"THE GAME {'WAS UPDATED' if waits['by'] != 'log' else 'HAS AN UPDATE and asks for a restart'} ({core.local(waits['at']).strftime('%d %b')}, {core.when(waits['at'])}). Follow \"Patch day\" in AGENTS.md. ")
+        L.append(f"THE GAME {'WAS UPDATED' if waits['by'] != 'log' else 'HAS AN UPDATE and asks for a restart'} ({core.local(waits['at']).strftime('%d %b')}, {core.when(waits['at'])}). Follow \"Patch day\" in your rules. ")
         if not waits.get('label'):
             L[-1] += (f'The player knows that the notes could not be read. Try again, and say nothing until it works: {URL}' if waits.get('unread') else f'Next: read the official notes at {URL} with your browser or web tool, save the text, then  {core.CMD} patch --notes <file>')
         elif waits.get('again'): L[-1] += f"The game changed once more since you read about {waits['label']}. Look whether there is a newer entry at {URL}, then go on with it."

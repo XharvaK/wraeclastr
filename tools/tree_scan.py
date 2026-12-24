@@ -68,17 +68,20 @@ def alone(source, act, ahead, skill, texts):
 def on_the_way(way, cls): return [x for i in way for x in lines(i, cls)]
 
 
+WORTH_IT = 1  # percent of damage or safety that a point has to bring, before anybody is told to take a passive
+
+
 def suggest(source, act, ahead, most=5):
     """Two passives for somebody who has no target yet: the most damage for its points, and the most for how the character dies. [{target, why}]
     A way with a line on it that does nothing, or with a resistance over its cap, only comes when there is no other, and never when that is a
-    third of it: better one good suggestion than two. What the player turned down never comes."""
+    third of it, nor one that brings next to nothing for its points: better one good suggestion than two. What the player turned down never comes."""
     c = character.load(source); cls = character.class_of(c); no = {x.lower() for x in core.profile()['build']['rejected']}
     found = {i: v for i, v in reference.near(character.allocated(c), cls, most).items() if not reference.nodes()[i]['ascendancy_id'] and not reference.nodes()[i]['keystone'] and v[0].lower() not in no}  # a keystone changes how a build works: that is a talk, not a suggestion
     if not found: return []
     skill = next(iter(core.profile()['build']['main_skills']), None); gains, _, _, _, seen, now_ = scan(source, act, ahead, skill, found); weak = facts.weakest(now_)
     points = lambda i: len(found[i][1])
     safer = lambda i: facts.hits(facts.moved(seen[i]))[weak] + (100 * facts.less_often(seen[i]) / max(seen[i]['land'][0], 1) if seen[i] else 0)
-    rank = lambda f: sorted((i for i in gains if f(i) >= 1), key=lambda i: -f(i) / points(i))[:4]
+    rank = lambda f: sorted((i for i in gains if f(i) >= WORTH_IT * points(i)), key=lambda i: -f(i) / points(i))[:4]
     hurt, live = rank(lambda i: gains[i][0]), rank(safer)
     one, by = alone(source, act, ahead, skill, dict.fromkeys(x for i in {*hurt, *live} for x in on_the_way(found[i][1], cls)))
     def idle(i):

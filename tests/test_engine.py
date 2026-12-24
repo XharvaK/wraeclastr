@@ -56,6 +56,13 @@ def test_a_map_with_chaos_does_not_scare_somebody_immune():
     assert max(harder.values()) < .01 and max(danger.values()) < .1 and hurt['Chaos'] > .5 and risk['Chaos'] > 2
 
 
+def test_a_curse_on_the_whole_map_is_not_an_area_to_leave(data):
+    import waystone
+    res = [dict(element=e, real=r, shown=r, cap=75, immune=False) for e, r in (('Fire', 75), ('Cold', 75), ('Lightning', 75), ('Chaos', 0))]
+    whole, area = (waystone.read([line], res, 1) for line in ('Players are Cursed with Elemental Weakness', 'Monsters Curse you with Elemental Weakness on Hit'))
+    assert any('whole map' in str(x) for x in whole) and not any('whole map' in str(x) for x in area)
+
+
 # ---------- the switches of a fight ----------
 
 def test_a_switch_is_read_or_told(data):

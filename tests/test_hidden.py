@@ -141,7 +141,7 @@ def setting_up(service, monkeypatch):
 
 def test_setup_brings_the_character_without_a_window(data, service, setting_up, capsys):
     import imports
-    assert setting_up.go('', '', '2') == ('Testor', 1), 'go ahead, open the browser, the second one'
+    assert setting_up.go('', '2') == ('Testor', 1), 'go ahead, which opens the browser too, then the second one'
     text = capsys.readouterr().out
     assert 'level 82 Titan' in text and 'level 36 Witch, Test League' in text and 'oauth' not in text and imports.why_not_usable(str(service.answer), 'Testor') is None
     assert service.starts() == 1 and gone(service.pid()), 'one for the whole part, and none is left behind'
@@ -153,8 +153,8 @@ def test_who_is_logged_in_is_not_asked_again(data, service, setting_up):
 
 def test_no_login_means_by_hand(data, service, setting_up, monkeypatch, capsys):
     monkeypatch.setattr(setting_up.setup, 'wait_for', lambda *_: None)
-    with pytest.raises(setting_up.setup.Later): setting_up.go('', 'n')
-    assert 'Please open Path of Building yourself' in capsys.readouterr().out and not setting_up.opened and gone(service.pid())
+    with pytest.raises(setting_up.setup.Later): setting_up.go('n')
+    assert 'Please open Path of Building yourself' in capsys.readouterr().out and not setting_up.opened and not (service.notes / 'pid').exists(), 'nothing was even started'
 
 
 def test_one_that_never_answers_is_not_left_behind(service):

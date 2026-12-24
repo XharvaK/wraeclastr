@@ -4,7 +4,7 @@
 
 Without WRAECLASTR_POB the tests that need the engine are skipped, unless CI is set: there they have to run.
 """
-import glob, hashlib, json, os, subprocess, sys, tempfile
+import glob, hashlib, json, os, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -62,13 +62,15 @@ def fingerprint():
 def reports(data):
     """What every tool says about every made-up character, two characters at a time so that a PC in use stays usable.
 
-    It takes some minutes, so the answers are kept until a line of code changes. In CI they are always new."""
+    It takes some minutes, so the answers are kept until a line of code changes. In CI they are always new.
+    Suites that use this belong in one run of pytest: characters, lights and page."""
     from pathlib import Path
     base = Path(DATA) / 'reports' / fingerprint(); base.mkdir(parents=True, exist_ok=True)
 
     def run(kind):
         out = base / f'{kind}.json'
         if out.exists() and not os.environ.get('CI'): return kind, json.loads(out.read_text(encoding='utf-8'))
+        shutil.rmtree(base / kind, ignore_errors=True)  # half of one, from a run that was stopped
         r = subprocess.run([sys.executable, os.path.join(HERE, 'report.py'), kind, str(base / kind), str(out)], capture_output=True, text=True, encoding='utf-8', errors='replace', env=dict(os.environ, PYTHONUTF8='1'), timeout=600)
         return kind, json.loads(out.read_text(encoding='utf-8')) if out.exists() else dict(failed=(r.stdout + r.stderr)[-3000:])
     with ThreadPoolExecutor(int(os.environ.get('TEST_JOBS', 2))) as pool: got = dict(pool.map(run, KINDS))

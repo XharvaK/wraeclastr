@@ -79,7 +79,7 @@ def main(argv=None):
     if not a.all: return print(f'''
 WHAT YOU DO NOW, as the coach:
 1. {'The notes above say what was decided. ' if notes else ''}Correct what the page shows when it is old:  {core.CMD} plan  prints it, {core.CMD} plan --help says how to change it.
-2. Start your watcher (the last line of the import above).
+2. Start your watcher, when the notes for you say it is not running.
 3. Say hi in two or three lines: what is new, and the verdict of the card. Nothing else, no list.
 Before every answer about the character:  {core.CMD} card now, or the card of what was asked. It has the numbers, so never work one out yourself.
 Not printed, to keep this short: {core.CMD} now --show all  (everything about the character)''' + (f', {core.CMD} farm --look  (what sells today)' if (runs or a.open) and now.build()['act'] >= core.ENDGAME else '') + '.')

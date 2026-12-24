@@ -25,7 +25,7 @@ c = play.folder(kind, where); cls = character.class_of(c); mine = character.allo
 taken = next(reference.display(i, cls)[0] for i in sorted(mine) if reference.nodes()[i]['notable'])
 if kind == 'ranger':
     ask('taken', 'passive', taken); ask('typo', 'passive', 'Prolonged Asault')
-    ask('best', 'support', 'Lightning Arrow'); ask('condition', 'support', 'Lightning Arrow', 'Hit and Run'); ask('minions', 'support', 'Lightning Arrow', 'Feeding Frenzy II')
+    ask('best', 'support', 'Lightning Arrow'); ask('condition', 'support', 'Lightning Arrow', 'Hit and Run'); ask('minions', 'support', 'Lightning Arrow', 'Feeding Frenzy II'); ask('worse', 'support', 'Lightning Arrow', 'Brutality II')
     ask('no such gem', 'support', 'Lightning Arrow', 'Lightning Atunement'); ask('no such skill', 'support', 'Fireball')
     run = engine.run
     def never(*a, **k): raise AssertionError('that was measured a moment ago')
@@ -36,7 +36,10 @@ if kind == 'ranger':
 if kind == 'warrior':
     ask('plants', 'passive', 'Boundless Growth'); ask('good', 'passive', 'Overwhelm'); ask('keystone', 'passive', 'Resolute Technique'); ask('now', 'now')
     ask('boots', 'item', 'boots', '+40 to maximum Life', '30% increased Movement Speed', '+30% to Lightning Resistance'); ask('minus', 'item', 'ring', '-10% to Cold Resistance', '+30 to maximum Life', '--base', 'Iron Ring')
+    ask('heavy', 'support', 'Earthquake', 'Concentrated Area'); ask('slam', 'support', 'Earthquake'); ask('little', 'passive', 'Beef')
     ask('nothing said', 'item', 'boots'); ask('no such slot', 'item', 'cloak', '+30 to maximum Life')
+if kind == 'witch': ask('early', 'support', 'Skeletal Sniper'); ask('too early', 'support', 'Skeletal Sniper', 'Feeding Frenzy II'); ask('boots', 'item', 'boots', '+30 to maximum Life', '+25% to Cold Resistance', '15% increased Movement Speed', '--base', 'Laced Boots')
+if kind == 'sorceress': ask('ring', 'item', 'ring', '+20 to maximum Life', '+12% to Cold Resistance', '--base', 'Iron Ring')
 out['times'] = times
 with open(dest, 'w', encoding='utf-8') as f: json.dump(out, f, ensure_ascii=False)
 print(kind, times)

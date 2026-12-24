@@ -82,14 +82,16 @@
 <text x="1024" y="172" font-size="28" fill="#97d5ff" class="c">Quiet Thunder</text>
 <text x="734" y="262" font-size="20" fill="#e7c98d" text-anchor="end" class="c">Open Palm</text>
 <text x="48" y="109" font-size="21" fill="#a6abb4" class="c">Your next points</text>
-<rect x="241" y="103" width="121" height="1" fill="url(#thread)"/>
-<text x="446" y="109" font-size="18" fill="#a6abb4" text-anchor="end">level 24</text>
+<rect x="241" y="103" width="94" height="1" fill="url(#thread)"/>
+<text x="446" y="109" font-size="18" fill="#a6abb4" text-anchor="end">by level 24</text>
+<rect x="37" y="126" width="2.4" height="90" fill="#97d5ff"/>
 <text x="48" y="152" font-size="31" fill="#e4f4ff" class="c">Quiet Thunder</text>
 <text x="48" y="183" font-size="22" fill="#97d5ff">3 points, <tspan fill="#79e2c0">+14% damage</tspan></text>
 <text x="48" y="211" font-size="19" fill="#a6abb4">Up and to the right from Open Palm</text>
 <text x="48" y="254" font-size="31" fill="#e4f4ff" class="c">Thick Hide</text>
 <text x="48" y="285" font-size="22" fill="#97d5ff">2 points, <tspan fill="#79e2c0">survives 9% bigger hits</tspan></text>
 <text x="48" y="313" font-size="19" fill="#a6abb4">Straight left from Long Road</text>
+<rect x="1214" y="87" width="28" height="28" rx="3" fill="#090d15" fill-opacity=".7" stroke="#e7c98d" stroke-opacity=".25"/>
 <rect x="25" y="347" width="1230" height="50" fill="url(#say)"/><path d="M25 347H1255M25 397H1255" stroke="url(#thread)"/><path d="M53 366l6.500 6.500-6.500 6.500-6.500-6.500z" fill="#e7c98d"/>
 <text x="70" y="379" font-size="24" fill="#e7c98d" class="c">Coach</text>
 <text x="160" y="380" font-size="24.5" fill="#f1eadc">Those boots? Wear them. Then use the two points, and the next boss is yours.</text>
@@ -104,15 +106,15 @@
 <text x="500" y="443" font-size="21" fill="#a6abb4" class="c">Find on the way</text>
 <rect x="682" y="437" width="188" height="1" fill="url(#thread)"/>
 <rect x="48" y="464" width="44" height="44" rx="3" fill="#331709" stroke="#ff9163" stroke-width="1.1"/>
-<path transform="translate(70 486) scale(19)" d="M0-.6.14-.16.6 0 .14.16 0 .6-.14.16-.6 0-.14-.16Z" fill="#ff9163"/>
+<text x="70" y="496" font-size="28" fill="#ffb08f" text-anchor="middle" class="b">!</text>
 <text x="104" y="482" font-size="23.5" fill="#f1eadc">2 passive points to spend</text>
 <text x="104" y="505" font-size="18.5" fill="#ff9163">Waiting since level 21</text>
 <rect x="48" y="527" width="44" height="44" rx="3" fill="#101827" stroke="#8d7850" stroke-width="1.1"/>
-<path transform="translate(70 549) scale(19)" d="M.12-.62-.36.1H-.04L-.14.62.38-.12H.06Z" fill="#ffd04d"/>
+<path transform="translate(57.0 536.0) scale(1.083)" d="M5.500 12.500 12 6l6.500 6.500M5.500 18.500 12 12l6.500 6.500" fill="none" stroke="#e7c98d" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="104" y="545" font-size="23.5" fill="#f1eadc">A better weapon</text>
 <text x="104" y="568" font-size="18.5" fill="#a6abb4">More damage a second</text>
 <rect x="48" y="590" width="44" height="44" rx="3" fill="#101827" stroke="#8d7850" stroke-width="1.1"/>
-<path transform="translate(70 612) scale(19)" d="M.18-.56A.58.58 0 1 0 .5.34.5.5 0 0 1 .18-.56Z" fill="#79a7e2"/>
+<path transform="translate(57.0 599.0) scale(1.083)" d="M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M8.800 12a3.200 3.200 0 1 0 6.400 0a3.200 3.200 0 1 0-6.400 0" fill="none" stroke="#e7c98d" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="104" y="608" font-size="23.5" fill="#f1eadc">Moon Strike</text>
 <text x="104" y="631" font-size="18.5" fill="#a6abb4">1 empty support socket</text>
 <rect x="342" y="533" width="98" height="33" rx="3" fill="url(#btn)" stroke="#a57a3f"/>
@@ -122,13 +124,14 @@
 <text x="556" y="482" font-size="23.5" fill="#f1eadc">Cold is 12% for Act 3</text>
 <text x="556" y="505" font-size="18.5" fill="#a6abb4">45% is a good number there</text>
 <rect x="500" y="527" width="44" height="44" rx="3" fill="#101827" stroke="#8d7850" stroke-width="1.1"/>
-<path transform="translate(522 549) scale(19)" d="M0-.56.44-.4V0C.44.32.2.5 0 .6-.2.5-.44.32-.44 0V-.4Z" fill="#e7c98d"/>
+<path transform="translate(509.0 536.0) scale(1.083)" d="M4 8.500V4h4.500M15.500 4H20v4.500M20 15.500V20h-4.500M8.500 20H4v-4.500M12 8.500v7M8.500 12h7" fill="none" stroke="#e7c98d" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="556" y="545" font-size="23.5" fill="#f1eadc">Your belt is empty</text>
 <text x="556" y="568" font-size="18.5" fill="#a6abb4">Any belt helps now</text>
 <rect x="500" y="590" width="44" height="44" rx="3" fill="#101827" stroke="#8d7850" stroke-width="1.1"/>
-<path transform="translate(522 612) scale(19)" d="M-.12-.44H.12V-.12H.44V.12H.12V.44H-.12V.12H-.44V-.12H-.12Z" fill="#e7c98d"/>
+<path transform="translate(509.0 599.0) scale(1.083)" d="M4 10.500h16V19H4ZM4 10.500C4 3.500 20 3.500 20 10.500M10.300 10.500v3.700h3.400v-3.700" fill="none" stroke="#e7c98d" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="556" y="608" font-size="23.5" fill="#f1eadc">+30 Spirit</text>
 <text x="556" y="631" font-size="18.5" fill="#a6abb4">Act 1: you walked past it</text>
+<path transform="translate(1220.0 93.0) scale(0.667)" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" fill="none" stroke="#a6abb4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M925 410H1242A13 13 0 0 0 1255 423V653A13 13 0 0 0 1242 666H925A13 13 0 0 0 912 653V423A13 13 0 0 0 925 410Z" fill="url(#pane)" stroke="url(#gold)" stroke-opacity=".6" stroke-width="1.3"/>
 <path d="M916 410.4l3.6 3.6-3.6 3.6-3.6-3.6z" fill="#d9b878"/>
 <path d="M1251 410.4l3.6 3.6-3.6 3.6-3.6-3.6z" fill="#d9b878"/>
@@ -153,7 +156,7 @@
 <text x="1206.5" y="580" font-size="25" fill="#f1eadc" text-anchor="middle" class="b">8</text>
 <rect x="935" y="592" width="222" height="6" rx="1" fill="#d8474a"/><rect x="1160" y="592" width="72" height="6" rx="1" fill="#6fb4f0"/>
 <text x="935" y="620" font-size="17" fill="#a6abb4" text-anchor="start"><tspan font-size="21.500" fill="#f1eadc">486</tspan> Life</text>
-<text x="1083" y="620" font-size="17" fill="#a6abb4" text-anchor="middle"><tspan font-size="21.500" fill="#f1eadc">158</tspan> Shield</text>
+<text x="1083" y="620" font-size="17" fill="#a6abb4" text-anchor="middle"><tspan font-size="21.500" fill="#f1eadc">158</tspan> ES</text>
 <text x="1232" y="620" font-size="17" fill="#a6abb4" text-anchor="end"><tspan font-size="21.500" fill="#f1eadc">+30</tspan> Spirit</text>
 <text x="935" y="649" font-size="17" fill="#a6abb4" text-anchor="start">Str <tspan font-size="21.500" fill="#86dc84">24</tspan></text>
 <text x="1083" y="649" font-size="17" fill="#a6abb4" text-anchor="middle">Dex <tspan font-size="21.500" fill="#86dc84">61</tspan></text>
