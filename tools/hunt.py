@@ -4,7 +4,9 @@ keep only clear upgrades, make an exact link for each of the best three, and put
 
   coach.py hunt boots --budget 10 --want life fire --must movement=20
   coach.py hunt weapon --want "cast speed" --max "2 Divine"
-  coach.py hunt belt --unique "Headhunter" --base "Heavy Belt"
+  coach.py hunt belt --unique "Headhunter"
+  coach.py hunt jewel --unique "Prism of Belief" --want "level of all flicker strike skills"
+  coach.py hunt jewel --unique    without a name: every unique for that slot and what it costs
   coach.py hunt             without a slot: what hunt.json describes
 
 Only the slot is needed. The same words in hunt.json, for a search that comes back often:
@@ -16,12 +18,14 @@ Only the slot is needed. The same words in hunt.json, for a search that comes ba
     "must": {"movement": 20},     the least it has to have. What would fall under the goal of the act is added by itself (floors)
     "min_level": 54,              item level requirement at least
     "base": "Velour Shoes",       exact base type
-    "unique": "Name"              for a unique item ("base" is needed too)
+    "unique": "Name"              for a unique item ("base" only when several have that name)
   }
 Words for want and must: life, mana, fire, cold, lightning, chaos, elemental, movement, rarity, energy shield, evasion, armour, runic ward, block,
 spirit, dps, physical dps, elemental dps, strength, dexterity, intelligence, attributes, sockets. And any other line in the game's own words,
 without its number: "increased Mana Regeneration Rate", "reduced Slowing Potency of Debuffs on You". A part of an ordinary modifier will do:
 "cast speed", "level of all minion skills". market.py knows where the market keeps each of them. A word it does not know stops the hunt.
+
+A jewel goes into a socket that is still empty, otherwise in the place of the one that does least. The hunt says which.
 
 Built in: instant buyout only, the character's level and Attributes, one exact listing per link. It never buys anything and needs no login.
 The address it asks is the trade site's own, GGG's rules for tools do not list it. So it only searches after a click or a question, far under
@@ -31,7 +35,7 @@ import argparse, collections, copy, json, math, os, re, sys, time, urllib.error,
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import acts, character, core, engine, facts, gear, imports, market, now, prices, slots, totals, worth  # noqa: E402
+import acts, character, core, engine, facts, gear, imports, market, now, prices, slots, totals, weapons, worth  # noqa: E402
 from core import read_json, write_json  # noqa: E402
 from market import NAMES, PERCENT, UNIT, bare, has, value, where  # noqa: E402
 
@@ -45,6 +49,7 @@ ALL_CALLS, ONE_HUNT = 16, 12
 # (so 5% for next to nothing, 12% for the whole budget). When something the character survives or deals falls by more than SLIP, that loss counts double.
 CLEAR, DEAR, SLIP = 5, 7, 2
 TRY = 60       # how many the engine puts on, about half a second each
+STARTER = 16   # up to this level people still wear the first bases, which ask for no Attributes
 ONE_NODE = 5   # Attribute points one travel passive gives: a gap that can be closed at once
 
 
@@ -119,7 +124,7 @@ def put_on(c, it, slot):
     """The character with this item on."""
     c = copy.deepcopy(c); it = dict(copy.deepcopy(it), inventoryId=slot)
     key = 'jewels' if slot == 'PassiveJewels' else 'equipment'; rest = c.get(key) or []
-    worn = next((x for x in rest if x.get('inventoryId') == slot), None)
+    worn = next((x for x in rest if x.get('inventoryId') == slot and (key != 'jewels' or x.get('x') == it.get('x'))), None)
     c[key] = [x for x in rest if x is not worn] + [it]
     return c
 
@@ -208,16 +213,20 @@ def floors(c, cls, act, before, worn, slot, category):
     return {k: x for k, x in out.items() if x > 0 and (isinstance(k, tuple) or where(k, category))}
 
 
-def can_carry(c, cls, act, before, worn):
+def can_carry(c, cls, act, before, worn, category):
     """The most of each Attribute an item may ask for, one travel passive included. Without it most of what is read has the wrong base: of 60 body
-    armours for a Witch 45 wanted Strength or Dexterity. The market also finds what asks for nothing."""
+    armours for a Witch 45 wanted Strength or Dexterity. Only for kinds that ask for Attributes: a search with such a limit hides every item that asks
+    for none of the three (tried on the market on Dec 24, 2026): all rings, amulets, belts, quivers and jewels, and the first bases of everything else. Those only
+    matter to who still wears them."""
+    asks = lambda b: any(gear.needs(b).values()); mine = gear.base_of(worn) if worn else None
+    if (c.get('level') or 1) <= STARTER or mine and not asks(mine) or not any(map(asks, gear.in_category(category))): return {}
     off = totals.numbers({**c, 'equipment': [x for x in c.get('equipment') or [] if x is not worn]}, cls, act)
     return {k.lower(): max(totals.least(before, a), totals.least(off, a)) + ONE_NODE for k, a in totals.SHORT.items()} if any(s['have'] for s in before['attributes']) else {}
 
 
-def query(spec, c, least, sort=None):
+def query(spec, c, least, sort=None, crit=0, levels=0, lines=()):
     """One search. least: {word: the least of it, or (words): how many of them there have to be}. sort: the word to have the most of first,
-    without it the cheapest first."""
+    without it the cheapest first. crit: the least Critical Hit Chance of a weapon. levels: at least that many in one of these lines."""
     f = {'type_filters': {'filters': {'category': {'option': spec['category']}}}, 'trade_filters': {'filters': {'price': {'max': spec['ask']}}},  # no currency named: every one of them, counted in Exalted by the market
          'req_filters': {'filters': {'lvl': {'max': c['level'], **({'min': spec['min_level']} if spec.get('min_level') else {})}, **{k: {'max': n} for k, n in spec.get('can', {}).items()}}}}
     printed, stats, by = {}, [{'type': 'and', 'filters': []}], {None: {'price': 'asc'}}
@@ -225,7 +234,7 @@ def query(spec, c, least, sort=None):
         if isinstance(k, tuple):
             stats.append({'type': 'count', 'filters': [{'id': where(w, spec['category'])[1], 'value': {'min': 1}} for w in k], 'value': {'min': v}})
             continue
-        place, ask = where(k, spec['category'])
+        place, ask = where(k, spec['category'], bool(spec.get('unique')))
         if place == 'printed': printed[ask] = {'min': v}; by[k] = {ask: 'desc'}
         elif place == 'total': stats[0]['filters'].append({'id': ask, 'value': {'min': v}}); by[k] = {f'stat.{ask}': 'desc'}
         else:
@@ -234,6 +243,8 @@ def query(spec, c, least, sort=None):
             by[k] = {f'stat.{ask[0][0]}': 'desc' if ask[0][1] > 0 else 'asc'}
             if len(one_of) == 1: stats[0]['filters'] += one_of
             else: stats.append({'type': 'count', 'filters': one_of, 'value': {'min': 1}})
+    if crit: printed['crit'] = {'min': crit}
+    if levels: stats.append({'type': 'count', 'filters': [{'id': i, 'value': {'min': levels}} for t in lines if (w := where(t, spec['category'])) for i, _ in w[1]], 'value': {'min': 1}})
     if printed: f['equipment_filters'] = {'filters': printed}
     q = {'status': {'option': 'securable'}, 'filters': f, 'stats': stats}
     if spec.get('unique'): q['name'] = spec['unique']
@@ -263,8 +274,25 @@ def gather(spec, c, least, worn):
     return list(seen.values()), total, every, {**least, **more}
 
 
+def aimed(spec, c, least, weighed):
+    """gather() for a weapon that hits: a search for each way to be as good as what is worn (weapons.py), cheapest first, and then the cheapest of
+    every one of them in turn, so that no way crowds out the others. Nine calls at most."""
+    ways, lists, total = weapons.corners(weighed), [], 0
+    for n, crit, much in ways:
+        d = search(query(spec, c, {**least, weighed['kind']: max(least.get(weighed['kind'], 0), much)}, crit=crit, levels=n, lines=weighed['lines']))
+        lists.append([(i, d['id']) for i in d.get('result', [])]); total += d.get('total', 0)
+    turns = {}
+    for k in range(max(map(len, lists), default=0)):
+        for x in lists:
+            if k < len(x): turns.setdefault(*x[k])
+    read = list(turns)[:10 * (9 - len(ways))]
+    found = [(r, turns[r['id']]) for r in (fetch(read, turns[read[0]]) if read else [])]  # the market gives them all for the id of any search
+    return found, total, len(read) == len(turns) and all(len(x) < 100 for x in lists), {**least, 'ways': ways}
+
+
 def exact_link(r):
-    """A search that finds this one listing and nothing else."""
+    """(a search that finds this one listing and nothing else, how many it finds). A jewel is nothing but its lines, so ten with the same lines for the
+    same price are one and the same thing, and any of them will do."""
     it, price = r['item'], r['listing']['price']
     f = {'trade_filters': {'filters': {'price': {'min': price['amount'], 'max': price['amount'], 'option': price['currency']}}}}
     q = {'status': {'option': 'securable'}, 'type': it.get('baseType') or it['typeLine'], 'filters': f, 'stats': [{'type': 'and', 'filters': []}]}
@@ -282,7 +310,8 @@ def exact_link(r):
         for x in pins: x.pop('value', None)
         d = search({'query': q, 'sort': {'price': 'asc'}})
         if r['id'] not in d.get('result', []): return None, 0
-    return page() + d['id'], d.get('total', 0)
+    twins = r['item'].get('baseType') in {b['name'] for b in gear.in_category('jewel')} and pins and all('value' in x for x in pins)
+    return page() + d['id'], 1 if twins else d.get('total', 0)
 
 
 def card(r, j, link, query):
@@ -300,7 +329,7 @@ def read_spec(s=None, c=None, act=1):
     if s['slot'] not in gear.SLOTS: raise Stop(f"Slot has to be one of: {', '.join(gear.SLOTS)}.")
     s['category'] = gear.category(s['slot'], c or {})
     if not s['category']: raise Stop(f"I do not know what kind of {s['slot']} this build uses. Put it in [build] in build.toml.")
-    s['want'], s['must'] = [understood(w, s['category']) for w in s['want']], {understood(k, s['category']): v for k, v in s['must'].items()}
+    s['want'], s['must'] = [understood(w, s['category'], s.get('unique')) for w in s['want']], {understood(k, s['category'], s.get('unique')): v for k, v in s['must'].items()}
     plan, most = now.load_plan()[0], core.settings()['market']['budget']
     s['budget'] = s.get('budget') or plan.get('budget') or acts.budget(act)
     if not isinstance(s['budget'], (int, float)) or s['budget'] <= 0: raise Stop('Give a budget in Exalted, for example "budget": 10.')
@@ -309,25 +338,39 @@ def read_spec(s=None, c=None, act=1):
     # Better gear is priced in whole Divines, so a limit in Divine gets a little air for the market's own rate.
     s['max'] = max(float(divine[1]) * prices.load()['divine'] if divine else float(limit), s['budget'])
     s['top'], s['ask'] = (f'{float(divine[1]):g} Divine', math.ceil(s['max'] * 1.04)) if divine and s['max'] > s['budget'] else (f"{s['max']:g} Exalted", s['max'])
-    if s.get('unique') and not s.get('base'): raise Stop('A unique needs its base type as well.')
+    if s.get('unique'): s['unique'], s['base'] = unique(s['unique'], s.get('base'), s['category'])
     return s
 
 
-def understood(word, category):
-    """The word as market.py knows it. A search for something else would find nothing and look like "nobody sells it"."""
+def unique(name, base, category):
+    """(name, base) of a unique as the market writes them. Only the name is needed, the price list knows the base."""
+    kind = {b['type'] for b in gear.in_category(category)}; for_sale = [x for x in prices.load()['uniques'] if (gear.bases().get(x[1]) or {}).get('type') in kind]
+    said = lambda xs: '; '.join(f"{n}, {b}, from {p:.0f} Exalted" for n, b, p, _ in sorted(xs, key=lambda x: x[2]))
+    fit = [x for x in for_sale if x[0].lower() == str(name).lower() and (not base or x[1].lower() == str(base).lower())]
+    if len({x[1] for x in fit}) == 1: return fit[0][0], fit[0][1]
+    if fit: raise Stop(f'There are several called {fit[0][0]}, so give the base too: {said(fit)}.')
+    if name != '?' and base: return name, base  # new ones are not on the list yet
+    raise Stop((f'No {gear.called(category)} called "{name}" is on the price list. ' if name != '?' else '') + f'Uniques for that slot: {said(for_sale) or "none on the price list"}. {core.CMD} wiki "Name" says what one does.')
+
+
+def understood(word, category, unique=None):
+    """The word as market.py knows it. A search for something else would find nothing and look like "nobody sells it". A unique can have any line."""
     w = market.meaning(word, category)
     if not w and market.can_learn(): market.learn(call('GET', '/api/trade2/data/stats')['result']); w = market.meaning(word, category)
     if not w:
         near = market.close_to(word)
         raise Stop(f'The market knows no line "{word}". Use one of these words: {", ".join(market.WORDS)}. Or the line as the game writes it.' + (f" Close to it: {'; '.join(near)}." if near else ''))
-    if not where(w, category): raise Stop(f'No {gear.called(category)} can have {w}, so leave that out.')
+    if not where(w, category, bool(unique)): raise Stop(f'No {gear.called(category)} can have {w}, so leave that out. Without --want the hunt looks for what helps this build most.')
     return w
 
 
 def wishes(c, slot, later):
     """What to look for when nobody said it: the elements that are short, and the lines the engine finds best for this slot."""
     word = next(w for w, v in gear.SLOTS.items() if v[0] == slot); have = {k: totals.least(later, v) for k, v in totals.SHORT.items()}
-    base = slots.base_for(c, word, have) if word != 'jewel' else None
+    if word == 'jewel':  # any colour fits any socket, so every line that a jewel can have
+        found = {t: n for b in gear.in_category('jewel') if b.get('subtype') != 'Radius' for n, t, *_ in worth.best_lines(b, c.get('level') or 1)}
+        return sorted(found, key=lambda t: -found[t])[:3]
+    base = slots.base_for(c, word, have)
     if base and gear.weapon_type(base) and gear.dps(base) and gear.weapon_type(base) not in gear.CASTING: return ['dps']
     rolls = {t for t, *_ in gear.rolls(base, c.get('level') or 1)} if base else set()
     short = [r['element'].lower() for r in sorted(later['resistances'][:3], key=lambda r: -r['under']) if r['under'] >= 10 and f"+#% to {r['element']} Resistance" in rolls][:2]
@@ -362,29 +405,37 @@ def hunt(spec=None):
     if wait > 20: raise pause(wait)  # before it starts, not halfway
     worth.measure(source, act, ahead)
     before = totals.numbers(c, cls, ahead); slot, category = gear.SLOTS[spec['slot']][0], spec['category']
-    worn = next((x for x in (c.get('jewels') if slot == 'PassiveJewels' else c.get('equipment')) or [] if x.get('inventoryId') == slot), None)
-    spec['want'] = spec['want'] or [w for w in wishes(c, slot, before) if where(w, category)] or ['life']
-    spec['can'] = can_carry(c, cls, ahead, before, worn)
+    worn, x = slots.place(c) if slot == 'PassiveJewels' else (slots.worn_in(c, spec['slot']), None)
+    if slot == 'PassiveJewels' and x is None: raise Stop('There is no Jewel Socket on the passive tree yet, so a jewel has no place to go.')
+    at = dict(inventoryId=slot, x=x if x is not None else (worn or {}).get('x', 0), y=(worn or {}).get('y', 0))
+    if not spec.get('unique'):  # a unique is wanted for what it is
+        spec['want'] = spec['want'] or [w for w in wishes(c, slot, before) if where(w, category)]
+        if not spec['want']: raise Stop(f"Nothing is known that a {spec['slot']} could do for this build, so say what it should have with --want.")
+    spec['can'] = can_carry(c, cls, ahead, before, worn, category)
     least = {**({} if spec.get('unique') else floors(c, cls, ahead, before, worn, slot, category)), **spec['must']}
-    found, total, every, asked = gather(spec, c, least, worn)
+    weighed = weapons.weigh(source, ahead, worn, slot, category, c.get('level') or 1) if spec['want'][:1] == ['dps'] and not spec.get('unique') else None
+    found, total, every, asked = aimed(spec, c, least, weighed) if weighed else gather(spec, c, least, worn)
+    ways = asked.pop('ways', None)
     rated, broke = [], collections.Counter()
     for r, qid in found:
-        j, cost = judge(c, cls, ahead, before, worn, r['item'], slot, spec), in_exalted(r['listing'].get('price') or {})
+        r['item'] = dict(r['item'], **at); j, cost = judge(c, cls, ahead, before, worn, r['item'], slot, spec), in_exalted(r['listing'].get('price') or {})
         if isinstance(j, str): broke[j] += 1
         elif cost: rated.append((r, j, qid, cost))
         else: broke['priced in an orb without a known value'] += 1
     rated = sorted(rated, key=lambda x: -x[1]['score'])[:TRY]
-    tried = engine.try_on(source, ahead, [dict(r['item'], inventoryId=slot, x=(worn or {}).get('x', 0), y=(worn or {}).get('y', 0)) for r, _, _, _ in rated])
+    tried = engine.try_on(source, ahead, [r['item'] for r, _, _, _ in rated], True)
     for (r, j, _, _), m in zip(rated, tried):
-        j['tried'] = m and {k: m[k] for k in engine.TRIED}; j['facts'] = facts.told((m['damage'],), m['seen']) if m else []
+        j['tried'] = m and {k: m[k] for k in engine.TRIED}; j['facts'] = facts.told((m['damage'],), m['seen']) + m['more'] + facts.heavy(m['seen']) if m else []
         if m and m['dressed']: j['warn'].append('counted with the quality and runes yours has')
         if m:  # what Path of Building cannot read is not in its numbers, so it is named
-            known = {bare(x) for x in j['unsure'] + character.lines_of(worn or {})}
+            read, known = {bare(x) for x in m['unread']}, {bare(x) for x in character.lines_of(worn or {})}
+            j['unsure'] = [x for x in j['unsure'] if bare(x) in read]; known |= {bare(x) for x in j['unsure']}  # what it did read is in the numbers
             j['unsure'] += [x for x in m['unread'] if not x.startswith('Bonded') and bare(x) not in known and worth.general(x) is None]
     lost = [x[0]['item'].get('name') for x in rated if not x[1]['tried']]
     rated = [x for x in rated if x[1]['tried']]
-    out = dict(total=total, every=every, looked=len(found), lost=lost, broke=broke, **settle(spec, worn, before, rated))
+    out = dict(total=total, every=every, looked=len(found), lost=lost, broke=broke, ways=ways, **settle(spec, worn, before, rated))
     out['asked'] = ', '.join(f"{v} of {', '.join(w.capitalize() for w in k)}" if isinstance(k, tuple) else market.said(k, v) if '#' in k else f"{v:g}{'%' if k in PERCENT else ''} {NAMES.get(k, k.capitalize() if k in market.WORDS else k)}" for k, v in asked.items())
+    if ways: out['asked'] = ', '.join(filter(None, [out['asked'], weapons.said(ways, weighed['kind'])]))
     if not found: out['note'] = f"No {spec['slot']} for sale up to {spec['top']} has all that was asked for: {out['asked']}."  # not the same as "nothing is better", and the way a search that asks for too much shows itself
     return out
 
@@ -392,18 +443,24 @@ def hunt(spec=None):
 def settle(spec, worn, before, rated):
     """From everything that was measured: the cards, and the line that says what came out."""
     good = [x for x in rated if real(x[1], x[3], spec['max'])]
-    # Reasonably priced: out goes what costs more than another find that is at least as good.
-    good = [x for x in good if not any(y is not x and y[3] <= x[3] and total_of(y[1]) >= total_of(x[1]) and (y[3], -total_of(y[1])) != (x[3], -total_of(x[1])) for y in good)]
+    # Reasonably priced: out goes what costs more than another find that is at least as good. A weapon is bought for its damage, so there one that
+    # blocks more is no reason to hide one that hits harder.
+    hits = 'dps' in (spec['want'] or [''])[0]; worth_of = lambda x: (total_of(x[1]), *([x[1]['tried']['damage']] if hits else []))
+    beats = lambda y, x: y[3] <= x[3] and all(a >= b for a, b in zip(worth_of(y), worth_of(x))) and (y[3], worth_of(y)) != (x[3], worth_of(x))
+    good = [x for x in good if not any(y is not x and beats(y, x) for y in good)]
     good.sort(key=lambda x: asks(x[3], spec['max']) - total_of(x[1]))  # the most above what its price asks for
+    hard = max(good, key=lambda x: x[1]['tried']['damage'] - asks(x[3], spec['max']), default=None)
+    if hits and hard and hard not in good[:3]: good.remove(hard); good.insert(2, hard)  # always among the three
+    good = list({(x[3], str(character.lines(x[0]['item'])) if spec['slot'] == 'jewel' else x[0]['id']): x for x in reversed(good)}.values())[::-1]  # ten of the same are one find
     cards, unlinked = [], []
     for r, j, qid, cost in good[:5]:
         if len(cards) == 3: break
         link, hits = exact_link(r)
-        if link and hits == 1: cards.append(dict(card(r, j, link, qid), total=round(total_of(j), 1), paid=cost))
+        if link and hits == 1: cards.append(dict(card(r, j, link, qid), total=round(total_of(j), 1), hits=j['tried']['damage'], paid=cost))
         else: unlinked.append(f"{r['item'].get('name')} for {r['listing']['price']['amount']:g} {r['listing']['price']['currency'].capitalize()}")
     if len(cards) > 1:  # why each one is there
         for k in cards: k['why'] = 'In between'
-        for name, k in (('Cheapest', min(cards, key=lambda k: k['paid'])), ('Strongest', max(cards, key=lambda k: k['total'])), ('Best for the money', cards[0])): k['why'] = name
+        for name, k in (('Cheapest', min(cards, key=lambda k: k['paid'])), ('Strongest', max(cards, key=lambda k: k['total'])), *([('Most damage', max(cards, key=lambda k: k['hits']))] if hits else []), ('Best for the money', cards[0])): k['why'] = name
     top, low = spec['top'], f"{spec['budget']:g} Exalted"
     best = min((x for x in rated if x[1]['gap'] <= ONE_NODE), key=lambda x: asks(x[3], spec['max']) - total_of(x[1]), default=None)
     if not cards and unlinked: note = f'Found {unlinked[0]}, but no clean link to it. Ask your coach.'
@@ -439,7 +496,7 @@ def asked(words):
     if not words: return None
     ap = argparse.ArgumentParser(prog='coach.py hunt', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('slot', nargs='+'); ap.add_argument('--budget', type=float); ap.add_argument('--max'); ap.add_argument('--want', nargs='+', default=[]); ap.add_argument('--must', nargs='+', default=[], metavar='WORD=NUMBER')
-    ap.add_argument('--min-level', type=int); ap.add_argument('--base'); ap.add_argument('--unique'); a = ap.parse_args(words); must = {}
+    ap.add_argument('--min-level', type=int); ap.add_argument('--base'); ap.add_argument('--unique', nargs='?', const='?'); a = ap.parse_args(words); must = {}
     for x in a.must:
         k, eq, v = x.rpartition('=')
         try: must[k.strip()] = float(v) if '.' in v else int(v)
@@ -454,7 +511,7 @@ def main(argv=None):
     try: f = hunt(asked(sys.argv[1:] if argv is None else argv))
     except Stop as e: raise SystemExit(str(e))
     spec, worn, cards = f['spec'], f['worn'], f['cards']
-    print(f"{f['total']} listings with clearly more {re.sub(r'^[+]?#%? (?:to )?', '', spec['want'][0])} for {label_of(spec)}{'' if f['every'] else ', too many to read all'}. Read {f['looked']}, tried {f['tried']} on, {f['good']} are a clear upgrade." + (f" Left out {f['broke'].total()}: {', '.join(f'{n} {why}' for why, n in f['broke'].most_common(3))}." if f['broke'] else ''))
+    print(f"{f['total']} listings{' about as good as yours or better' if f['ways'] else ' with clearly more ' + re.sub(r'^[+]?#%? (?:to )?', '', spec['want'][0]) if spec['want'] else ''} for {label_of(spec)}{'' if f['every'] else ', too many to read all'}. Read {f['looked']}, tried {f['tried']} on, {f['good']} are a clear upgrade." + (f" Left out {f['broke'].total()}: {', '.join(f'{n} {why}' for why, n in f['broke'].most_common(3))}." if f['broke'] else ''))
     print(f"At least: {f['asked'] or 'nothing in particular'}.")
     if f['lost']: print(f"Path of Building could not measure {len(f['lost'])}: {', '.join(map(str, f['lost'][:5]))}. If that is many, look at tools/engine.py before you trust this hunt.")
     print(f"Worn now: {character.item_label({'name': worn.get('name'), 'base': worn.get('typeLine')}) if worn else 'nothing there'}\n{f['note']}")
@@ -466,7 +523,7 @@ def main(argv=None):
         print(f"\n{n}. {k['name']}, {k['base']}, level {k['level']}, {k['price']}" + (f" (about {k['cost']} Exalted)" if k['cost'] else '') + (', CORRUPTED' if k['corrupted'] else '') + f"\n   {', '.join(k['facts']) or 'nothing that can be measured'}"
               f"\n   gains {', '.join(k['more']) or 'nothing'}; loses {', '.join(k['less']) or 'nothing'}" + (f"; special: {', '.join(k['also'])}" if k['also'] else '') + (f"; NOBODY HAS WEIGHED THIS, judge it yourself: {', '.join(k['unsure'])}" if k['unsure'] else '') + (f"; watch out: {', '.join(k['warn'])}" if k['warn'] else '') + f"\n   {'; '.join(k['mods'])}\n   {k['link']}")
     if any(' short' in w for k in cards for w in k['warn']): print('\n"Short" means: one +5 travel passive for that Attribute first, then it can be worn. Say so.')
-    print(f'\nThese are on the page now, numbered the same way. Damage is measured on {engine.read().get("first") or "the first main skill"}. Tell {core.name()} which one you would take and why in one or two lines, with its link. Say so if you disagree with the order. Only the player clicks and buys.')
+    print(f'\nThese are on the page now, numbered the same way. Damage is that of all main skills together. Tell {core.name()} which one you would take and why in one or two lines, with its link. Say so if you disagree with the order. Only the player clicks and buys.')
 
 
 if __name__ == '__main__': main()

@@ -11,6 +11,8 @@
   coach.py plan done "..."                      a goal or a passive of the plan is done or dropped: a part of its words is enough
   coach.py plan mute "Skill"                    the player does not care about it: no more lines and warnings.   unmute brings it back
   coach.py plan reject "Name"                   a skill, support or passive the player turned down: never suggested again.   unreject
+  coach.py plan opener "Skill"                  the player starts fights with it, so nothing is built up when it hits.   unopener
+  coach.py plan full "Combo"                    the opener fills that at once, so the skills after it have all of it.   unfull
   coach.py plan act 4                           the act, when the game's log does not know it (7 is maps).   plan act auto
   coach.py plan budget 10                       Exalted Orbs for a market hunt.   plan budget auto
 
@@ -61,6 +63,8 @@ def show(plan):
     rows += [f"next: {w['target']}" + (f" ({w['why']})" if w.get('why') else '') for w in plan.get('next_passives') or [] if isinstance(w, dict) and w.get('target')] + [f'goal: {g}' for g in plan.get('goals') or []]
     rows += [f"{k}: {', '.join(map(str, plan[k]))}" for k in ('muted', 'later') if plan.get(k)] + [f'{k}: {plan[k]}' for k in ('act', 'budget', 'budget_max') if plan.get(k)]
     no = core.profile()['build']['rejected']; rows += [f"turned down by the player: {', '.join(no)}"] if no else []
+    first = core.profile()['build']['openers']; rows += [f"starts the fights: {', '.join(first)}"] if first else []
+    ready = core.profile()['fight']['full']; rows += [f"full after that: {', '.join(ready)}"] if ready else []
     return '\n'.join(rows) or 'The plan is empty.'
 
 
@@ -107,10 +111,27 @@ def reject(name, back=False):
     return f'{name} may be suggested again.' if back else f'{name} is not suggested any more.'
 
 
+def opener(name, back=False):
+    """Into the build profile too: how the player fights is nothing Path of Building could know."""
+    p = core.load_toml(core.PROFILE, core.PROFILE_SHAPE); have = p['build']['openers']; name = name if back else called(name)
+    left = [x for x in have if x.lower() != name.lower()]
+    if back and len(left) == len(have): raise SystemExit(f"That starts no fight. Those that do: {', '.join(have) or 'none'}.")
+    p['build']['openers'] = left + ([] if back else [name]); core.save_profile(p)
+    return f'{name} does not start the fights any more.' if back else f'{name} starts the fights: its supports are counted with nothing built up.'
+
+
+def full(what, back=False):
+    """What stands ready after the opener. The supports are measured with it at every step anyway, this says which step is true."""
+    p = core.load_toml(core.PROFILE, core.PROFILE_SHAPE); have = p['fight']['full']; left = [x for x in have if x.lower() != what.lower()]
+    if back and len(left) == len(have): raise SystemExit(f"That is not counted as full. What is: {', '.join(have) or 'nothing'}.")
+    p['fight']['full'] = left + ([] if back else [what[:1].upper() + what[1:]]); core.save_profile(p)
+    return f'{what} is not counted as full any more.' if back else f'{what} counts as full in every skill that does not start the fight.'
+
+
 def main(argv=None):
     core.utf8()
     ap = argparse.ArgumentParser(prog='coach.py plan', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('what', nargs='?', choices=('say', 'focus', 'steps', 'next', 'goal', 'done', 'mute', 'unmute', 'reject', 'unreject', 'act', 'budget')); ap.add_argument('words', nargs='*'); ap.add_argument('--first', action='store_true'); ap.add_argument('--only', action='store_true')
+    ap.add_argument('what', nargs='?', choices=('say', 'focus', 'steps', 'next', 'goal', 'done', 'mute', 'unmute', 'reject', 'unreject', 'opener', 'unopener', 'full', 'unfull', 'act', 'budget')); ap.add_argument('words', nargs='*'); ap.add_argument('--first', action='store_true'); ap.add_argument('--only', action='store_true')
     a = ap.parse_args(argv)
     if not core.ready(): raise SystemExit(core.not_ready())
     try:
@@ -122,6 +143,12 @@ def main(argv=None):
     if a.what in ('reject', 'unreject'):
         if not a.words: raise SystemExit(f'What? {core.CMD} plan --help shows how.')
         return print(reject(' '.join(a.words).strip(), a.what == 'unreject'))
+    if a.what in ('opener', 'unopener'):
+        if not a.words: raise SystemExit(f'Which skill? {core.CMD} plan --help shows how.')
+        return print(opener(' '.join(a.words).strip(), a.what == 'unopener'))
+    if a.what in ('full', 'unfull'):
+        if not a.words: raise SystemExit(f'What? {core.CMD} plan --help shows how.')
+        return print(full(' '.join(a.words).strip(), a.what == 'unfull'))
     new, said = change(plan, a.what, a.words, a.first, a.only)
     core.write_json(core.PLAN, new, indent=1); print(said)
 

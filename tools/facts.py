@@ -101,7 +101,7 @@ def told(gain, seen, least=1, small=False):
     return out
 
 
-HEAVY = dict(area=('area', .75), minion_area=('area of a minion', .75), uses=('uses a second', .85), minion_uses=('attacks of a minion a second', .85), projectiles=('projectiles', .75))  # what a player feels at once, and from which part of it on
+HEAVY = dict(area=('area', .75), minion_area=('area of a minion', .75), uses=('uses a second', .85), minion_uses=('attacks of a minion a second', .85), projectiles=('projectiles', .75), life_leech=('Life leech', .6), mana_leech=('Mana leech', .6))  # what a player feels at once, and from which part of it on
 MORE_IS_WORSE = ('cost', 'cooldown', 'reload', 'delay')
 
 
@@ -109,6 +109,32 @@ def heavy(seen):
     """['-50% area'] of what a change takes away so that everybody feels it, however good the damage is."""
     m = moved(seen)
     return [f'{100 * (m[k][1] / m[k][0] - 1):.0f}% {w}' for k, (w, least) in HEAVY.items() if k in m and m[k][0] > 0 and m[k][1] <= least * m[k][0]]
+
+
+BUSY = .75  # the part of a fight somebody attacks in, the rest goes into walking and dodging. An estimate: Mana comes back all the time, leech only from hits
+
+
+def flow(skills):
+    """How much of the Mana that these skills cost comes back in a fight, each used for the same time: 1 is all of it. More when nothing costs Mana."""
+    spent = sum(s['cost'] * s['uses'] for s in skills)
+    return sum(s['mana_regen'] / BUSY + s['mana_leech'] + s['mana_recoup'] for s in skills) / spent if spent > 0 else 9
+
+
+HOLDS = .9  # from here on somebody lives from what comes back, below it from the pool, a flask or pauses, and then a little less changes nothing
+
+
+def whole(hits, by, was, now):
+    """(damage in percent with what the Mana allows, words) of an item. hits: percent for all main skills together, by: for each of them, was and now:
+    their flow(). Mana that holds has to go on holding: who can pay only 80% of the attacks makes 80% of them."""
+    damage, words, top = hits, [], min(was, 1)
+    if was >= HOLDS and now < top - .02: damage = 100 * ((1 + hits / 100) * now / top - 1); words.append(f'Mana no longer holds in a long fight, {100 * now:.0f}% of it comes back')
+    elif was < HOLDS and now >= 1: words.append('Mana holds in a fight')
+    order = sorted(by.items(), key=lambda x: -x[1])
+    if order and order[0][1] - order[-1][1] >= SPREAD: words += [f'{n} {x:+.0f}%' for n, x in (order[0], order[-1])]
+    return round(damage, 2), words
+
+
+SPREAD = 4  # percent between the main skill that gets most from an item and the one that gets least, from there on both are named
 
 
 def helps(seen):

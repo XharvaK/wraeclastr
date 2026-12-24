@@ -33,7 +33,7 @@ def at(m, monkeypatch, tmp_path):
 # ---------- the three places ----------
 
 @pytest.mark.parametrize('word, category, place, ask', [
-    ('fire', 'accessory.ring', 'total', 'pseudo.pseudo_total_fire_resistance'), ('strength', 'armour.shield', 'total', 'pseudo.pseudo_total_strength'), ('life', 'jewel', 'total', 'pseudo.pseudo_total_life'),
+    ('fire', 'accessory.ring', 'total', 'pseudo.pseudo_total_fire_resistance'), ('strength', 'armour.shield', 'total', 'pseudo.pseudo_total_strength'), ('fire', 'jewel', 'total', 'pseudo.pseudo_total_fire_resistance'),
     ('evasion', 'armour.gloves', 'printed', 'ev'), ('energy shield', 'armour.focus', 'printed', 'es'), ('block', 'armour.shield', 'printed', 'block'), ('runic ward', 'armour.helmet', 'printed', 'ward'),
     ('spirit', 'weapon.sceptre', 'printed', 'spirit'), ('dps', 'weapon.bow', 'printed', 'dps'), ('physical dps', 'weapon.twomace', 'printed', 'pdps'), ('sockets', 'weapon.wand', 'printed', 'rune_sockets'),
     ('spirit', 'armour.chest', 'line', 'explicit.stat_3981240776'), ('spirit', 'accessory.amulet', 'line', 'explicit.stat_3981240776'), ('evasion', 'accessory.ring', 'line', 'explicit.stat_2144192055'),
@@ -125,7 +125,8 @@ def test_every_modifier_on_every_kind_of_item_is_understood(m):
     assert len(kinds) > 25 and not bad
 
 
-@pytest.mark.parametrize('word, category, words', [('block', 'accessory.ring', 'No ring can have block'), ('dps', 'weapon.wand', 'No wand can have dps'), ('sockets', 'accessory.belt', 'No belt can have sockets'), ('physical dps', 'armour.focus', 'No focus can have physical dps')])
+@pytest.mark.parametrize('word, category, words', [('block', 'accessory.ring', 'No ring can have block'), ('dps', 'weapon.wand', 'No wand can have dps'), ('sockets', 'accessory.belt', 'No belt can have sockets'), ('physical dps', 'armour.focus', 'No focus can have physical dps'),
+    ('life', 'jewel', 'No jewel can have life'), ('spirit', 'accessory.ring', 'No ring can have spirit'), ('movement', 'accessory.amulet', 'No amulet can have movement')])
 def test_an_impossible_word_stops_the_hunt(m, at, word, category, words):
     with pytest.raises(m.hunt.Stop, match=words): at([], category, [word])
 
@@ -142,6 +143,56 @@ def test_a_line_from_a_new_patch(m, at):
     names, _, s = at([item], 'accessory.ring', ['increased Moon Cheese'], lines=new)
     assert names == ['Find 1'] and [p for _, p, _ in s.calls].count('/api/trade2/data/stats') == 1
     assert json.load(open(m.market.FILE, encoding='utf-8'))['asked'] and not m.market.can_learn()
+
+
+# ---------- jewels ----------
+
+def jewel(m, n, *lines, name=None, base='Emerald', **more):
+    x = m.stall.listing(n, 'jewel', base, 'PassiveJewels', lines, **more)
+    if name: x['item'].update(name=name, rarity='Unique')
+    return x
+
+
+@pytest.mark.parametrize('word, line', [('increased Physical Damage', '#% increased Global Physical Damage'), ('energy shield', '#% increased maximum Energy Shield'), ('evasion', '#% increased Evasion Rating'), ('damage with quarterstaves', '#% increased Damage with Quarterstaves')])
+def test_a_jewel_has_words_of_its_own(m, at, word, line):
+    """The hunt that found nothing: "increased Physical Damage" is a line of weapons, and Energy Shield on a jewel is never a flat number."""
+    assert m.market.meaning(word, 'jewel') == line
+    assert at([jewel(m, 1, line.replace('#', '10')), jewel(m, 2, '5% increased Attack Speed')], 'jewel', [word])[0] == ['Find 1']
+
+
+def test_a_unique_jewel_by_its_name(m, monkeypatch):
+    monkeypatch.setattr(m.hunt.prices, 'load', lambda: dict(uniques=[['Prism of Belief', 'Diamond', 1, 900], ['Grand Spectrum', 'Ruby', 8000, 40], ['Grand Spectrum', 'Emerald', 370, 80], ['Headhunter', 'Heavy Belt', 9000, 5]]))
+    assert m.hunt.unique('prism of belief', None, 'jewel') == ('Prism of Belief', 'Diamond') and m.hunt.unique('Headhunter', None, 'accessory.belt') == ('Headhunter', 'Heavy Belt')
+    assert m.hunt.unique('Brand New', 'Ruby', 'jewel') == ('Brand New', 'Ruby') and m.hunt.unique('Grand Spectrum', 'ruby', 'jewel') == ('Grand Spectrum', 'Ruby')
+    with pytest.raises(m.hunt.Stop, match='several called Grand Spectrum'): m.hunt.unique('Grand Spectrum', None, 'jewel')
+    with pytest.raises(m.hunt.Stop, match='^Uniques for that slot: Prism of Belief, Diamond, from 1 Exalted; Grand Spectrum') as e: m.hunt.unique('?', None, 'jewel')
+    assert 'Headhunter' not in str(e.value)
+    with pytest.raises(m.hunt.Stop, match='No jewel called "Prism of Relief"'): m.hunt.unique('Prism of Relief', None, 'jewel')
+    assert m.hunt.asked(['jewel', '--unique'])['unique'] == '?'
+
+
+def test_a_line_of_a_unique_is_found_and_ten_of_the_same_are_one(m, monkeypatch, tmp_path):
+    monkeypatch.setattr(m.market, 'FILE', str(tmp_path / 'lines.json')); monkeypatch.setattr(m.market, '_book', {})
+    line = '+{} to Level of all Flicker Strike Skills'; stock = [jewel(m, n, line.format(k), name='Prism of Belief', base='Diamond', price=p) for n, k, p in ((1, 1, 1), (2, 2, 12), (3, 2, 12), (4, 2, 14), (5, 3, 900))]
+    s = m.stall.Stall(*stock); monkeypatch.setattr(m.hunt, 'call', s)
+    spec = dict(category='jewel', ask=100, want=[m.hunt.understood('level of all flicker strike skills', 'jewel', 'Prism of Belief')], unique='Prism of Belief', base='Diamond')
+    found, *_ = m.hunt.gather(spec, C, {}, None); assert {r['id'] for r, _ in found} == {'id1', 'id2', 'id3', 'id4'}
+    link, hits = m.hunt.exact_link(found[1][0]); assert hits == 1 and s.searches()[-1]['query']['stats'][0]['filters'] == [{'id': 'explicit.stat_448592698|13', 'value': {'min': 2, 'max': 2}}]
+    ring = [m.stall.listing(n, 'accessory.ring', 'Iron Ring', 'Ring', ('+30 to Strength',)) for n in (6, 7)]; monkeypatch.setattr(m.hunt, 'call', m.stall.Stall(*ring))
+    assert m.hunt.exact_link(ring[0])[1] == 2, 'two rings with the same line may still differ'
+
+
+def test_the_socket_a_jewel_goes_into(m):
+    """An empty one first, then the one with the jewel that does least. The others stay where they are."""
+    import slots, tables
+    order = tables.load()['sockets']; mine = [i for i in order if slots.reference.nodes().get(i, {}).get('name') == 'Jewel Socket'][:2]; a, b = map(order.index, mine)
+    j = lambda x, *lines: m.characters.worn('Emerald', 'PassiveJewels', lines, x=x)
+    c = dict(level=60, equipment=[], passives=dict(hashes=mine), jewels=[j(a, '30% increased Mana Regeneration Rate')])
+    assert slots.place(c) == (None, b)
+    c['jewels'].append(j(b)); worn, x = slots.place(c); assert x == b and worn is c['jewels'][1]
+    new = dict(j(b, '+9% to Cold Resistance')); after = m.hunt.put_on(c, new, 'PassiveJewels')['jewels']
+    assert [i['x'] for i in after] == [a, b] and after[1]['explicitMods'] == new['explicitMods'] and after[0] == c['jewels'][0]
+    assert slots.place(dict(c, passives=dict(hashes=[]), jewels=[])) == (None, None)
 
 
 # ---------- several Attributes at once ----------
@@ -169,15 +220,20 @@ def test_several_attributes_at_once(m, at, monkeypatch):
 
 
 def test_only_what_can_be_worn_is_asked_for(m):
-    """A Witch gets no plate armour to read, and still what asks for no Attribute at all."""
+    """A Witch gets no plate armour to read. A ring asks for no Attribute, and any limit on them would hide it, like every amulet, belt, quiver and jewel."""
     c, _ = needy(m); chest = next(i for i in c['equipment'] if i['inventoryId'] == 'BodyArmour'); before = m.totals.numbers(c, 'Witch', 3)
-    can = m.hunt.can_carry(c, 'Witch', 3, before, chest); have = before['attributes'][0]['have']
+    can = m.hunt.can_carry(c, 'Witch', 3, before, chest, 'armour.chest'); have = before['attributes'][0]['have']
     assert have['Strength'] <= can['str'] <= have['Strength'] + 10 and set(can) == {'str', 'dex', 'int'}
     plate = m.gear.best_base('Body Armour', 60, dict(Str=300, Dex=0, Int=0), 'Armour')['name']; assert m.gear.needs(m.gear.bases()[plate])['Str'] > can['str']
     make = lambda n, base, **more: m.stall.listing(n, 'armour.chest', base, 'BodyArmour', ('+48 to Spirit',), **more)
-    stock = [make(1, plate), make(2, chest['baseType']), make(3, chest['baseType'], requirements=[]), make(4, chest['baseType'], requirements=[m.characters.pretend.prop('Level', 99)])]
+    stock = [make(1, plate), make(2, chest['baseType']), make(4, chest['baseType'], requirements=[m.characters.pretend.prop('Level', 99)])]
     body = m.hunt.query(dict(category='armour.chest', ask=100, can=can), c, {'spirit': 40})
-    assert m.stall.Stall(*stock)('POST', '/x', body)['result'] == ['id2', 'id3']
+    assert m.stall.Stall(*stock)('POST', '/x', body)['result'] == ['id2']
+    for n, (category, base, slot) in enumerate((('accessory.ring', 'Iron Ring', 'Ring'), ('accessory.amulet', 'Jade Amulet', 'Amulet'), ('accessory.belt', 'Golden Obi', 'Belt'), ('jewel', 'Emerald', 'PassiveJewels'))):
+        spec = dict(category=category, ask=100, can=m.hunt.can_carry(c, 'Witch', 3, before, None, category)); s = m.stall.Stall(m.stall.listing(n, category, base, slot, ('+9% to Fire Resistance',)))
+        assert s('POST', '/x', m.hunt.query(spec, c, {'fire': 5}))['total'] == 1 and s('POST', '/x', m.hunt.query(dict(spec, can=can), c, {'fire': 5}))['total'] == 0, category
+    wand = m.characters.worn('Bone Wand', 'Weapon'); assert not any(m.gear.needs(m.gear.bases()['Bone Wand']).values())
+    assert m.hunt.can_carry(c, 'Witch', 3, before, wand, 'weapon.wand') == {} == m.hunt.can_carry(dict(c, level=8), 'Witch', 1, before, None, 'weapon.wand'), 'the first bases ask for nothing either'
 
 
 # ---------- reading an item ----------
@@ -201,3 +257,38 @@ def test_has_counts_where_the_search_asks(m):
             if not asks: continue
             there = m.stall.printed(x['item'], asks[1]) if asks[0] == 'printed' else m.stall.number(x['item'], asks[1]) if asks[0] == 'total' else next((n for i, _ in asks[1] for n in [m.stall.number(x['item'], i)] if n), 0)
             assert m.market.has(x['item'], word, category) == pytest.approx(there or 0, abs=.1), (word, category)
+
+
+def test_a_weapon_is_not_searched_by_damage_a_second_alone(m, monkeypatch):
+    """On Dec 24, 2026 the 40 quarterstaves with the most damage a second for the money were on a base that cannot crit, for a crit build. All of them were worse."""
+    cat, asks, top = 'weapon.warstaff', {0: 1, 3: 1.4, 4: 1.5}, dict(C, level=90); make = lambda n, base, lines=(), price=1: m.stall.listing(n, cat, base, 'Weapon', lines, price)
+    crowd = [make(n, 'Dreaming Quarterstaff') for n in range(1, 40)]  # 160 damage a second, 0% Critical Hit Chance
+    good, bad = make(50, 'Sinister Quarterstaff', ('+3 to Level of all Melee Skills',), 30), make(51, 'Sinister Quarterstaff', price=2)
+    s = m.stall.Stall(*crowd, good, bad); monkeypatch.setattr(m.hunt, 'call', s)
+    w = dict(kind='physical dps', has=3, levels=asks, crit=(10, 13), lines=['+# to Level of all Melee Skills', '+# to Level of all Attack Skills'], need=lambda n, x: 125 / asks[n] / (1.1 if x > 10 else 1))
+    found, total, every, asked = m.hunt.aimed(dict(category=cat, ask=100, want=['dps']), top, {}, w)
+    assert [r['id'] for r, _ in found] == ['id50'] and every and len(s.calls) <= 9 and len(asked['ways']) == 5
+    assert all(b['query']['filters']['equipment_filters']['filters']['crit']['min'] >= 10 and b['sort'] == {'price': 'asc'} for b in s.searches())
+    assert '89 physical DPS with 3 skill levels and 10% Critical Hit Chance' in m.hunt.weapons.said(asked['ways'], w['kind'])
+    s = m.stall.Stall(*crowd); monkeypatch.setattr(m.hunt, 'call', s)
+    assert m.hunt.aimed(dict(category=cat, ask=100, want=['dps']), top, {}, w)[:3] == ([], 0, True)
+    found, *_ = m.hunt.aimed(dict(category=cat, ask=100, want=['dps']), top, {}, dict(w, crit=(0,)))
+    assert len(found) == 39, 'a build that does not live from critical hits still gets them'
+
+
+def test_an_ordinary_roll_is_never_the_best_there_is(m):
+    """At level 85 every line had its top tier, and "an ordinary good one" was a staff for 15 Divine."""
+    base = m.gear.bases()['Sinister Quarterstaff']; rolls = {t: r for t, _, _, r in m.gear.rolls(base, 90)}
+    assert rolls['+# to Level of all Melee Skills'] == 4 and {t: r for t, _, _, r in m.gear.rolls(base, 60)}['+# to Level of all Melee Skills'] == 4
+
+
+def test_the_weapon_that_hits_hardest_is_among_the_cards(m, monkeypatch):
+    """Four staves that block more hid the one that hit harder for the same money, on a hunt for damage (Dec 24, 2026)."""
+    monkeypatch.setattr(m.hunt, 'exact_link', lambda r: ('link', 1)); monkeypatch.setattr(m.hunt.worth, 'comfort', lambda it: 0)
+    def one(n, damage, survival, cost):
+        r = m.stall.listing(n, 'weapon.warstaff', 'Sinister Quarterstaff', 'Weapon', (), cost); tried = dict.fromkeys(m.hunt.engine.TRIED, 0) | dict(damage=damage, survival=survival)
+        return r, dict(tried=tried, facts=[], gap=0, liked=0, **{k: [] for k in ('warn', 'after', 'more', 'less', 'also', 'unsure')}, score=0), 'q', cost
+    finds = [one(1, 5.6, 13.6, 290), one(2, 4.6, 17.7, 300), one(3, 3, 20, 310), one(4, 4, 21, 320), one(5, 9.5, 0, 290), one(6, 9, 0, 300)]
+    names = lambda want: {k['name']: k['why'] for k in m.hunt.settle(dict(slot='weapon', want=want, max=874, top='3 Divine', budget=10), None, None, finds)['cards']}
+    assert names(['dps']).get('Find 5') == 'Most damage' and len(names(['dps'])) == 3 and 'Find 6' not in names(['dps']), 'the sixth costs more and does less'
+    assert 'Find 5' not in names(['block']), 'whoever looks for something else gets the best of all together'

@@ -9,7 +9,9 @@ sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'db')]
 import build, core, reference  # noqa: E402
 
 TIERS = ('Lesser ', '', 'Greater ', 'Perfect ')
-SHAPE = 2  # one more whenever tables.json holds something new, then everybody's is made again
+SHAPE = 3  # one more whenever tables.json holds something new, then everybody's is made again
+ROLLS = ('ModItem.lua', 'ModJewel.lua')  # what drops with it. Jewels have a file of their own
+LATER = ('ModCorrupted.lua', 'ModVeiled.lua')  # what an item can get afterwards
 NUMBER = re.compile(r'[+-]?\(?-?\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?\))?')
 
 
@@ -22,11 +24,11 @@ def pattern(line):
     return NUMBER.sub(lambda m: ('+' if m[0][0] == '+' else '') + '#', line)
 
 
-def modifiers(lua):
+def modifiers(lua, files=ROLLS):
     """{pattern: dict(ids={number on the trade site: where that one is}, kind, group, tiers=[[item level, lowest, highest, where]])} of what can roll on
-    normal items. "Adds 3 to 7" counts as 5."""
+    normal items and jewels. "Adds 3 to 7" counts as 5."""
     out = {}
-    for m in lua.python(lua.file('ModItem.lua')).values():
+    for m in (m for f in files for m in lua.python(lua.file(f)).values()):
         if not isinstance(m, dict) or not isinstance(m.get('tradeHashes'), dict): continue
         slots = [k for k, v in zip(m.get('weightKey') or [], m.get('weightVal') or []) if v]
         if not slots: continue
@@ -39,6 +41,11 @@ def modifiers(lua):
                 else: lo, hi = parts[0][0], parts[0][-1]
                 for s in slots: x['tiers'].setdefault((m.get('level') or 1, lo, hi), set()).add(s)
     return {k: dict(v, ids={n: sorted(s) for n, s in v['ids'].items()}, tiers=[[*t, sorted(s)] for t, s in sorted(v['tiers'].items())]) for k, v in out.items()}
+
+
+def sockets():
+    """The Jewel Sockets of the tree in the order an import counts them: a jewel with x = 3 sits in the fourth."""
+    with open(core.pob_file('TreeData', core.tree_version(), 'tree.json'), encoding='utf-8') as f: return json.load(f)['jewelSlots']
 
 
 def make(say=print):
@@ -79,8 +86,8 @@ def make(say=print):
         fits[buff] = sorted((s for s, in reference.rows('SELECT DISTINCT support FROM support_compat WHERE skill = ?', buff) if s in supports), key=lambda s: (supports[s][0], s))
     used = {s for v in fits.values() for s in v}
     colour = {n: max((('Strength', s), ('Dexterity', d), ('Intelligence', i)), key=lambda x: x[1])[0] for n, s, d, i in reference.rows("SELECT name, req_str, req_dex, req_int FROM gems WHERE kind = 'support'") if s or d or i}
-    mods = modifiers(lua)
-    core.write_text(core.TABLES, json.dumps(dict(pob=core.pob_version(), shape=SHAPE, levels=levels, gems=gems, runes=runes, flasks={k: sorted(v) for k, v in flasks.items()}, supports={k: v for k, v in supports.items() if k in used}, fits=fits, colour=colour, mods=mods), ensure_ascii=False, separators=(',', ':')))
+    mods = modifiers(lua); later = {k: sorted({s for t in m['tiers'] for s in t[3]}) for k, m in modifiers(lua, LATER).items()}
+    core.write_text(core.TABLES, json.dumps(dict(pob=core.pob_version(), shape=SHAPE, levels=levels, gems=gems, runes=runes, flasks={k: sorted(v) for k, v in flasks.items()}, supports={k: v for k, v in supports.items() if k in used}, fits=fits, colour=colour, mods=mods, later=later, sockets=sockets()), ensure_ascii=False, separators=(',', ':')))
     core.made_new()
     say(f'Tables: {len(gems)} gems, {len(runes)} rune families, {sum(map(len, flasks.values()))} flasks, {len(mods)} modifiers.')
 
@@ -91,7 +98,7 @@ def current():
 
 
 _kept = {}
-EMPTY = dict(levels=[], gems={}, runes={}, flasks={}, supports={}, fits={}, colour={}, mods={})
+EMPTY = dict(levels=[], gems={}, runes={}, flasks={}, supports={}, fits={}, colour={}, mods={}, later={}, sockets=[])
 
 
 def load():

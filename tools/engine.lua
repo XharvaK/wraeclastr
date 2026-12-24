@@ -101,9 +101,17 @@ local function second(o, skill)
 	if speed <= 0 or speed == math.huge then return o.CombinedAvg or o.CombinedDPS or 0 end
 	return ((o.TotalDPS or 0) + (o.ImpaleDPS or 0) * speed + (o.TotalDotDPS or 0)) * math.max(o.CullMultiplier or 1, 1) * (o.ReservationDpsMultiplier or 1)
 end
+-- Path of Building works out what an Ancestral Boost adds, and then leaves it out of the damage of a weapon: the factor stands in the output of
+-- the character, the damage is made with the one of the hand, and that one stays 1. The day it is put right there, both are the same.
+local BOOSTS = { "FistOfWarDamageEffect", "AncestralCallDamageEffect", "AncestralEmpowermentDamageEffect", "AncestralEmpowermentCombinedDamageEffect" }
+local function boosted(o)
+	local hand, r = o.MainHand, 1
+	for _, k in ipairs(hand and hand.allMult and BOOSTS or {}) do if o[k] and hand[k] and hand[k] > 0 then r = r * o[k] / hand[k] end end
+	return r
+end
 local function damage(o)
 	local env = build.calcsTab.mainEnv
-	return second(o, env.player.mainSkill) + (o.Minion and second(o.Minion, env.minion and env.minion.mainSkill) or 0) * math.max(o.ActiveMinionLimit or 1, 1)
+	return second(o, env.player.mainSkill) * boosted(o) + (o.Minion and second(o.Minion, env.minion and env.minion.mainSkill) or 0) * math.max(o.ActiveMinionLimit or 1, 1)
 end
 local IMMUNE = 1e9  -- the hit somebody survives who is immune to that kind of damage: endless, and nobody can count with that (facts.IMMUNE)
 -- Everything facts.py wants to know, and what of it a change moved: { name = { from, to } }
@@ -344,8 +352,14 @@ local HITS, start = { "PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMax
 local function hit(o, k) return math.min(math.max(o[k] or 1, 1), IMMUNE) end
 for _, k in ipairs(HITS) do start[k] = hit(out, k) end
 local finds = REQUEST.items and json.decode(REQUEST.items) or {}
-local function wear(n, key)
+-- every: also what it does for each of the other main skills, a weapon is there for all of them
+local function wear(n, key, every)
 	local dps, ehp = base()
+	local mine = {}
+	for _, name in ipairs(every and REQUEST.skills or {}) do local i = groupOf(name) if i and groups[i].enabled ~= false then
+		local ok, d, _, _, now = pcall(base, i)
+		if ok and d > 0 then mine[#mine + 1] = { i, name, d, now } end
+	end end
 	local slots, was, on = build.itemsTab.slots, {}, false
 	for name, s in pairs(slots) do was[name] = s.selItemId end
 	build.importTab:ImportItem(finds[n])
@@ -375,6 +389,11 @@ local function wear(n, key)
 	local r = against(a, b, dps, ehp)
 	for _, k in ipairs(HITS) do r[#r + 1] = hit(o, k) / start[k] - 1 end
 	r[#r + 1] = o.Life or 0  r[#r + 1] = o.EnergyShield or 0  r[#r + 1] = dressed
+	if every then
+		local list = {}
+		for k, s in ipairs(mine) do local d, _, x = count(s[1]) list[k] = { name = s[2], gain = d / s[3] - 1, was = s[4], now = facts(x) } end
+		answer.seen[key].skills = list
+	end
 	for name, s in pairs(slots) do if s.selItemId ~= was[name] then s:SetSelItemId(was[name]) end end
 	if not on then error("Path of Building does not know this item") end
 	return r
@@ -390,7 +409,7 @@ for _, t in ipairs(REQUEST.tests) do
 	if kind ~= "nodes" then ready = false end
 	local ok, r = pcall(function()
 		if more[kind] then answer.map[key] = more[kind](x, y) return end
-		if kind == "wear" then return wear(tonumber(x), key) end
+		if kind == "wear" then return wear(tonumber(x), key, y) end
 		if kind == "save" then  -- the whole build as Path of Building writes it, without what it knows about the account
 			build.savers.Import = nil  build.importLink = nil
 			count()

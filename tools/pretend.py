@@ -28,4 +28,4 @@ def edited(it, **change):
 
 def words(it):
     """What makes an item what it is, without its id: two of the same count as the same."""
-    return [it.get('baseType'), it.get('inventoryId'), it.get('x'), lines(it), [p.get('values') for p in it.get('properties') or [] if p.get('name') == 'Quality']]
+    return [it.get('baseType'), it.get('inventoryId'), it.get('x'), lines(it), [p.get('values') for p in it.get('properties') or [] if p.get('name') == 'Quality'], len(it.get('sockets') or [])]

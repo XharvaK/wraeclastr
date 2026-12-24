@@ -56,6 +56,8 @@ MINIONS = re.compile(r'\bMinions?\b|Allies in your Presence')
 HEAD = {'Armour': '+# to Armour', 'Evasion Rating': '+# to Evasion Rating', 'Energy Shield': '+# to maximum Energy Shield', 'Runic Ward': '+# to maximum Runic Ward'}  # what stands in the head of a piece of armour, as a line
 OWN = re.compile(r'^\+?#%? (?:to (?:Armour|Evasion Rating|maximum (?:Energy Shield|Runic Ward))$|increased (?:Armour|Evasion|Energy Shield|(?:maximum )?Runic Ward))')  # is in the head already
 HITS = re.compile(r'^Adds # to # \w+ [Dd]amage$|^#% increased (?:Physical Damage|Attack Speed|Critical Hit Chance)$|^\+#% to Critical Damage Bonus$')  # lines of a weapon that only change the weapon
+JEWELS = {'strjewel', 'dexjewel', 'intjewel'}  # a jewel has no numbers of its own, so "increased Evasion Rating" on it is for the whole character
+RADIUS = re.compile(r'(?:Small|Notable) Passive Skills in Radius')  # worth something only in a socket, so the engine has to put the jewel in
 ELEMENTS = ('Fire', 'Cold', 'Lightning')
 ALWAYS = {'+# to maximum Life': 30, '+# to maximum Energy Shield': 20, '+# to maximum Runic Ward': 20, '+# to Armour': 60, '+# to Evasion Rating': 60, '+#% to Chaos Resistance': 6, '+# to Strength': 10, '+# to Dexterity': 10, '+# to Intelligence': 10,
           '#% increased Attack Speed': 6, '#% increased Cast Speed': 6, 'Adds # to # Physical Damage to Attacks': 5, '#% increased Spell Damage': 10, '+# to Level of all Minion Skills': 1, '+# to Level of all Spell Skills': 1,
@@ -66,7 +68,7 @@ def stage(c, act, ahead):
     p = core.profile(); main, nodes = p['build']['main_skills'], reference.nodes()
     gems = sorted([g.get('typeLine') or '', sorted(s.get('typeLine') or '' for s in g.get('socketedItems') or [])] for g in c.get('skills') or [] if g.get('typeLine') in main or not main)
     rules = sorted(nodes[i]['name'] for i in character.allocated(c) if i in nodes and nodes[i]['keystone']) + sorted(i.get('name') or '' for i in c.get('equipment') or [] if i.get('rarity') == 'Unique')
-    return dict(gems=gems, rules=rules, fight=sorted(p['fight']['switches']), name=c.get('name'), cls=c.get('class'), level=(c.get('level') or 1) // LEVELS, ahead=ahead, act=act, skills=p['build']['main_skills'][:1], weapon=(gear.base_of(next((i for i in c.get('equipment') or [] if i.get('inventoryId') == 'Weapon'), {})) or {}).get('type'), pob=core.pob_version())
+    return dict(gems=gems, rules=rules, fight=sorted(p['fight']['switches']), name=c.get('name'), cls=c.get('class'), level=(c.get('level') or 1) // LEVELS, ahead=ahead, act=act, skills=p['build']['main_skills'][:1], tables=tables.SHAPE, weapon=(gear.base_of(next((i for i in c.get('equipment') or [] if i.get('inventoryId') == 'Weapon'), {})) or {}).get('type'), pob=core.pob_version())
 
 
 def lines_to_try(level):
@@ -74,7 +76,7 @@ def lines_to_try(level):
     out = dict(ALWAYS)
     for text, m in tables.load()['mods'].items():
         tags = {s for t in m['tiers'] for s in t[3]}
-        if HITS.match(text) or OWN.match(text) and text not in ALWAYS or text.startswith(('+#% to Fire', '+#% to Cold', '+#% to Lightning', '+#% to all Elemental')) or 'Fish' in text or tags <= {'fishing_rod', 'weapon'}: continue
+        if (HITS.match(text) or OWN.match(text)) and text not in ALWAYS and not tags & JEWELS or RADIUS.match(text) or text.startswith(('+#% to Fire', '+#% to Cold', '+#% to Lightning', '+#% to all Elemental')) or 'Fish' in text or tags <= {'fishing_rod', 'weapon'}: continue
         fit = [t for t in m['tiers'] if t[0] <= max(level, 1)]
         if fit: out.setdefault(text, max(t[1] for t in fit))
     return {k: v for k, v in out.items() if not general(gear.text_with(k, v), 1000)}
@@ -181,6 +183,7 @@ def best_lines(slot_base, level, per=None):
     """[(worth in percent, pattern, roll, prefix or suffix, group)] of what can be on that base, best first."""
     per, out = per if per is not None else load().get('per', {}), []
     for text, kind, group, roll in gear.rolls(slot_base, level):
+        if text not in ALWAYS and (slot_base.get('armour') and OWN.match(text) or gear.weapon_type(slot_base) and HITS.match(text)): continue  # changes the item, not the character
         d, s, more = score(dict(explicitMods=[gear.text_with(text, roll)]), per)
         if total(d, s) + more > 0: out.append((total(d, s) + more, text, roll, kind, group))
     return sorted(out, reverse=True)

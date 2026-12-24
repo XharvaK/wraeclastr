@@ -84,6 +84,7 @@ offhand = ["Shield"]
 defences = ["energy shield"] # armour, evasion, energy shield: the kind of armour it wears
 ignore = ["Block"]           # words. A passive or line that is only about these counts for nothing
 rejected = []                # skills, supports and passives the player turned down. `coach.py plan reject "Name"` writes it
+openers = []                 # skills the player starts a fight with. `coach.py plan opener "Skill"` writes it
 
 [fight]
 switches = ["conditionHitSpellRecently"]  # Path of Building's own switches that are on in every fight. A number goes behind it, a minus in front keeps one off
@@ -100,6 +101,8 @@ watch = []                   # words that matter for this build, on top of the g
 
 [filter]
 strictness = "auto"          # auto follows the act, or 0 to 6 as NeverSink numbers them
+least = ""                   # for example "1 chaos": in maps, hide the gear nobody pays that much for
+name = ""                    # what the filter is called in the game
 ```
 
 Every field has a sensible default, so a profile with only the character's name still works.
@@ -137,8 +140,13 @@ that counts as true without the player's word is named: COUNTED AS TRUE on a car
 **Cards** (`tools/card.py`) answer one question each: what now, this passive, this support, this item. A card is plain text of some 150 words: verdict, facts, costs, catch, what was
 counted as true, what nobody can tell, the next step. They are measured when somebody asks and kept until the character, the act, the profile or Path of
 Building changes. A support that only works under a condition is never called the best one: the card names the condition, because Path of Building counts it as if it was always so.
-Neither is one that halves the area of a slam while another does as much damage without a price, nor one that does not drop yet: that one stands under "For later". A verdict names both sides when something is lost, because
+Neither is one that halves the area of a slam while another does as much damage without a price, nor one that does not drop yet: that one stands under "For later". What builds up in a
+fight (Combo and the like) is told with none, two fifths and all of it, and judged by two fifths, by none when the skill starts the fight, or by all when the player says the opener fills it. A support that is there for area or leech, or that Path of Building
+does not count, is not taken out for lack of damage. When a socket is missing, its worth is measured as well. A verdict names both sides when something is lost, because
 a small model may read nothing else. What is for the coach alone (the age of the import, the watcher, what is not counted) stands apart under NOTES FOR YOU.
+
+**Rules of the game** that no number shows stand in `tools/mechanics.py`, one sentence each, with the official notes or the data of the game as the source. A card prints the one its words touch, and the notes of a patch
+are searched for them, so that a coach never has to guess whether two skills share their Combo.
 
 **What a stat is worth** is measured too: the engine gets one line more ("+30 to maximum Life") and looks at damage and
 survival. Only what it cannot measure (movement speed, slows, mana comfort) comes from a short general list, which the profile can overrule.

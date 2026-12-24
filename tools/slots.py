@@ -4,13 +4,23 @@ for little, and says what it would do. The slot where that helps most is the one
 import os, re, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import character, core, facts, gear, pretend, totals, worth  # noqa: E402
+import character, core, facts, gear, market, pretend, reference, tables, totals, worth  # noqa: E402
 
 LOOK = ('weapon', 'offhand', 'helmet', 'body armour', 'gloves', 'boots', 'belt', 'amulet', 'ring', 'second ring')
 CLEAR = 6  # percent from which a slot is worth a line of its own
 
 
-def worn_in(c, slot): return next((i for i in c.get('equipment') or [] if i.get('inventoryId') == gear.SLOTS[slot][0]), None)
+def worn_in(c, slot): return place(c)[0] if slot == 'jewel' else next((i for i in c.get('equipment') or [] if i.get('inventoryId') == gear.SLOTS[slot][0]), None)
+
+
+def place(c):
+    """(the jewel a new one takes the place of, the number of its socket). An allocated socket that is still empty comes first: (None, its number).
+    Otherwise the jewel that does least. (None, None) when there is no Jewel Socket on the tree of this character yet."""
+    mine, full = character.allocated(c), {j.get('x'): j for j in c.get('jewels') or []}
+    empty = [x for x, node in enumerate(tables.load()['sockets']) if node in mine and x not in full and reference.nodes().get(node, {}).get('name') == 'Jewel Socket']
+    if empty: return None, empty[0]
+    least = min(full.values(), key=lambda j: worth.total(*(s := worth.score(j))[:2]) + s[2], default=None)
+    return least, least and least.get('x')
 def name_of(it): return (it.get('name') or it.get('typeLine') or '').strip()
 
 
@@ -18,6 +28,7 @@ def base_for(c, slot, have):
     """The base an ordinary item in that slot would have, or None when nothing is known about it."""
     worn, level = worn_in(c, slot), c.get('level') or 1
     now = gear.base_of(worn) if worn else None
+    if slot == 'jewel': return now or min((b for b in gear.in_category('jewel') if b.get('subtype') != 'Radius'), key=lambda b: b['name'])  # the colour changes nothing
     if slot in ('weapon', 'offhand'):
         kind = gear.weapon_type(now)
         if kind and gear.dps(now): return next((b for b, _ in gear.weapon_bases(worn, level, have) if b['level'] <= level), now)
@@ -32,14 +43,15 @@ def base_for(c, slot, have):
 
 
 def key_of(slot, gains):
-    """The test of that slot that did most. A weapon is tried with physical and with elemental damage: which one a build wants, nobody can say before."""
-    return max((k for k in ('slot:' + slot, f'slot:{slot}:elemental') if k in gains), key=lambda k: worth.total(*gains[k][:2]), default='slot:' + slot)
+    """The test of that slot that did most. A weapon is tried on several bases, with physical and with elemental damage: which one a build wants, nobody can say before."""
+    return max((k for k in gains if (k + ':').startswith(f'slot:{slot}:')), key=lambda k: worth.total(*gains[k][:2]), default='slot:' + slot)
 
 
-def ordinary(c, slot, have, short=(), elemental=False):
+def ordinary(c, slot, have, short=(), elemental=False, base=None):
     """A made-up good rare for that slot: its base and the four lines that help this character most, two in front and two behind. short: the
-    elements still under the goal, those come before anything else that is measured. elemental: a weapon that hits with the elements."""
-    base = base_for(c, slot, have)
+    elements still under the goal, those come before anything else that is measured. elemental: a weapon that hits with the elements. A
+    weapon that hits gets one line behind: both damage lines and two good ones behind are for sale for many Divines, never for little."""
+    base = base or base_for(c, slot, have)
     if not base: return None
     level, worn = c.get('level') or 1, worn_in(c, slot)
     lines, groups, room, kind = [], set(), dict(prefix=2, suffix=2), gear.weapon_type(base)
@@ -47,8 +59,10 @@ def ordinary(c, slot, have, short=(), elemental=False):
     rolls = {t: (r, k, g) for t, k, g, r in gear.rolls(base, level)}
     first = []
     if kind and gear.dps(base):
-        first = [t for t in ('#% increased Physical Damage', 'Adds # to # Physical Damage', '#% increased Attack Speed') if t in rolls]
-        if elemental: first = sorted((t for t in (f'Adds # to # {e} Damage' for e in totals.ELEMENTS[:3]) if t in rolls), key=lambda t: -rolls[t][0])[:2] + first[-1:]
+        room['suffix'] = 1; speed = '#% increased Attack Speed'
+        behind = [speed] if speed in rolls and rolls[speed][0] * core.profile()['fight']['damage_weight'] > next((x for x, _, _, k, _ in wish if k == 'suffix'), 0) else []  # one percent of it is about one percent of damage
+        first = [t for t in ('#% increased Physical Damage', 'Adds # to # Physical Damage', *behind) if t in rolls]
+        if elemental: first = sorted((t for t in (f'Adds # to # {e} Damage' for e in totals.ELEMENTS[:3]) if t in rolls), key=lambda t: -rolls[t][0])[:2] + behind
     if slot == 'boots' and worn and any('Movement Speed' in x for x in character.lines_of(worn)): first.append('#% increased Movement Speed')
     first += [f'+#% to {e} Resistance' for e in short if f'+#% to {e} Resistance' in rolls]
     for text in first + [t for _, t, *_ in wish if not (elemental and 'Physical' in t)]:
@@ -56,7 +70,7 @@ def ordinary(c, slot, have, short=(), elemental=False):
         if group in groups or not room.get(side): continue
         lines.append(gear.text_with(text, roll)); groups.add(group); room[side] -= 1
     implicit = [re.sub(r'\((\d+)-(\d+)\)', lambda m: str((int(m[1]) + int(m[2])) // 2), x) for x in (base.get('implicit') or '').split('\n') if x and 'Grants Skill' not in x]
-    it = pretend.item(base['name'], gear.SLOTS[slot][0], lines, level=base['level'], implicit=implicit, name='Ordinary', needs=gear.needs(base), quality=character.quality(worn) if worn else 0)
+    it = pretend.item(base['name'], gear.SLOTS[slot][0], lines, level=base['level'], implicit=implicit, name='Ordinary', needs=gear.needs(base), quality=character.quality(worn) if worn else 0, sockets=market.sockets(worn))  # as many as now, so the engine puts the same runes in
     if worn and worn.get('grantedSkills'): it['grantedSkills'] = worn['grantedSkills']  # a wand or sceptre keeps the skill it gives
     return it
 
@@ -68,7 +82,10 @@ def tests(c, have, later):
     for s in slots:
         it = ordinary(c, s, have, short)
         if it: out.append(['slot:' + s, 'wear', it])
-        if it and s == 'weapon' and (b := gear.base_of(it)) and gear.weapon_type(b) and gear.dps(b): out.append([f'slot:{s}:elemental', 'wear', ordinary(c, s, have, short, True)])
+        if it and s == 'weapon' and (b := gear.base_of(it)) and gear.weapon_type(b) and gear.dps(b): 
+            out.append([f'slot:{s}:elemental', 'wear', ordinary(c, s, have, short, True)])
+            other = [x for x, _ in gear.weapon_bases(worn_in(c, s), c.get('level') or 1, have) if x['level'] <= (c.get('level') or 1) and x['name'] != b['name']][:3] if worn_in(c, s) else []
+            out += [[f"slot:{s}:{x['name']}", 'wear', ordinary(c, s, have, short, base=x)] for x in other]
     w = worn_in(c, 'weapon')
     if w and w.get('rarity') != 'Unique':
         now = gear.base_of(w)

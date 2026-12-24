@@ -1,0 +1,158 @@
+"""The loot filter: what shows, how bright, and where the bar for gear is. With a small filter in the shape of NeverSink's and made up prices."""
+import os, re
+
+import pytest
+
+import core, gear, hunt, looks, loot_filter as lf, prices, resale
+
+LINE = 12
+NS = '''#===
+# [[0200]] Exotic Bases
+#===
+
+Show # $type->exoticbases $tier->superexoticbases !exotics_btier
+	Rarity Normal Magic Rare
+	BaseType == "Dusk Ring"
+	SetFontSize 42
+	SetTextColor 0 240 190 255
+	PlayAlertSound 3 300
+
+Show # $type->endgame->normalcraft->economy $tier->group1t1 !itemproperty_aecocraft
+	ItemLevel >= 82
+	Rarity Normal
+	BaseType == "Gold Ring"
+	SetFontSize 42
+
+Show # $type->currency $tier->a !currency_a
+	Class == "Stackable Currency"
+	BaseType == "Divine Orb" "Chaos Orb" "Exalted Orb" "Orb of Alchemy" "Unpriced Orb"
+	SetTextColor 255 255 255 255
+	PlayAlertSound 1 300
+
+Show # $type->currency $tier->verisium !xeno_c
+	StackSize >= 150
+	BaseType == "Verisium"
+	SetFontSize 42
+
+Hide # $type->currency $tier->supply !currency_supply4
+	BaseType == "Scroll of Wisdom" "Chance Shard"
+	SetFontSize 30
+
+Show # $type->rest !utility_unknownitem
+	SetFontSize 45
+	SetTextColor 0 255 255 255
+'''
+NAMES = {'Heavy Belt', 'Silk Robe', 'Iron Ring', 'Leather Vest', 'Waystones', 'Life Flasks', 'Jewels', 'Emerald', 'Iron Rune'} | set(resale.CLASSES) | lf.known(NS)
+STACK = {'Divine Orb': 300, 'Chaos Orb': 12, 'Exalted Orb': 1, 'Orb of Alchemy': 1.3, 'Iron Rune': 70, 'Verisium': .05, 'Scroll of Wisdom': .01, 'Chance Shard': .2, 'Uncut Skill Gem (Level 19)': 20}
+UNIQUE = [['Headhunter', 'Heavy Belt', 90000, 30], ['Waistgate', 'Heavy Belt', 1, 970], ['Temporalis', 'Silk Robe', 600000, 5], ['Bristleboar', 'Leather Vest', 1, 900]]
+NEED = dict(level=83, act=7, top=84, usable=18, gems={'Skill': [18, 16], 'Spirit': []}, polish=[], runes=[], flasks=[], points=8, armour={'gloves': ('Gloves', {'BaseArmour': 0, 'BaseEvasion': 100, 'BaseEnergyShield': 30})},
+            weapons={}, hands=[], jewel=None, rings=[], loud=set(), orbs=set())
+
+
+@pytest.fixture
+def world(data, monkeypatch, tmp_path):
+    p = core.load_toml(str(tmp_path / 'none.toml'), core.PROFILE_SHAPE); p['filter'].update(least='1 chaos', show=['Chance Shard'], hide=['Life Flasks', 'Scroll of Wisdom']); p['character']['league'] = 'Somewhere'
+    monkeypatch.setattr(core, 'profile', lambda: p); monkeypatch.setattr(prices, 'FILE', str(tmp_path / 'prices.json')); monkeypatch.setattr(lf, 'PRICES', str(tmp_path / 'none.json')); monkeypatch.setattr(resale, 'FILE', str(tmp_path / 'resale.json'))
+    core.write_json(prices.FILE, dict(at=1, league='Somewhere', divine=300, uniques=UNIQUE, stack={k: [v, 100, 'Runes' if 'Rune' in k else 'UncutGems' if 'Uncut' in k else 'Currency'] for k, v in STACK.items()}))
+    return p
+
+
+def answers(world, no, nobody=()):
+    """The market as somebody who has many cheap ones of whatever has these words in it, none at all of what is in nobody, and only dear ones of the rest."""
+    seen = []; has = lambda said, words: any(all(w in said for w in x) for x in words)
+    def search(q):
+        said = str(q); seen.append(q); return dict(total=0 if has(said, nobody) else 50 if has(said, no) or "'price': {'min'" in said else 2)
+    hunt.search, back = search, hunt.search
+    try: b = resale.Bar(LINE, online=True); d = b.everything()
+    finally: hunt.search = back
+    return b, d, seen
+
+
+@pytest.fixture
+def quick(monkeypatch): monkeypatch.setattr(resale, 'APART', 0); monkeypatch.setattr(hunt, 'wait_for', lambda n: 0); monkeypatch.setattr(core, 'read_json', (lambda real: lambda f, d=None: {} if f == hunt.CALLS else real(f, d))(core.read_json))
+
+
+def test_conditions():
+    B = lf.blocks_of(NS)
+    assert lf.first(B, BaseType='Gold Ring', Class='Rings', ItemLevel=82)[0] and 'economy' in lf.first(B, BaseType='Gold Ring', Class='Rings', ItemLevel=82)[1]
+    assert 'rest' in lf.first(B, BaseType='Gold Ring', Class='Rings', ItemLevel=81)[1] and not lf.first(B, BaseType='Scroll of Wisdom', Class='Stackable Currency')[0]
+    for line, item, want in (('Rarity Normal Magic', dict(Rarity='Magic'), True), ('Rarity >= Rare', dict(Rarity='Unique'), True), ('Rarity Rare', dict(Rarity='Unique'), False), ('Sockets >= 3', dict(Sockets=2), False), ('AreaLevel < 70', {}, False),
+                             ('BaseType "Uncut Skill Gem"', dict(BaseType='Uncut Skill Gem (Level 3)'), True), ('BaseType == "Uncut Skill Gem"', dict(BaseType='Uncut Skill Gem (Level 3)'), False), ('Corrupted False', {}, True), ('WaystoneTier 15', {}, False)):
+        assert lf.fits(line, item) is want, line
+
+
+def test_the_bar_asks_little_and_stops_early(world, quick):
+    b, d, seen = answers(world, [("accessory.ring", "'min': 2, 'max': 2"), ("'armour'", 'unidentified_tier'), ('weapon.caster', "'min': 4"), ('Emerald',)])
+    assert d['rare']['Rings'] == 3 and d['rare']['Armour'] is None and d['rare']['Casting weapons'] == 5 and d['rare']['Amulets'] == 2 and not d['jewels']['Emerald', 'rare'] and d['jewels']['Ruby', 'rare']
+    assert len(seen) < 100 and len({str(q) for q in seen}) == len(seen) and not b.open, 'never the same question twice'
+    again = resale.Bar(LINE); assert again.everything() == d and not again.open, 'the answers are kept'
+    assert not resale.Bar(LINE * 3).asked, 'another least price, other answers'
+    assert 'Rings: rare from tier 3' in resale.told(d, '1 chaos') and any('Armour: no rare one' in x for x in resale.told(d, '1 chaos'))
+
+
+def test_both_sides_of_the_market(world):
+    b = resale.Bar(LINE); q = lambda t: resale.key(dict(rarity='rare', kind='accessory.ring', tier=t, ilvl=resale.FROM))
+    for t, under, over in ((5, 0, 2), (4, 1, 4), (3, 9, 24), (2, 9, 6)): b.d['known'][q(t)] = dict(under=under, over=over)
+    assert [b.sells(rarity='rare', kind='accessory.ring', tier=t, ilvl=resale.FROM) for t in (5, 4, 3, 2)] == ['few', 'few', 'yes', 'no']
+    assert b.ladder('rare', (5, 4, 3, 2))['Rings'] == 3, 'too few strong ones to tell, but the weaker ones sell'
+    b.d['known'][q(3)] = dict(under=9); assert b.sells(rarity='rare', kind='accessory.ring', tier=3, ilvl=resale.FROM) is None and b.open
+
+
+def test_nobody_trades_it(world, quick):
+    b, d, _ = answers(world, [], [("'armour.quiver'",), ('Time-Lost Ruby',)])
+    assert d['rare']['Quivers'] is None and d['magic']['Quivers'] is None and not d['jewels']['Time-Lost Ruby', 'rare'], 'none for less and none for more is no market'
+    assert d['rare']['Rings'] == 2 and d['jewels']['Ruby', 'rare'] and not b.open
+
+
+def test_only_what_sells(world, quick):
+    answers(world, [("accessory.ring", "'min': 2, 'max': 2"), ("'armour'", 'unidentified_tier'), ('Emerald',), ('armour.gloves',)])
+    B = lf.blocks_of(lf.ground(NEED, NAMES, NS) + '\n' + lf.paint(NS, 1))
+    def step(**i):
+        b = lf.first(B, **i); size = next((x for x in b[3] if x.startswith('SetFontSize')), '')
+        return 'hidden' if not b[0] else 'yours' if 'yours' in b[1] else {'45': 'jackpot' if 'PlayEffect Red' in b[3] else 'great', '42': 'good', '37': 'small', '32': 'tiny'}[size.split()[1]]
+    unique, orb = dict(Rarity='Unique', Class='Belts'), dict(Class='Stackable Currency')
+    assert step(BaseType='Heavy Belt', **unique) == 'great', 'mostly junk with a jackpot in it'
+    assert step(BaseType='Silk Robe', **unique) == 'jackpot' and step(BaseType='Leather Vest', **unique) == 'hidden'
+    assert [step(BaseType='Iron Ring', Class='Rings', Rarity='Rare', UnidentifiedItemTier=t) for t in (0, 2, 3, 5)] == ['hidden', 'hidden', 'good', 'great']
+    assert step(BaseType='Some Gloves', Class='Gloves', Rarity='Rare', UnidentifiedItemTier=5) == 'hidden' and step(BaseType='Some Gloves', Class='Gloves', Rarity='Rare', UnidentifiedItemTier=4, BaseEvasion=100, BaseEnergyShield=30) == 'yours'
+    assert step(BaseType='Gold Ring', Class='Rings', ItemLevel=82) == 'good' and step(BaseType='Gold Ring', Class='Rings', ItemLevel=81) == 'hidden' and step(BaseType='Emerald', Class='Jewels', Rarity='Rare') == 'hidden'
+    assert step(BaseType='Iron Ring', Class='Rings', Rarity='Rare', AreaLevel=30) != 'hidden', 'the acts are not maps'
+    assert [step(BaseType=x, **orb) for x in ('Divine Orb', 'Chaos Orb', 'Exalted Orb', 'Chance Shard', 'Scroll of Wisdom')] == ['jackpot', 'good', 'small', 'tiny', 'hidden']
+    assert step(BaseType='Exalted Orb', StackSize=12, **orb) == 'good' and step(BaseType='Exalted Orb', StackSize=11, **orb) == 'small' and step(BaseType='Verisium', StackSize=300, **orb) == 'good'
+    assert step(BaseType='Unpriced Orb', **orb) == 'good', 'without a price nothing gets the full colour'
+    assert step(BaseType='Iron Rune', Class='Augment') == 'great' and step(BaseType='Uncut Skill Gem', GemLevel=19) == 'good' and step(BaseType='Uncut Skill Gem', GemLevel=18) == 'yours' and step(BaseType='Uncut Skill Gem', GemLevel=10) == 'hidden'
+    w = lambda t, a: step(BaseType=f'Waystone (Tier {t})', Class='Waystones', WaystoneTier=t, AreaLevel=a)
+    assert (w(12, 70), w(12, 78), w(5, 74), w(16, 80), w(15, 79)) == ('good', 'small', 'hidden', 'great', 'good')
+
+
+def test_every_orb(world):
+    text = NS + '\nHide # $type->currency $tier->supply !x\n\tClass == "Stackable Currency"\n\tBaseType == "Dull Orb" "Alchemy Shard"\n'
+    assert lf.orbs_hidden(text) == set(); world['filter']['show'] = ['Stackable Currency']
+    n = {**NEED, 'orbs': lf.orbs_hidden(text)}; assert n['orbs'] == {'Dull Orb', 'Alchemy Shard', 'Chance Shard'}, 'what the player hides stays hidden'
+    for made in (lf.ground(n, NAMES | lf.known(text), text), lf.layer({**n, 'act': 2}, dict(unique={lf.LOUD: [], lf.WELL: []}, gem={}, stack={lf.LOUD: [], lf.WELL: []}), NAMES | lf.known(text))):
+        B = lf.blocks_of(made + '\n' + text); assert 'BaseType == "Stackable Currency"' not in made
+        for x in ('Dull Orb', 'Alchemy Shard', 'Chance Shard'): assert lf.first(B, BaseType=x, Class='Stackable Currency', AreaLevel=80)[0], x
+
+
+def test_gear_is_bought(world, monkeypatch):
+    monkeypatch.setattr(lf, 'needs', lambda s=None: dict(NEED)); monkeypatch.setattr(lf, 'original', lambda k: NS + '\nShow # x\n\tClass == ' + ' '.join(f'"{x}"' for x in sorted(NAMES)) + '\n'); world['filter']['least'] = '1 chaos'
+    lit = lambda: 'yours: gloves' in lf.compose()[0]
+    assert lit(); world['filter']['own_gear'] = False; assert not lit()
+
+
+def test_nothing_is_hidden_before_somebody_asked(world):
+    B = lf.blocks_of(lf.ground(NEED, NAMES, NS) + '\n' + lf.paint(NS, 1))
+    assert lf.first(B, BaseType='Iron Ring', Class='Rings', Rarity='Rare')[0] and not lf.first(B, BaseType='Leather Vest', Class='Body Armours', Rarity='Unique')[0]
+
+
+def test_looks():
+    lum = lambda c: sum(k * (x / 255 / 12.92 if x / 255 <= .03928 else ((x / 255 + .055) / 1.055) ** 2.4) for k, x in zip((.2126, .7152, .0722), c))
+    get = lambda lines, key: next(tuple(map(int, x.split()[1:4])) for x in lines if x.startswith(key))
+    for f in looks.FAMILIES:
+        for s in range(5):
+            l = looks.look(f, s); a, b = sorted((lum(get(l, 'SetTextColor')), lum(get(l, 'SetBackgroundColor'))), reverse=True)
+            assert (a + .05) / (b + .05) >= 4.4, (f, s); assert any('PlayEffect' in x for x in l) == (s > 1) == any('Sound' in x for x in l), (f, s)
+    for s in looks.GAME: assert os.path.getsize(os.path.join(looks.SOUNDS, s + '.mp3')) < 60000 and 1 <= looks.GAME[s] <= 16 and looks.VOLUME[s] <= 300
+    two = looks.dress('Show # !exotics_btier\n\tRarity Normal Magic Rare\n\tClass == "Rings"\n\tSetFontSize 42\n\n', '0200')
+    assert [m for m in re.findall(r'Rarity ([^\n]+)', two)] == ['Rare', 'Normal Magic'] and two.count('Class == "Rings"') == 2
+    assert looks.dress('Show # !x\n\tClass == "Rings"\n\tSetBorderColor 0 0 0 255\n\tContinue\n', '0500').count('SetBorderColor') == 1, 'decorators stay as they are'

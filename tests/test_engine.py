@@ -125,6 +125,9 @@ def test_a_weapon_is_tried_with_more_than_physical_damage(data):
     c = characters.made('ranger')['character']; n = totals.numbers(c, character.class_of(c), 5); tried = {k: it for k, _, it in slots.tests(c, now.attributes_short(c, n), n)}
     text = lambda k: ' '.join(m['description'] for m in tried[k]['explicitMods'])
     assert 'Physical' in text('slot:weapon') and 'Physical' not in text('slot:weapon:elemental') and 'Lightning' in text('slot:weapon:elemental')
+    assert len(tried['slot:weapon']['explicitMods']) == 3 and len(tried['slot:weapon']['sockets']) == len(slots.worn_in(c, 'weapon')['sockets']), 'both damage lines and one more, and room for the runes it has now'
+    early = dict(c, equipment=[characters.worn('Crude Bow', 'Weapon') if i['inventoryId'] == 'Weapon' else i for i in c['equipment']]); more = {k: it['baseType'] for k, _, it in slots.tests(early, now.attributes_short(early, n), n) if k.startswith('slot:weapon') and 'elemental' not in k}
+    assert len(more) > 1 and len(set(more.values())) == len(more), 'the base with the most damage is not the best for every build'
     gains = {'slot:weapon': [10, 0], 'slot:weapon:elemental': [25, 0]}; rated, _ = slots.order(c, n, 'Ranger', 5, gains)
     assert next(r for r in rated if r['slot'] == 'weapon')['gain'] >= 24 and slots.key_of('weapon', gains) == 'slot:weapon:elemental' and slots.key_of('ring', gains) == 'slot:ring'
 

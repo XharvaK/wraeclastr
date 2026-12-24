@@ -138,3 +138,15 @@ def test_a_line_only_a_side_skill_uses_is_told_apart(monkeypatch):
     assert facts.judged((0, 0), s)[0] == 'side' and facts.dead(['a'], {}, {'line:a': s}) == ([], ['a: only for Raise Shield, +12% damage'])
     monkeypatch.setattr(core, 'profile', lambda: dict(build=dict(main_skills=['Skeletal Sniper', 'Raise Shield'])))
     assert facts.judged((0, 0), s)[0] == 'works'
+
+
+def test_a_piece_of_gear_is_judged_by_all_main_skills_and_by_the_mana():
+    """A staff that is good for one skill is not a good staff, and one that leaves no Mana is not either (Dec 24, 2026)."""
+    skill = lambda leech, cost=100, uses=2: dict(cost=cost, uses=uses, mana_regen=60, mana_leech=leech, mana_recoup=0)
+    rich, poor = facts.flow([skill(200), skill(150)]), facts.flow([skill(60), skill(40)])
+    assert rich > 1 > poor > .5 and facts.flow([skill(0, cost=0)]) > 1
+    assert facts.whole(6, {'A': 5, 'B': 7}, rich, rich) == (6, []), 'nothing to say'
+    damage, words = facts.whole(6, {'A': 16, 'B': -4}, rich, poor)
+    assert damage < 0 and 'Mana no longer holds' in words[0] and words[1:] == ['A +16%', 'B -4%']
+    assert facts.whole(6, {'A': 6}, .3, .25) == (6, []), 'who lives from flasks and pauses anyway does not lose by that'
+    assert facts.whole(6, {'A': 6}, .5, 1.1) == (6, ['Mana holds in a fight'])

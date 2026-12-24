@@ -1,10 +1,11 @@
 """The cards a coach reads from: a verdict that fits the numbers, the catch with it, and nothing that has to be worked out. See cards.py for what is asked."""
-import json, os, subprocess, sys
+import json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
 from conftest import HERE
+import mechanics
 
 
 WHO = ('ranger', 'warrior', 'witch', 'sorceress')
@@ -63,6 +64,30 @@ def test_a_support_that_costs_more_than_it_gives(cards):
     assert says(r['worse']).startswith('Skip it: it cuts the damage of Lightning Arrow by'), 'worse is not the same as "not for damage"'
     assert not says(w['heavy']).startswith('Put it in') and '-50% area' in row(w['heavy'], 'CATCH') and 'area' in says(w['heavy'])
     assert not says(w['slam']).startswith('Concentrated Area') and 'but -50% area' in row(w['slam'], 'FACTS')
+
+
+def test_what_builds_up_is_told_at_every_step(cards):
+    w = cards['warrior']; facts_ = row(w['builds up'], 'FACTS')
+    none, some, whole = [float(x) for x in re.search(r'([+-][\d.]+)% damage with no Combo, ([+-][\d.]+)% with 4, ([+-][\d.]+)% with all 10', facts_).groups()]
+    assert none < some < whole and whole > 20, 'nobody walks into a fight with all of it'
+    assert 'Every skill counts its own Combo' in row(w['builds up'], 'RULE OF THE GAME') and 'plan opener "Skill"' in row(w['builds up'], 'NEXT') and 'plan full "Combo"' in row(w['builds up'], 'NEXT')
+    assert 'nothing built up' in w['opener'] and 'starts the fights' in row(w['as opener'], 'CATCH') and 'NEXT' not in w['as opener'], 'asked once, never again'
+    assert not row(w['as opener'], 'VERDICT').startswith(('Put it in', 'Good only')) and 'does not start' in w['no opener']
+    assert 'counts as full' in w['full'] and 'Combo is full by the time Earthquake hits' in row(w['when full'], 'COUNTED AS TRUE') and not row(w['when full'], 'VERDICT').startswith(('Skip', 'Good only')) and 'NEXT' not in w['when full'] and 'any more' in w['not full'], 'the player knows better than an average'
+
+
+def test_a_boost_that_path_of_building_forgets_is_counted(cards):
+    """Path of Building works out the boost of Fist of War and leaves it out of the damage of a weapon."""
+    m = re.search(r'Fist of War II \(tier 3\): ([+-][\d.]+)% damage', row(cards['warrior']['boost'], 'FACTS')); said = cards['warrior']['boost']
+    assert m and 'boosted slam deals 30% more' in row(said, 'RULE OF THE GAME'), said
+
+
+def test_the_rules_of_the_game_are_short_and_from_this_version():
+    for name, word, rule, source in mechanics.RULES:
+        assert re.search('patch notes of 1|Path of Building', source) and 'wiki' not in source and len(rule.split()) <= 40 and rule[-1] != '.' and not set('\u2014\u2192') & set(rule), name
+        assert mechanics.about(f'It has {name} in it') == [rule], name
+    assert mechanics.about('Adds 5 to 9 Fire Damage', 'a courageous combination', None) == [] and len(mechanics.about('Rage and Combo and Exposure')) == 2
+    assert mechanics.spoken_of('Fixed a bug where Rage was lost.\nCombo now lasts 8 seconds.') == ['Combo', 'Rage']
 
 
 def test_what_cannot_drop_yet_is_for_later(cards):

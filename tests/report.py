@@ -16,7 +16,7 @@ def no_network(*a, **k): raise AssertionError('a tool wanted to go online during
 
 
 socket.create_connection = no_network
-import character, characters, core, draft, engine, hunt, imports, loot_filter, now, play, prices, share, stall, totals, tree_scan, waystone, worth  # noqa: E402
+import character, characters, core, draft, engine, gear, hunt, imports, loot_filter, now, play, prices, share, slots, stall, totals, tree_scan, waystone, weapons, worth  # noqa: E402
 
 out, times = {}, {}
 
@@ -74,6 +74,9 @@ with part('draft'): p, why = draft.draft(source, act); out['draft'] = dict(profi
 with part('filter'):
     try: out['filter'] = loot_filter.compose()
     except SystemExit as e: out['filter'] = dict(missing=str(e))
+with part('aim'):
+    a = weapons.weigh(source, ahead, slots.worn_in(c, 'weapon'), 'Weapon', gear.category('weapon', c), c['level'])
+    out['aim'] = a and dict({k: v for k, v in a.items() if k != 'need'}, ways=weapons.corners(a))
 with part('hunt'):
     core.write_json(prices.FILE, dict(at=9e12, league=prices.league(), divine=250, stack={}, uniques=[], missing=[]))
     told = lambda f, s: dict(cards=f['cards'], note=f['note'], asked=f['asked'], broke=f['broke'], want=f['spec']['want'], calls=s.calls)

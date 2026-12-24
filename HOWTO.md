@@ -49,6 +49,8 @@ acts in it (https://www.pathofexile.com/developer/docs). So:
 
 `coach.py plan reject "Name"` is for good: a skill, support or passive the player turned down goes into `rejected` in `build.toml`, and no tool suggests it again. `unreject` takes it back.
 
+`coach.py plan opener "Skill"` goes into `openers` there: the player starts fights with that skill, so a support that lives on Combo and the like is counted with nothing built up. `unopener` takes it back. `plan full "Combo"` says that the opener fills it at once: the skills after it are counted with all of it.
+
 ## 3. How the character gets here
 
 Path of Building writes every answer of the game's server into one file, `poe_api_response.json` in its folder. `imports.py` watches it and keeps an import only when it is a full one of the character
@@ -86,7 +88,7 @@ hand for a day and says why. `player/auto/timer.log` and `player/auto/status.txt
 |---|---|
 | `coach.py card now` | what is broken or helps most, what comes after that, the next passive, the weakest side |
 | `coach.py card passive "Name"` | what the whole way there brings, which lines on it do nothing, and what is better for the same points |
-| `coach.py card support "Skill"` | the best supports for that skill, by the tier of gem they need, and those that only work under a condition |
+| `coach.py card support "Skill"` | the best supports for that skill, by the tier of gem they need, what one more socket would bring, and those that only work under a condition |
 | `coach.py card support "Skill" "Support"` | that one: what it brings, in the place of which, and what is in the way |
 | `coach.py card item boots "line" "line" --base "Name"` | wear, stash or sell, against what is worn in that slot |
 
@@ -137,6 +139,8 @@ Areas far above the character's level belong to another character and do not cou
   intelligence, attributes, sockets. And any other line as the game writes it, without its number: `"must": {"increased Mana Regeneration Rate": 30}`. A part of an ordinary modifier will do ("cast speed").
 - A word the market does not know stops the hunt and names the closest lines. So does one that kind of item cannot have, like block on a ring.
 - When nothing at all is for sale, the hunt says what it asked for. Read that before you believe that nobody sells it, and ask for less.
+- A jewel goes into a Jewel Socket that is still empty, otherwise in the place of the one that does least. The hunt and `coach.py card item jewel "line" "line"` both say which.
+- A unique only needs its name: `coach.py hunt jewel --unique "Prism of Belief" --want "level of all flicker strike skills"`. `--unique` without a name lists the uniques for that slot with their prices.
 - Without a budget it follows the act: 1 Exalted Orb in Act 1, 10 in maps.
 - It finds what costs up to the budget and shows something dearer only when it is much better, never above three times the budget (in maps 1 Divine Orb).
 - What Path of Building cannot read on a find is not in its numbers. The hunt names those lines (NOBODY HAS WEIGHED THIS), after a patch there can be more of them.
@@ -151,7 +155,10 @@ Areas far above the character's level belong to another character and do not cou
 
 - "15% reduced" of something is "-15% increased" there: a most, on a number below zero.
 - Some lines have a twin with the same words on other items ("increased Attack Speed" of a weapon and of gloves). Sorting only works by the one that is really there. Path of Building's modifiers say which one rolls where.
-- The search only asks for what the character can wear: level and Attributes (`req_filters`), one travel passive included. What asks for nothing is found as well.
+- The search only asks for what the character can wear: level and Attributes (`req_filters`), one travel passive included. Rings, amulets, belts, quivers and jewels ask for no Attributes, and a search with a limit on them hides every item like that. So those go without it, and so does the starter gear of a low character.
+- What a jewel can have comes from Path of Building's `ModJewel.lua`. No jewel has flat Life, Mana or Energy Shield: the hunt says so, or takes the line that jewels do have ("increased maximum Energy Shield").
+- A weapon that hits is not searched by damage a second alone, that finds bases that cannot crit and nothing with skill levels. The engine first weighs what a level, a percent of Critical Hit Chance, and physical and elemental damage bring on the weapon that is worn (`tools/weapons.py`). Then there are up to five searches, each for a damage a second that is enough together with its levels and its critical hits, and the cheapest of each are tried on. `--want "physical dps"` skips that and searches the plain number.
+- What is found is put on the whole character: passives, supports, charges, all other gear. Damage is that of all `main_skills` together, each counting the same, because attack speed or crit can help one of them and nothing else. When the gains lie far apart the card names the best and the worst skill. Mana that holds in a fight has to go on holding (`facts.whole`): what a hunt or `coach.py card item` finds loses damage when it does not. That part is an estimate, it takes three quarters of a fight as time spent attacking.
 - When a piece holds up several Attributes at once, the search asks how many of them it has to carry. Otherwise most of what is read cannot be worn.
 - The list of lines comes from Path of Building. Only when a word is not in there the market is asked for its own, once a day at most.
 - `lines()` in `tools/character.py` is the only place that reads the lines of an item, whatever the game calls their kind.
@@ -160,7 +167,17 @@ Areas far above the character's level belong to another character and do not cou
 ## 7. The loot filter
 
 `coach.py filter` writes `Wraeclastr <character>.filter` into the game's folder: NeverSink's filter with a layer on top for this character. In the acts it starts from the softest version, in maps it gets stricter with the level. `[filter]` in
-`build.toml` changes it: `strictness`, `show`, `hide`, `only_mine`. The game loads it after Options, Game, Item Filter, reload. The page offers an update when the character has outgrown it, and writes it only after a click.
+`build.toml` changes it: `strictness`, `show`, `hide` (classes or names), `own_gear`, `only_mine`, `name` (what it is called in the game), `least`. The game loads it after Options, Game, Item Filter, reload. The page offers an update when the character has outgrown it, and writes it only after a click.
+
+**The look** (`tools/looks.py`): the colour says what a thing is, the brightness what it is worth. Step 4 is a Divine or more, 3 is five times `least`, 2 is `least`, 1 and 0 are less. Pink is only for what this character needs, green for quests
+and what the filter does not know. Every step from 2 up has a beam and a sound. The sounds are in `assets/sounds`, `make.py` there makes them again. They are copied next to the filter, and the game's own sound plays when one is missing.
+
+**`least = "1 chaos"`** hides gear in maps that nobody pays that much for:
+
+- Uniques by poe.ninja. On the ground a unique only shows its base, so the base counts, by what one of them brings on average.
+- Everything that stacks by poe.ninja as well. It never disappears for being cheap, it only gets quiet. A stack counts as a whole.
+- Rare, magic and plain gear by a bar for each group: how strong the modifiers are ("tier"), whether it is one of the best bases, sockets, quality. `coach.py resale` asks the market where the bar is. It counts how many of a kind are for sale for
+  less, and ten or more mean no. When there are fewer it also counts those for that price or more: most have to ask that much, and ten have to be for sale altogether, otherwise nobody trades it. About 50 questions, one every 20 seconds: twelve at once earned a pause of 10 minutes. The answers hold for two weeks. What nobody asked yet shows from tier 4 on.
 
 ## 8. Lookups
 

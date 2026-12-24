@@ -22,6 +22,7 @@
   coach.py play "Name"        coach another one from now on
   coach.py display            the page. --link shows the address, --stop closes it
   coach.py filter             the loot filter for this character
+  coach.py resale             what gear sells for the way it drops, for the filter's least price
   coach.py share              a build code to paste into Path of Building or send to a friend
   coach.py sync               one import now
   coach.py login              log in for the imports, on the website of the game in the player's browser
@@ -35,7 +36,7 @@ Every command knows --help. It starts the tool with the Python that setup prepar
 import os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-TOOLS = {'start': 'start', 'card': 'card', 'plan': 'plan', 'now': 'now', 'hunt': 'hunt', 'waystone': 'waystone', 'db': 'reference', 'wiki': 'wiki', 'tree': 'tree_scan', 'worth': 'worth', 'numbers': 'engine', 'filter': 'loot_filter', 'share': 'share',
+TOOLS = {'start': 'start', 'card': 'card', 'plan': 'plan', 'now': 'now', 'hunt': 'hunt', 'waystone': 'waystone', 'db': 'reference', 'wiki': 'wiki', 'tree': 'tree_scan', 'worth': 'worth', 'numbers': 'engine', 'filter': 'loot_filter', 'resale': 'resale', 'share': 'share',
          'sync': 'imports', 'login': 'login', 'profile': 'draft', 'update': 'update', 'patch': 'patch', 'art': 'tree_art', 'prices': 'prices', 'farm': 'farm', 'log': 'gamelog', 'characters': 'roster', 'play': 'roster', 'display': '../display/server', 'setup': '../setup'}
 
 

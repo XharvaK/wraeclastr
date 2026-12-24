@@ -143,6 +143,24 @@ def learn(groups):
     core.write_json(FILE, _book)
 
 
+def gives(pattern):
+    """The totals of the market that a line counts for: "+# to all Attributes" is Strength, Dexterity, Intelligence and Attributes."""
+    out = {SHORT.get(pattern)} | {e.lower() for e in worth.resist_of(pattern)}
+    if out & {'fire', 'cold', 'lightning'}: out.add('elemental')
+    if pattern.startswith('+# to '): out |= {x for a in totals.SHORT.values() if a in pattern or pattern.endswith('all Attributes') for x in (a.lower(), 'attributes')}
+    return out & set(TOTALS)
+
+
+def possible(word, category):
+    """Can that kind of item have a total or a line like that at all? The market takes the question for anything and is silent about what no item has, which looks
+    like "nobody sells it". No jewel has flat Life. What takes runes is left alone, a rune can bring nearly everything, and so is a kind nobody knows the modifiers of."""
+    here, mine, t = gear.in_category(category), gear.tags_in(category), tables.load()
+    lines = [x for x, m in t['mods'].items() if any(mine & set(tier[3]) for tier in m['tiers'])]
+    if not lines or any(b.get('socketLimit') for b in here): return True
+    lines += [x for x, tags in t['later'].items() if mine & set(tags) or 'default' in tags] + [tables.pattern(x) for b in here for x in (b.get('implicit') or '').split('\n')]
+    return any(word in gives(x) if word in TOTALS else bare(x) == bare(LINES[word]) for x in lines)
+
+
 def printed_on(word, category): return any(PRINTED[word][2](b) for b in gear.in_category(category))
 
 
@@ -168,22 +186,30 @@ def ids_of(line, category):
     return [(i, sign) for _, _, i, sign in sorted(out, key=lambda x: x[:2])]
 
 
-def where(word, category):
-    """(place, how to ask for it) for that word on that kind of item. None when it cannot have such a thing."""
-    if word in TOTALS: return 'total', f'pseudo.pseudo_{TOTALS[word]}'
+def where(word, category, unique=False):
+    """(place, how to ask for it) for that word on that kind of item. None when it cannot have such a thing. A unique can have any total."""
+    if word in TOTALS: return ('total', f'pseudo.pseudo_{TOTALS[word]}') if unique or possible(word, category) else None
     if word in PRINTED and printed_on(word, category): return 'printed', PRINTED[word][0]
-    if word in PRINTED and word not in LINES: return None
+    if word in PRINTED and word not in LINES or word in LINES and not unique and not possible(word, category): return None
     ids = ids_of(LINES.get(word, word), category)
     return ('line', ids) if ids else None
 
 
 def meaning(word, category):
     """The word itself when it is one of WORDS, otherwise the line it stands for, whole or in part ("cast speed"). None when there is no such line."""
-    if word in WORDS: return word
-    if bare(word) in book(): return book()[bare(word)]['text']
-    if bare(turned(word)) in book(): return turned(book()[bare(turned(word))]['text'])
     part, mine = bare(word), gear.tags_in(category)
-    fit = [(not any(mine & set(t[3]) for t in m['tiers']), len(text), text) for text, m in tables.load()['mods'].items() if part and part in bare(text)]
+    rolls = lambda m: any(mine & set(t[3]) for t in m['tiers'])
+    if word in WORDS:  # Energy Shield on a jewel is "increased maximum Energy Shield", never a number of its own
+        instead = [(len(text), text) for text, m in tables.load()['mods'].items() if rolls(m) and text.startswith('#% increased ') and re.sub(r'^(?:increased )(?:maximum )?| rating$', '', bare(text)) == part] if word in LINES and not where(word, category) else []
+        return min(instead)[-1] if instead else word
+    whole = book()[part]['text'] if part in book() else turned(book()[bare(turned(word))]['text']) if bare(turned(word)) in book() else None
+    known = [m for text, m in tables.load()['mods'].items() if whole and bare(text) in (bare(whole), bare(turned(whole)))]
+    if whole and (not known or any(map(rolls, known))): return whole
+    words = re.compile(r'\b' + r'\b.*\b'.join(map(re.escape, part.split())) + r'\b')
+    here = [(part not in bare(text), len(text), text) for text, m in tables.load()['mods'].items() if part and rolls(m) and (part in bare(text) or words.search(bare(text)))]
+    if whole: return min(here)[-1] if here else whole  # "increased Physical Damage" is a line of weapons, on a jewel it says "increased Global Physical Damage"
+    fit = here or [(0, len(text), text) for text in tables.load()['mods'] if part and part in bare(text)]
+    if not fit and len(part.split()) > 2: fit = [(0, len(x['text']), x['text']) for k, x in book().items() if f' {part} ' in f' {k} ']  # a line of a unique: "level of all Flicker Strike skills"
     return min(fit)[-1] if fit else None  # what rolls on that kind of item, then the shortest
 
 

@@ -137,11 +137,14 @@ def all_tags(base):
 def rolls(base, level):
     """[(pattern, prefix or suffix, group, an ordinary roll)] of the modifiers that can be on this base for somebody of this level.
 
-    An ordinary roll is the low end of the tier that drops since a few levels: what a normal good item has, not what a dream item has."""
+    An ordinary roll is the low end of the tier that drops since a few levels: what a normal good item has, not what a dream item has. So never the
+    very best tier there is: from level 85 on that would make four perfect lines, and such a quarterstaff cost 15 Divine (Dec 24, 2026)."""
     out, tags = [], all_tags(base)
     for text, m in tables.load()['mods'].items():
         fit = [t for t in m['tiers'] if t[0] <= max(level - 4, 1) and tags & set(t[3])]
-        if fit: out.append((text, m['kind'], m['group'], max(fit, key=lambda t: t[1])[1]))
+        if not fit: continue
+        lows = sorted({t[1] for t in m['tiers'] if tags & set(t[3])}); low = max(t[1] for t in fit)
+        out.append((text, m['kind'], m['group'], lows[-2] if len(lows) > 1 and low == lows[-1] else low))
     return out
 
 

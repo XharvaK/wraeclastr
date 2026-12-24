@@ -164,7 +164,7 @@ end
 -- { skill, on, part, parts, only = {names}, skip = {names}, free = true, alone = { support = {switches that end with it} } }
 local function open_of(sk, id)  -- the conditions a support waits for that are off now
 	local r = { names = {}, open = {}, kind = {} }
-	for _, m in ipairs(sk.skillModList) do if type(m) == "table" and m.name and tostring(m.source) == "Skill:" .. id then pcall(H.weigh, m, sk.skillModList, { sk.skillCfg or {}, sk.weapon1Cfg, sk.weapon2Cfg }, r) end end
+	for _, m in ipairs(sk.baseSkillModList) do if type(m) == "table" and m.name and tostring(m.source) == "Skill:" .. id then pcall(H.weigh, m, sk.skillModList, { sk.skillCfg or {}, sk.weapon1Cfg, sk.weapon2Cfg }, r) end end
 	return r.open
 end
 local grows  -- what Path of Building counts as built up already: { support = { switch, number } }
@@ -177,6 +177,44 @@ local function full(name)
 	end
 	return grows[name]
 end
+local counters  -- what the player builds up in a fight, and which switch says how much of it there is: { multiplier = { switch, name } }
+-- { switch, name, most, now } of the first thing that support counts: when the switches count it as there, or when the support itself says how
+-- much of it there can be. Such a one brings it along, so a character without any of it today is no reason to call it useless.
+local function built(sk, id)
+	if not counters then
+		counters = {}
+		for _, v in ipairs(LoadModule("Modules/ConfigOptions")) do
+			if v.ifMult and v.label and tostring(v.type):find("^count") then for _, m in ipairs(type(v.ifMult) == "table" and v.ifMult or { v.ifMult }) do counters[m] = { v.var, (v.label:gsub("%^x%x%x%x%x%x%x", ""):gsub("%^%d", ""):gsub("^# of ", ""):gsub(" %(.*", ""):gsub(":%s*$", "")) } end end
+		end
+	end
+	for _, m in ipairs(sk.baseSkillModList) do if type(m) == "table" and tostring(m.source) == "Skill:" .. id then
+		for _, tag in ipairs(m) do
+			local c = tag.type == "Multiplier" and counters[tag.var]
+			if c then
+				local now, most = tonumber(config.input[c[1]]) or 0, tag.limitVar and sk.skillModList:Sum("BASE", sk.skillCfg, "Multiplier:" .. tag.limitVar) or tag.limit
+				if now > 0 and (most and most > 0 or now < 999) then return { c[1], c[2], math.min(most and most > 0 and most or now, now), now } end
+				if now <= 0 and tag.limitVar and most and most > 0 then return { c[1], c[2], most, 0 } end
+			end
+		end
+	end end
+end
+-- The same change with nothing built up, and with two fifths of it: nobody walks into a fight with all of it. count() gives the numbers with
+-- the change, plain(on) those without it.
+local function steps(b, on, count, plain)
+	local r, whole = {}, nil
+	for _, n in ipairs({ 0, math.floor(b[3] * .4 + .5), b[4] <= 0 and b[3] or nil }) do if n < b[3] or b[4] <= 0 then
+		local with = { n > 0 and b[1] .. "=" .. n or "-" .. b[1] } local all = {}
+		for _, x in ipairs(on or {}) do all[#all + 1] = x end all[#all + 1] = with[1]
+		local was = plain(all) local back = switches(with) local ok, o = pcall(count) back()
+		if ok and n == b[3] then whole = told(was, o).gain[1] elseif ok then r[#r + 1] = { n = n, seen = told(was, o) } end
+	end end
+	return { what = b[2], most = b[3], at = r, all = whole }
+end
+local function blank(r)  -- nothing moved but the cost: Path of Building does not count what that support does
+	if math.abs(r.gain[1]) > .0005 or math.abs(r.gain[2]) > .0005 or math.abs(r.spirit or 0) > .5 then return nil end
+	for k in pairs(r.moved or {}) do if k ~= "cost" then return nil end end
+	return true
+end
 function T.supports(name, y)
 	local s = json.decode(y) local i, res = first(name), { now = {}, new = {} } local was, list = base(name, s.on), groups[i].gemList
 	local back = switches(s.on) H.count(i)
@@ -186,10 +224,14 @@ function T.supports(name, y)
 	for k = 2, #list do if list[k].gemData then
 		local n = list[k].nameSpec mine[n] = true
 		local undo = put({ name, n }) local more = switches((s.alone or {})[n])
-		local _, _, o = H.count(i) local r = told(was, o) more() undo()
-		res.now[#res.now + 1] = { name = n, k = k, seen = r }
+		local _, _, o = H.count(i) local r = told(was, o) local b, grown = built(sk, list[k] and list[k].gemData.grantedEffectId or ""), nil
+		if b then grown = steps(b, s.on, function() local _, _, o = H.count(i) return o end, function(on) undo() local x = base(name, on) undo = put({ name, n }) return x end) end
+		more() undo()
+		local mute = blank(r)
+		res.now[#res.now + 1] = { name = n, k = k, seen = r, blank = mute, side = not mute and not grown and math.abs(r.gain[1]) < .005 or nil, grown = grown }
 	end end
-	table.sort(res.now, function(a, b) return a.seen.gain[1] > b.seen.gain[1] end)
+	local function last(x) return x.blank and 2 or x.side and 1 or 0 end  -- there for something else than damage, or not counted at all: no damage is no reason to take it out
+	table.sort(res.now, function(a, b) if last(a) ~= last(b) then return last(a) < last(b) end return a.seen.gain[1] > b.seen.gain[1] end)
 	local ids, c = {}, 0
 	for id in pairs(build.data.gems) do ids[#ids + 1] = id end table.sort(ids)
 	for _, id in ipairs(ids) do local gd = build.data.gems[id] local ge = gd.grantedEffect
@@ -200,16 +242,30 @@ function T.supports(name, y)
 				for _, x in ipairs(res.now) do if family(list[x.k].gemData.grantedEffect, ge) then slot, clash = x.k, x.name end end
 				local old = list[slot] local more = old and switches((s.alone or {})[old.nameSpec]) or function() end
 				list[slot] = gem(gd)
-				local ok, r = pcall(function() local _, _, o = H.count(i) local r = told(was, o) r.open = open_of(env().player.mainSkill, ge.id) r.numbers = numbers(o) return r end)
+				local ok, r = pcall(function() local _, _, o = H.count(i) local r = told(was, o) r.open = open_of(env().player.mainSkill, ge.id) r.numbers = numbers(o)
+					local b = built(env().player.mainSkill, ge.id)
+					if b then for k = #r.open, 1, -1 do if r.open[k][5] == b[1] then table.remove(r.open, k) end end end  -- the steps tell that part
+					if b then r.grown = steps(b, s.on, function() local _, _, o = H.count(i) return o end, function(on) list[slot] = old local x = base(name, on) list[slot] = gem(gd) return x end) end
+					return r end)
 				list[slot] = old more()
 				if ok then
 					local lv, types = ge.levels and ge.levels[1] or {}, {}
 					for _, t in ipairs(ge.addSkillTypes or {}) do types[t] = true end
 					res.new[#res.new + 1] = { name = gd.name, seen = r, over = old and old.nameSpec, family = clash and true or nil, lineage = ge.isLineage and true or nil, needs = { gd.reqStr or 0, gd.reqDex or 0, gd.reqInt or 0 }, level = lv.levelRequirement or 0,
-						cooldown = types[SkillType.Cooldown] and lv.cooldown or nil, usage = types[SkillType.HasUsageCondition] or nil, full = full(gd.name) }
+						cooldown = types[SkillType.Cooldown] and lv.cooldown or nil, usage = types[SkillType.HasUsageCondition] or nil, full = full(gd.name), grown = r.grown }
+					r.grown = nil
 				end
 			end
 		end
+	end
+	-- What one more socket would be worth: the best of these once more, next to all that is in there.
+	if s.grow then
+		table.sort(res.new, function(a, b) return a.seen.gain[1] > b.seen.gain[1] end) res.more = {}
+		for _, x in ipairs(res.new) do if #res.more < 10 and not x.family and not x.lineage then
+			list[#list + 1] = gem(support(x.name))
+			local ok, r = pcall(function() local _, _, o = H.count(i) return told(was, o) end) list[#list] = nil
+			if ok then res.more[#res.more + 1] = { name = x.name, seen = r, needs = x.needs, usage = x.usage, cooldown = x.cooldown, full = x.full, grown = x.grown } end
+		end end
 	end
 	back()
 	return res

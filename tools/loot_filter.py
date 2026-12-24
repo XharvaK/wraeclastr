@@ -6,8 +6,10 @@
   coach.py filter --get     downloads NeverSink's filter again (7 files, about 2 MB, from github.com/NeverSinkDev/NeverSink-Filter-for-PoE2)
 
 NeverSink's part follows the game: soft in the acts, stricter in maps ("strictness" under [filter] in build.toml overrules that).
-Its colours and sounds stay as they are. Pink means "this one is for you": better bases for the build, a gem level that can be used now, a
-rune that replaces an old one, a trial that gives ascension points. In a trade league, what sells well by today's prices lights up too.
+The colour says what a thing is, the brightness what it is worth by today's prices (tools/looks.py has the looks and the sounds). Pink means
+"this one is for you": better bases for the build, a gem level that can be used now, a rune that replaces an old one, a trial for ascension points.
+With "least" under [filter] in build.toml, gear in maps only shows when somebody pays that much for it: uniques by poe.ninja, the rest by what
+the market asks for the same thing right now ("coach.py resale").
 
 After bigger changes on the character the page says when a new filter would fit better. Nothing is written without a yes.
 NeverSink's filter is under the MIT licence. The files are kept in data/filter and never changed.
@@ -16,29 +18,22 @@ import argparse, collections, hashlib, os, re, shutil, sys, time, urllib.error, 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import character, core, gear, imports, now, prices, slots, tables, todo, totals, worth  # noqa: E402
+import character, core, gear, imports, looks, now, prices, resale, slots, tables, todo, totals, worth  # noqa: E402
 
 STORE = os.path.join(core.DATA, 'filter')
 PRICES = core.Mine('auto', 'prices_filter.json')  # the prices the filter was made with. The daily ones change without a new filter
 VERSIONS = ('0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT')
 SITE = 'https://raw.githubusercontent.com/NeverSinkDev/NeverSink-Filter-for-PoE2/main/'
-SOUND = 8   # NeverSink uses 1 to 6, so this one always means "yours"
 STEP = 4    # levels the layer looks ahead, and how often it changes in the acts
 SPAN = 65   # area level from which it is a map
 
-# The looks. Pink means "yours": the frame of a piece of gear, the whole label of a gem, a trial or something from the to-do list.
-BEAM = [f'PlayAlertSound {SOUND} 180', 'PlayEffect Pink', 'MinimapIcon 1 Pink Star']
-TOP = ['SetFontSize 45', 'SetTextColor 0 0 0 255', 'SetBorderColor 255 0 150 255', 'SetBackgroundColor 255 225 50 255', f'PlayAlertSound {SOUND} 300', 'PlayEffect Pink', 'MinimapIcon 0 Pink Star']
-GOOD = ['SetFontSize 42', 'SetTextColor 255 240 60 255', 'SetBorderColor 255 60 170 255', 'SetBackgroundColor 70 40 10 255', *BEAM]
-QUIET = [x for x in GOOD if not x.startswith('PlayAlert')]
-FINE = ['SetFontSize 38', 'SetBorderColor 170 50 120 255', 'SetBackgroundColor 25 18 8 240']  # letters in the colour of its rarity
-PINK = ['SetFontSize 42', 'SetTextColor 255 215 240 255', 'SetBorderColor 255 110 200 255', 'SetBackgroundColor 105 12 72 255', f'PlayAlertSound {SOUND} 180', 'PlayEffect Pink Temp', 'MinimapIcon 1 Pink Star']
-PINK_QUIET = [x for x in PINK if not x.startswith('PlayAlert')]
-TODO = ['SetFontSize 42', 'SetTextColor 255 215 240 255', 'SetBorderColor 255 110 200 255', 'SetBackgroundColor 60 10 45 255', 'PlayEffect Pink Temp', 'MinimapIcon 1 Pink Circle']
-# What sells, by its price in Exalted
-LOUD, WELL = 40, 8
-SELLS = {LOUD: ['SetFontSize 45', 'SetTextColor 0 110 108 255', 'SetBorderColor 0 210 195 255', 'SetBackgroundColor 255 255 255 255', f'PlayAlertSound {SOUND} 300', 'PlayEffect Cyan', 'MinimapIcon 0 Cyan Star'],
-         WELL: ['SetFontSize 42', 'SetTextColor 0 0 0 255', 'SetBorderColor 0 0 0 255', 'SetBackgroundColor 50 240 222 255', 'PlayEffect Cyan', 'MinimapIcon 1 Cyan Circle']}
+# The looks of the layer for the acts. Pink means "yours"
+TOP, GOOD, QUIET = looks.look('yours', 3), looks.look('yours', 2), looks.look('yours', 2, '')
+FINE = [x for x in looks.look('yours', 1, icon=False) if not x.startswith('SetTextColor')]  # letters in the colour of its rarity
+PINK, PINK_QUIET, TODO = GOOD, QUIET, looks.look('yours', 1)
+ORBS = 'Stackable Currency'  # under "show" in the profile: every orb
+LOUD, WELL = 40, 8  # what sells, by its price in Exalted
+SELLS, SELLS_UNIQUE = ({LOUD: looks.look(f, 3), WELL: looks.look(f, 2, '')} for f in ('orb', 'unique'))
 
 CLASSES = {'Body Armour': 'Body Armours', 'Helmet': 'Helmets', 'Gloves': 'Gloves', 'Boots': 'Boots', 'Focus': 'Foci', 'Quiver': 'Quivers', 'Staff': 'Staves', 'Quarterstaff': 'Quarterstaves'}
 SHIELDS = {'Armour': 'Tower Shields', 'Armour/Evasion': 'Targes', 'Armour/Energy Shield': 'Crest Shields', 'Evasion': 'Bucklers'}
@@ -113,6 +108,26 @@ def rated(text):
         if re.search(r'(?m)^\s*Rarity Unique\s*$', p): tiered |= said('BaseType', p)
         if p.startswith('Show') and 'PlayAlertSound' in p and not re.search(r'(?m)^\s*(StackSize|ItemLevel|Quality|Sockets|UnidentifiedItemTier|Rarity (?!.*(?:Unique|Normal)))', p): loud |= said('BaseType', p) | said('Class', p)
     return loud, tiered
+
+
+def orbs_hidden(text):
+    """The currency that NeverSink's filter hides, when the profile wants to see every orb."""
+    if ORBS not in core.profile()['filter']['show']: return set()
+    return {x for show, head, conditions, _ in blocks_of(text) if not show and '$type->currency' in head for x in based('\n'.join(conditions))} - set(core.profile()['filter']['hide'])
+
+
+def rated_bases(text):
+    """({base: item levels from which it is worth something plain}, bases that are something special) as NeverSink's filter rates them, by prices."""
+    plain, odd = collections.defaultdict(set), set()
+    for p in re.split(r'(?m)^(?=#?(?:Show|Hide)\b|# \[\[)', text):
+        if not p.startswith('Show'): continue
+        head, level = p.split('\n')[0], re.search(r'(?m)^\s*ItemLevel >= (\d+)', p)
+        if 'normalcraft->economy' in head or '$type->chancing' in head:
+            for b in based(p): plain[b].add(int(level[1]) if level else 0)
+        elif '$tier->commonexoticbases' in head:  # these are only special when their level is high
+            for b in based(p) if level else (): plain[b].add(int(level[1]))
+        elif '$type->exoticbases' in head: odd |= based(p)
+    return {b: sorted(x) for b, x in sorted(plain.items())}, sorted(odd)
 
 
 # ---------- what the character looks for ----------
@@ -194,10 +209,10 @@ def layer(n, sells, names_known):
     real = lambda x: sorted(b for b in x if b in names_known)  # a wrong name makes the game refuse the whole filter
     def bases(show, why, conditions, x, look):
         if real(x): add(show, why, [*conditions, f'BaseType == {names(real(x))}'], look)
-    bases(True, 'always shown, because the build profile says so', [], mine['show'], TODO)
+    bases(True, 'always shown, because the build profile says so', [], [x for x in mine['show'] if x != ORBS], TODO)
     hide = [k for k in mine['hide'] if k in names_known]
     if hide: add(False, 'never shown, because the build profile says so', ['Rarity Normal Magic Rare', f'Class == {names(hide)}'])
-    for step in (LOUD, WELL): bases(True, f'uniques that sell for {step} Exalted or more', ['Rarity Unique'], sells['unique'][step], SELLS[step])
+    for step in (LOUD, WELL): bases(True, f'uniques that sell for {step} Exalted or more', ['Rarity Unique'], sells['unique'][step], SELLS_UNIQUE[step])
     for kind, levels in sorted(sells['gem'].items()):
         for k in sorted(levels): add(True, 'an uncut gem that sells very well', [f'GemLevel {k}', f'BaseType "Uncut {kind} Gem"'], PINK)
     rare, clean = 'Rarity Rare', 'Corrupted False'
@@ -234,6 +249,7 @@ def layer(n, sells, names_known):
     bases(True, 'finishes a quality on the to-do list', [], n['polish'], TODO)
     bases(True, 'replaces an old rune', [], n['runes'], PINK_QUIET)
     for step in (LOUD, WELL): bases(True, f'sells for {step} Exalted or more', [], sells['stack'][step], SELLS[step])
+    bases(True, 'every orb shows, because the build profile says so', [], n['orbs'], looks.look('orb', 0))
     if maps and mine['only_mine']:
         others = [k for k in {*CLASSES.values(), *SHIELDS.values(), *(k + 's' for k in gear.WEAPONS if k not in CLASSES)} if k in names_known]
         add(True, 'what the game itself says to show', ['AlwaysShow True', 'Rarity Normal Magic Rare', f'Class == {names(sorted(others))}'], ['SetFontSize 40', 'PlayEffect Cyan', 'MinimapIcon 1 Cyan Triangle'])
@@ -241,22 +257,194 @@ def layer(n, sells, names_known):
     return '\n'.join(out)
 
 
+# ---------- maps, when only what sells may show ----------
+
+def blocks_of(text):
+    """[(show, head, conditions, looks)] of a filter, in its order."""
+    out = []
+    for line in text.split('\n'):
+        x = line.split('#')[0].strip() if not re.match(r'\s*(Show|Hide)\b', line) else line.strip()
+        if re.match(r'(Show|Hide)\b', x): out.append((x.startswith('Show'), x, [], []))
+        elif x and out: out[-1][3 if re.match(r'(Set|Play|Custom|Minimap|DisableDrop|Continue)', x) else 2].append(x)
+    return out
+
+
+NONE = dict(Quality=0, Sockets=0, StackSize=1, UnidentifiedItemTier=0, ItemLevel=80, AreaLevel=79, BaseArmour=0, BaseEvasion=0, BaseEnergyShield=0, Rarity='Normal')
+RARITY = ['Normal', 'Magic', 'Rare', 'Unique']
+
+
+def fits(line, item):
+    """Is one condition true for an item? {'BaseType': ..., 'Class': ..., 'Rarity': ...}. What is not said is what an ordinary drop has."""
+    key, op, rest = re.match(r'(\w+)\s*(>=|<=|==|=|<|>|!)?\s*(.*)', line).groups(); mine = item.get(key, NONE.get(key))
+    if rest in ('True', 'False'): return bool(mine) == (rest == 'True')
+    said = re.findall(r'"([^"]*)"|(\S+)', rest); said = [a or b for a, b in said]
+    if key in ('BaseType', 'Class'): return mine is not None and (mine in said if op == '==' else any(x in mine for x in said))
+    if key == 'Rarity': return mine in said if op in (None, '=', '==') else fits(f'N {op} {RARITY.index(said[0])}', {'N': RARITY.index(mine)})
+    if key == 'HasExplicitMod' or mine is None: return False
+    n = float(said[0]); return {'>=': mine >= n, '<=': mine <= n, '<': mine < n, '>': mine > n}.get(op, mine == n)
+
+
+def first(blocks, **item):
+    """The block that decides about an item, None when there is none. Decorators only add to a look, so they are passed over."""
+    return next((b for b in blocks if 'Continue' not in b[3] and all(fits(x, item) for x in b[2])), None)
+
+
+ORB = {'Runes': 'socket', 'SoulCores': 'socket', 'Idols': 'socket', 'LineageSupportGems': 'socket', 'Fragments': 'map'}  # the lists of poe.ninja, the rest is something to use up
+
+
+def step_of(ex, line, divine): return 4 if ex >= divine else 3 if ex >= 5 * line else 2 if ex >= .97 * line else 1 if ex >= .05 * line else 0
+
+
+def unique_steps(book, line):
+    """{base: step or None} for every base of a unique with a price. A unique on the ground only shows its base, so it counts what one of that base
+    brings on average, and the ones that are often for sale are the ones that drop often. None: not worth a click."""
+    by, out = collections.defaultdict(list), {}
+    for _, base, ex, count in book['uniques']: by[base].append((ex, max(count, 1)))
+    for base, x in by.items():
+        mean = sum(e * n for e, n in x) / sum(n for _, n in x)
+        out[base] = max(step_of(mean, line, book['divine']), 2) if mean >= .97 * line else None
+        if out[base] == 4 and min(e for e, _ in x) < line: out[base] = 3  # mostly junk with a jackpot in it
+    return out
+
+
+def ground(n, names_known, text):
+    """The blocks for maps when "least" is set: everything with a price by its price, gear only when it sells."""
+    out, mine, look = [], core.profile()['filter'], looks.look
+    line, said = resale.least(); book = core.read_json(PRICES, None) or prices.load(); bar = resale.Bar(line); d = bar.everything(); maps = f'AreaLevel >= {SPAN}'
+    if book.get('league') != prices.league(): book = dict(stack={}, uniques=[], divine=0)
+    add = lambda *x: out.append(block(*x))
+    real = lambda x: sorted(b for b in x if b in names_known)
+    def bases(show, why, conditions, x, lines=()):
+        if real(x): add(show, why, [*conditions, f'BaseType == {names(real(x))}'], lines)
+    classes = [k for k in (*resale.CLASSES, 'Charms', 'Life Flasks', 'Mana Flasks', 'Jewels') if k in names_known]
+    top = lambda kinds: [b['name'] for b in gear.bases().values() if (b.get('level') or 0) >= resale.HIGH and class_of(b) in kinds]  # the best bases
+    bases(True, 'always shown, because the build profile says so', [], [x for x in mine['show'] if x not in book['stack'] and x != ORBS], look('yours', 1))
+    # uniques
+    steps = unique_steps(book, line)
+    add(True, 'a unique with something no price list knows', ['Rarity Unique', 'HasVaalUniqueMod True'], look('unique', 2)); add(True, 'a unique with something no price list knows', ['Rarity Unique', 'TwiceCorrupted True'], look('unique', 2))
+    for s in (4, 3, 2): bases(True, f'uniques, step {s}', ['Rarity Unique'], [b for b, x in steps.items() if x == s], look('unique', s))
+    bases(False, f'uniques that bring less than {said}', [maps, 'Rarity Unique'], [b for b, x in steps.items() if x is None])
+    # for this character: only what is strong enough to be better than bought gear. Nothing when all of it is bought (compose empties these)
+    strong = [x for _, good, _ in n['weapons'].values() for x in good]
+    bases(True, 'yours: the best bases with the strongest modifiers', ['UnidentifiedItemTier >= 4', 'Rarity Rare'], strong, look('yours', 3))
+    for word, (kind, best) in n['armour'].items():
+        add(True, f'yours: {word}, the best bases with the strongest modifiers', ['UnidentifiedItemTier >= 4', 'Rarity Rare', f'Class == "{kind}"', *(f'{h} >= {int(.88 * v)}' if v else f'{h} 0' for h, v in best.items())], look('yours', 3))
+    # not identified, the way it drops: how good it has to be, group by group
+    for t in (5, 4, 3, 2):
+        for g, low in d['rare'].items():
+            if not low or low > t: continue
+            why, what = f'{g.lower()} of tier {t} that sells', [f'UnidentifiedItemTier >= {t}', 'Rarity Rare']
+            if g in resale.ON_BEST: bases(True, why, what, top(resale.GROUPS[g][1]), look('rare', 3 if t == 5 else 2))
+            else: add(True, why, [*what, f"Class == {names(k for k in resale.GROUPS[g][1] if k in classes)}"], look('rare', 3 if t == 5 else 2))
+    for g, low in d['magic'].items():
+        if not low: continue
+        why, what = f'magic {g.lower()} that sell', [f'UnidentifiedItemTier >= {low}', 'Rarity Magic']
+        if g in resale.ON_BEST: bases(True, why, what, top(resale.GROUPS[g][1]), look('plain', 2))
+        else: add(True, why, [*what, f"Class == {names(k for k in resale.GROUPS[g][1] if k in classes)}"], look('plain', 2))
+    for b in resale.JEWELS:
+        kinds = [r.capitalize() for r in ('magic', 'rare') if d['jewels'].get((b, r))]
+        if kinds: bases(True, 'jewels that sell', [f"Rarity {' '.join(kinds)}"], [b], look('rare', 2))
+    # plain ones to craft on: a socket or quality more than usual, and what NeverSink's filter rates by its price
+    whole = ['Corrupted False', 'Mirrored False']
+    for k, (_, holes, kinds) in resale.SOCKETS.items():
+        if not d['sockets'][k]: continue
+        for r, f in (('Rare', 'rare'), ('Normal Magic', 'plain')): bases(True, 'a socket more than usual on the best bases', [*whole, f'Sockets >= {holes}', f'Rarity {r}'], top(kinds), look(f, 2))
+    for k, q in d['quality'].items():
+        for r, f in (('Rare', 'rare'), ('Normal Magic', 'plain')) if q else (): bases(True, 'more quality than usual on the best bases', [*whole, f'Quality >= {q}', f'Rarity {r}'], top(resale.GROUPS[k][1]), look(f, 2))
+    wanted, odd = rated_bases(text)
+    fights = {b['name'] for b in gear.bases().values() if class_of(b) in (*resale.ARMOUR, *resale.WEAPONS, *resale.CASTING)}; odd = [b for b in odd if b not in fights]  # armour and weapons do not sell for being odd
+    by = collections.defaultdict(list)
+    for b, levels in wanted.items(): by[max(levels)].append(b)
+    for l, x in sorted(by.items(), reverse=True): bases(True, 'plain bases people craft on', [*whole, *([f'ItemLevel >= {l}'] if l else []), 'Rarity Normal'], x, look('plain', 2))
+    bases(True, 'drops of a special kind', ['Rarity Rare'], odd, look('rare', 2)); bases(True, 'drops of a special kind', ['Rarity Normal Magic'], odd, look('plain', 2))
+    # what this character looks for
+    add(True, 'what the game itself says to show', ['AlwaysShow True', 'Rarity Normal Magic Rare', f'Class == {names(classes)}'], look('plain', 1))
+    if n['points'] < 8:
+        for b, l in (('Djinn Barya', next(t[1] for t in todo.TRIALS if t[0] > n['points'])), ('Inscribed Ultimatum', 38 if n['points'] < 4 else 75)): bases(True, 'yours: a trial that gives ascension points', [f'ItemLevel >= {l}'], [b], look('yours', 2))
+    bases(True, 'yours: replaces an old rune', [], n['runes'], look('yours', 2)); bases(True, 'yours: finishes a quality', [], n['polish'], look('yours', 1))
+    # gems by their price, and by what can be used
+    for name, (ex, volume, _) in sorted(book['stack'].items(), key=lambda x: -x[1][0]):
+        g = re.fullmatch(r'Uncut (\w+) Gem \(Level (\d+)\)', name)
+        if g and step_of(ex, line, book['divine']) > 1: add(True, 'an uncut gem that sells', [f'GemLevel {g[2]}', f'BaseType "Uncut {g[1]} Gem"'], look('socket', step_of(ex, line, book['divine'])))
+    for kind, levels in n['gems'].items():
+        if not levels or not n['usable']: continue
+        low = max(min(levels), n['usable'] - 2)  # what is far behind takes the best gem at once
+        if low < n['usable']: add(True, f'yours: a {kind.lower()} gem level that can be used now', [f"GemLevel {n['usable']}", f'BaseType "Uncut {kind} Gem"'], look('yours', 2))
+        add(True, 'yours: a better gem level than one in use', [f'GemLevel > {low}', f"GemLevel < {n['usable']}", f'BaseType "Uncut {kind} Gem"'], look('yours', 1))
+        add(False, 'gem levels that are outgrown', [f'GemLevel <= {low}', f'BaseType "Uncut {kind} Gem"', maps])
+    # everything that stacks, by its price. What NeverSink hides stays hidden, unless it sells
+    there = blocks_of(text); piles = {x for b in there if any(c.startswith('StackSize') for c in b[2]) for x in based('\n'.join(b[2]))}  # these drop in stacks
+    steps, heaps = collections.defaultdict(list), collections.defaultdict(list)
+    for name, (ex, volume, kind) in book['stack'].items():
+        if name not in names_known or kind == 'UncutGems': continue
+        s = step_of(ex, line, book['divine'])
+        if volume < .5: s = min(s, 2)  # hardly any trade: the price is a guess
+        if s < 2:
+            who = next((b for b in there if name in based('\n'.join(b[2])) and not any(x.startswith(('StackSize', 'AreaLevel')) for x in b[2])), None)
+            if name in mine['hide'] or who and not who[0] and name not in mine['show'] and name not in n['orbs']: continue
+            need = -(-line // ex)
+            if need <= 20 or name in piles: heaps[need, ORB.get(kind, 'orb')].append(name)
+        steps[1 if name in piles else s, ORB.get(kind, 'orb')].append(name)
+    for (s, f), x in sorted(steps.items(), key=lambda x: (-x[0][0], x[0][1])):
+        if s < 2: continue
+        bases(True, f'sells, step {s}', [], x, look(f, s))
+    for (need, f), x in sorted(heaps.items(), reverse=True): bases(True, f'a stack of that many brings {said}', [f'StackSize >= {need:g}'], x, look(f, 2))
+    bases(False, 'never shown, because the build profile says so', [], [x for x in mine['hide'] if x not in classes])
+    for (s, f), x in sorted(steps.items(), key=lambda x: (-x[0][0], x[0][1])):
+        if s < 2: bases(True, f'brings less, step {s}', [], x, look(f, s))
+    bases(True, 'every orb shows, because the build profile says so', [], n['orbs'] - set(book['stack']), look('orb', 0))
+    out += waystones()
+    no = ['Rarity Normal Magic Rare', f'Class == {names(classes)}', maps]
+    if bar.asked: add(False, f'gear nobody pays {said} for', no)
+    return '\n'.join(out)
+
+
+def waystones():
+    """Bright when it is higher than the map around, away when it is far below. The frame says how rare it is."""
+    kind, look, out = 'Class == "Waystones"', looks.look, []
+    add = lambda *x: out.append(block(*x))
+    for r, c in (('Rare', looks.FAMILIES['rare'][2]), ('Magic', looks.FAMILIES['socket'][2]), ('Normal', looks.dim(looks.WHITE, .45))): add(True, 'the frame says how rare it is', [f'Rarity {r}', kind], [f'SetBorderColor {looks.rgb(c)}', 'Continue'])
+    add(True, 'waystones with something special', ['AnyEnchantment True', 'WaystoneTier >= 11', kind], look('map', 3, 'map', frame=False))
+    add(True, 'the highest waystones', ['WaystoneTier >= 16', kind], look('map', 3, 'map', frame=False))
+    for t in range(15, 0, -1):
+        add(True, 'a waystone higher than this map', [f'WaystoneTier {t}', kind, f'AreaLevel < {64 + t}'], look('map', 2, 'map', frame=False))
+        if t < 11: add(False, 'waystones far below this map', ['Corrupted False', f'WaystoneTier {t}', kind, f'AreaLevel >= {64 + t + 5}'])
+    add(True, 'other waystones', ['WaystoneTier >= 15', kind], look('map', 2, 'map', frame=False)); add(True, 'other waystones', ['Rarity Normal Magic Rare', kind], look('map', 1, frame=False))
+    return out
+
+
+def paint(text, less=0):
+    """NeverSink's own blocks in our colours, section by section."""
+    out, section = [], ''
+    for p in re.split(r'(?m)^(?=(?:Show|Hide)\b|#\s*\[+\d{4}\]+)', text):
+        m = re.match(r'#\s*\[+(\d{4})\]+', p)
+        if m: section = m[1]
+        elif p.startswith('Hide') and 'DisableDropSound' not in p:
+            lines = p.split('\n'); end = next((k for k, x in enumerate(lines) if k and (not x.strip() or x.lstrip().startswith('#'))), len(lines))
+            p = '\n'.join([*lines[:end], '\tDisableDropSound True', *lines[end:]])  # hidden drops make no sound either
+        out.append(p if m else looks.dress(p, section, less))
+    return ''.join(out)
+
+
 def compose(s=None):
     """(the whole filter as text, what the character needs, strictness, NeverSink's version)."""
-    n = needs(s); k = strictness(n['level'], n['act']); text = original(k); words = known(text)
-    mine = layer(n, money(words, *rated(text)), words)
+    n = needs(s); k = strictness(n['level'], n['act']); text = original(k); words = known(text); n['orbs'] = orbs_hidden(text)
+    if n['act'] >= core.ENDGAME and not core.profile()['filter']['own_gear']: n.update(armour={}, weapons={}, hands=[], rings=[], jewel=None)
+    selling = bool(core.profile()['filter']['least'] and n['act'] >= core.ENDGAME and not prices.solo())
+    mine = ground(n, words, text) if selling else layer(n, money(words, *rated(text)), words)
     odd = sorted({x for line in re.findall(r'(?:BaseType|Class) == ([^\n]+)', mine) for x in re.findall(r'"([^"]+)"', line)} - words)
     if odd: raise SystemExit(f"NeverSink's filter does not know these names, and the game refuses a filter with a wrong name: {', '.join(odd)}")
-    # In front of the ordinary gear, behind gold, exotic and exceptional items. The table of contents has the same heading, without a line under it
-    place = re.search(r'(?m)^#=+\n(?=# \[\[0500\]\][^\n]*\n#=)', text)
+    # In front of the ordinary gear, behind gold, exotic and exceptional items. When only what sells may show it decides about those too. The table of contents has the same heading, without a line under it
+    place = re.search(r'(?m)^#=+\n(?=# \[\[' + ('0200' if selling else '0500') + r'\]\][^\n]*\n#=)', text)
     if not place: raise SystemExit("NeverSink's filter looks different now: the place for your layer is gone. Nothing was written.")
     bar = '#' + '=' * 111
-    full = text[:place.start()] + f'{bar}\n# [[YOURS]] The layer for {core.character()}, written by Wraeclastr. Pink is yours.\n{bar}\n\n{mine}\n' + text[place.start():]
+    less = int(selling)
+    full = paint(text[:place.start()], less) + f'{bar}\n# [[YOURS]] The layer for {core.character()}, written by Wraeclastr. Pink is yours.\n{bar}\n\n{mine}\n' + paint(text[place.start():], less)
     head = f"# {title()}, level {n['level']}. NeverSink's filter {version_of(text)} {VERSIONS[k]} (MIT licence, github.com/NeverSinkDev) with a personal layer. Run \"coach.py filter\" again after big changes.\n"
     return head + full, n, k, version_of(text)
 
 
-def title(): return f'Wraeclastr {os.path.basename(core.hero())}'
+def title(): return core.profile()['filter']['name'] or f'Wraeclastr {os.path.basename(core.hero())}'
 def target():
     folder = core.settings()['game']['filters']
     if not folder: raise SystemExit(f'I do not know where the game looks for filters. Put the folder in player/settings.toml, or run setup again: {core.CMD} setup')
@@ -289,6 +477,7 @@ def install():
     path = target(); made = compose()
     if os.path.exists(path): shutil.copy2(path, core.Mine('auto', 'before.filter'))
     write(path, made[0])
+    for x in (*looks.STEP.values(), 'yours', 'map'): shutil.copy2(os.path.join(looks.SOUNDS, x + '.mp3'), os.path.join(os.path.dirname(path), looks.file_of(x)))  # the game wants them next to the filter
     return path, made
 
 

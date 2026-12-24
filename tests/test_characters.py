@@ -100,6 +100,18 @@ def test_hunt_for_a_line(reports, kind):
 
 
 @each
+def test_what_counts_on_a_weapon(reports, kind):
+    """Damage a second says nothing of skill levels and critical hits, so the engine says what those are worth before the market is searched."""
+    a = reports[kind]['aim']
+    if kind in ('sorceress', 'witch'): assert a is None, 'nobody hits with a wand'; return
+    mine, other = ('Projectile', 'Melee') if kind == 'ranger' else ('Melee', 'Projectile')
+    assert any(mine in x for x in a['lines']) and not any(other in x for x in a['lines']) and a['enough'] > 0
+    plain = [much for n, crit, much in a['ways'] if crit == a['crit'][0]]
+    assert len(plain) > 1 and plain == sorted(plain, reverse=True) and plain[-1] < plain[0], 'with more levels less damage a second is enough'
+    if kind == 'warrior': assert a['kind'] == 'physical dps'
+
+
+@each
 def test_nothing_for_sale_is_said_with_what_was_asked(reports, kind):
     h = reports[kind]['nothing']
     assert not h['cards'] and h['note'].startswith('No ') and h['asked'] in h['note'] and h['asked']

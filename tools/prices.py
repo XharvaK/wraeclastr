@@ -14,7 +14,7 @@ import core  # noqa: E402
 
 FILE = os.path.join(core.DATA, 'prices.json')
 API = 'https://poe.ninja/poe2/api/economy/'
-STACKS = 'Currency Essences Runes Ritual UncutGems Fragments Abyss SoulCores Breach Idols Verisium Expedition Delirium Forgemarks'.split()
+STACKS = 'Currency Essences Runes Ritual UncutGems Fragments Abyss SoulCores Breach Idols Verisium Expedition Delirium Forgemarks LineageSupportGems'.split()
 UNIQUES = 'UniqueArmours UniqueAccessories UniqueWeapons UniqueJewels UniqueFlasks UniqueCharms UniqueTablets'.split()
 
 

@@ -66,6 +66,7 @@ def number(it, i):
 
 def printed(it, f):
     p = {x['name']: str(x['values'][0][0]) for x in it['properties']}
+    if f == 'crit': return float(p.get('Critical Hit Chance', '0').rstrip('%'))
     if f == 'rune_sockets': return sum(s['type'] == 'rune' for s in it['sockets'])
     if f.endswith('dps'):
         hits = {k: sum(map(int, v.split('-'))) / 2 for k, v in p.items() if k.endswith(' Damage') and '-' in v}
@@ -88,7 +89,9 @@ class Stall:
         if 'option' in f['trade_filters']['price'] and f['trade_filters']['price']['option'] != price['currency'] or not within(price['amount'], {k: v for k, v in f['trade_filters']['price'].items() if k != 'option'}): return False
         if not all(within(printed(it, k), v) for k, v in f.get('equipment_filters', {}).items()): return False
         asks = {r['name'].lower().replace('level', 'lvl'): int(r['values'][0][0]) for r in it['requirements']}
-        if not all(within(asks.get(k, 0), v) for k, v in f.get('req_filters', {}).items()): return False  # what asks for nothing is found as well
+        limits = f.get('req_filters', {})
+        if {'str', 'dex', 'int'} & set(limits) and not {'str', 'dex', 'int'} & set(asks): return False  # what asks for no Attribute at all is hidden by such a limit: every ring
+        if not all(within(asks.get(k, 0), v) for k, v in limits.items()): return False  # what asks for one of them counts as asking for 0 of the others
         for g in q['stats']:
             hits = [within(number(it, s['id']), s.get('value', {})) for s in g['filters']]
             if g['type'] not in ('and', 'count'): raise AssertionError('the site refuses that without a login: Query is too complex')

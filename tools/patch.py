@@ -19,7 +19,7 @@ import argparse, functools, glob, json, os, re, shutil, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'display')]
-import character, core, engine, fetch_pob, finder, gamelog, imports, loot_filter, now, reference, roster, totals, update  # noqa: E402
+import character, core, engine, fetch_pob, finder, gamelog, imports, loot_filter, mechanics, now, reference, roster, totals, update  # noqa: E402
 
 URL = 'https://pathofexile2.com/community/patch-notes'
 FILE, NOTES, BEFORE, TYPES = (os.path.join(core.DATA, x) for x in ('patch.json', 'patch_notes', 'patch_before', 'market_types.json'))
@@ -273,6 +273,8 @@ def report(d):
             for x in next((h['list'] for h in hs if h.get('list')), []): L.append(f'      {x[:160]}')
         if len(by) > SHOWN: L.append(f'  and {len(by) - SHOWN} more lines like these, see the file.')
         if bad: L.append('  Looks alike, probably not about this one: ' + '; '.join(dict.fromkeys(f"{h['name']} ({h['not_yours'][:150]})" for h in bad)) + '.')
+    rules = mechanics.spoken_of('\n'.join(lines))
+    if rules: L += ['', f"The notes speak of {', '.join(rules)}. The cards explain {'these' if len(rules) > 1 else 'this'} to the player by tools/mechanics.py: when a note changes how {'one of them' if len(rules) > 1 else 'it'} works, put the sentence there right."]
     return L + ['', 'You judge the hits: a line can matter without a name in it (a whole damage type, a kind of weapon), and a name can stand there for something else.']
 
 

@@ -37,6 +37,8 @@ if kind == 'warrior':
     ask('plants', 'passive', 'Boundless Growth'); ask('good', 'passive', 'Overwhelm'); ask('keystone', 'passive', 'Resolute Technique'); ask('now', 'now')
     ask('boots', 'item', 'boots', '+40 to maximum Life', '30% increased Movement Speed', '+30% to Lightning Resistance'); ask('minus', 'item', 'ring', '-10% to Cold Resistance', '+30 to maximum Life', '--base', 'Iron Ring')
     ask('heavy', 'support', 'Earthquake', 'Concentrated Area'); ask('slam', 'support', 'Earthquake'); ask('little', 'passive', 'Beef')
+    ask('boost', 'support', 'Earthquake', 'Fist of War II'); ask('builds up', 'support', 'Earthquake', 'Culmination II'); ask('opener', 'opener', 'earthquake', tool=plan); ask('as opener', 'support', 'Earthquake', 'Culmination II')
+    ask('no opener', 'unopener', 'Earthquake', tool=plan); ask('full', 'full', 'combo', tool=plan); ask('when full', 'support', 'Earthquake', 'Culmination II'); ask('not full', 'unfull', 'Combo', tool=plan)
     ask('nothing said', 'item', 'boots'); ask('no such slot', 'item', 'cloak', '+30 to maximum Life')
 if kind == 'witch': ask('early', 'support', 'Skeletal Sniper'); ask('too early', 'support', 'Skeletal Sniper', 'Feeding Frenzy II'); ask('boots', 'item', 'boots', '+30 to maximum Life', '+25% to Cold Resistance', '15% increased Movement Speed', '--base', 'Laced Boots')
 if kind == 'sorceress': ask('ring', 'item', 'ring', '+20 to maximum Life', '+12% to Cold Resistance', '--base', 'Iron Ring')

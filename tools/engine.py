@@ -58,7 +58,7 @@ def run(source, act, tests=(), skills=None, ahead=None, profile=None, more=None)
     further kinds of tests (synergy.lua), what they find is in map."""
     p, items, plain = profile or core.profile(), [], []
     for t in tests:
-        if t[1] == 'wear': items.append(t[2]); t = [t[0], 'wear', len(items)]
+        if t[1] == 'wear': items.append(t[2]); t = [t[0], 'wear', len(items), *t[3:]]
         plain.append(list(t))
     with open(source, encoding='utf-8-sig') as f: character = f.read()
     ask = dict(character=character, penalty=acts.penalty(act), ahead=acts.penalty(ahead or act), skills=list(p['build']['main_skills'] if skills is None else skills), fight=[x for x in p['fight']['switches'] if not x.startswith('-')], never=[x[1:].strip() for x in p['fight']['switches'] if x.startswith('-')], want=WANT, facts=facts.FACTS, tests=plain, items=json.dumps(items) if items else None, more=more)
@@ -81,7 +81,7 @@ def percent(v): return [round(100 * x, 2) for x in v]
 
 def measure(source, act, tests, skills=None, ahead=None):
     """Many tests, two engines at once when there are enough: about half the wait. The whole answer, gains and trouble put together."""
-    parts = [tests[0::2], tests[1::2]] if len(tests) > 30 else [tests]
+    parts = [tests[0::2], tests[1::2]] if len(tests) * (4 if any(t[3:] for t in tests if t[1] == 'wear') else 1) > 30 else [tests]
     with ThreadPoolExecutor(2) as pool: done = list(pool.map(lambda t: run(source, act, t, skills, ahead), parts))
     return dict(done[0], gains={k: v for d in done for k, v in d['gains'].items()}, **{x: {k: v for d in done for k, v in d[x].items()} for x in ('trouble', 'left', 'seen')})
 
@@ -92,15 +92,21 @@ def plain_runes(it):
     return dict(it, runeMods=[text(m) for m in it['runeMods']]) if it.get('runeMods') else it
 
 
-def try_on(source, act, items):
+def try_on(source, act, items, every=False):
     """What each item would do in the place of what is worn now, in percent (life and es as they would be, dressed when it was counted with
-    the quality and runes of the old one, unread: the lines it does not understand and so left out, seen: what moved, for facts.told). None where Path of Building cannot tell. The items look like those in an import, with inventoryId set."""
+    the quality and runes of the old one, unread: the lines it does not understand and so left out, seen: what moved, for facts.told). None where Path of Building cannot tell. The items look like those in an import, with inventoryId set.
+
+    every: a piece of gear is there for the whole fight. So damage is that of all main skills, each counting the same, less what the Mana does not
+    allow. hits is the same without a look at the Mana, skills says it for each of them, and more has the words for all that (facts.whole)."""
     if not items: return []
-    r = measure(source, act, [[str(n), 'wear', plain_runes(i)] for n, i in enumerate(items)])
+    r = measure(source, act, [[str(n), 'wear', plain_runes(i), *([True] if every else [])] for n, i in enumerate(items)])
     out = []
     for n in range(len(items)):
         v = r['gains'].get(str(n))
-        out.append(dict(zip(TRIED, percent(v[:-3])), life=int(v[-3]), es=int(v[-2]), dressed=bool(v[-1]), unread=r['left'].get(str(n), []), seen=r['seen'].get(str(n)), now=r['now']) if v else None)
+        one = dict(zip(TRIED, percent(v[:-3]))) if v else {}; mine = (r['seen'].get(str(n)) or {}).get('skills') or []
+        by = {s['name']: 100 * s['gain'] for s in mine}
+        if by: one['hits'] = sum(by.values()) / len(by); one['damage'], one['more'] = facts.whole(one['hits'], by, facts.flow([s['was'] for s in mine]), facts.flow([s['now'] for s in mine]))
+        out.append(dict(one, skills=by, more=one.get('more', []), hits=one.get('hits', one.get('damage')), life=int(v[-3]), es=int(v[-2]), dressed=bool(v[-1]), unread=r['left'].get(str(n), []), seen=r['seen'].get(str(n)), now=r['now']) if v else None)
     return out
 
 
@@ -118,7 +124,8 @@ def work(act, tests=(), again=False, ahead=None):
     """Numbers for the last import, kept in stats.json. A second import while Path of Building counts is caught by the next call."""
     import imports
     source = imports.newest(); p = core.profile()
-    how = [p['fight']['switches'], p['build']['main_skills'], core.pob_version(), ahead, list(facts.FACTS), hashlib.md5(json.dumps([[*t[:2], pretend.words(t[2])] if t[1] == 'wear' else list(t) for t in tests]).encode()).hexdigest()]
+    with open(os.path.join(HERE, 'engine.lua'), 'rb') as f: code = hashlib.md5(f.read()).hexdigest()
+    how = [p['fight']['switches'], p['build']['main_skills'], core.pob_version(), code, ahead, list(facts.FACTS), hashlib.md5(json.dumps([[*t[:2], pretend.words(t[2])] if t[1] == 'wear' else list(t) for t in tests]).encode()).hexdigest()]
     s = fresh(source, act)
     if s and not again and s.get('how') == how: return s
     at, body = os.path.getmtime(source), imports.body(source)
