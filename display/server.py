@@ -285,7 +285,7 @@ def keep_going():
             if time.time() - beat > 20: sync.display_is_open(); beat = time.time()
             keep_syncing(turn)
             stand = (mtime(imports.LAST), mtime(core.PROFILE), mtime(now.AWAY), core.read_json(core.PLAN, {}).get('act'), len(gamelog._state['events']))
-            if stand != counted and time.time() > rest and imports.newest():  # does nothing when only XP changed
+            if stand != counted and time.time() > rest and imports.newest() and not roster.switched():  # does nothing when only XP changed. Nor for somebody who is not played any more: the next page waits for this one to end
                 trouble = now.count_again()
                 if trouble: log(f'the numbers: {trouble}'); rest = time.time() + 300
                 else: counted = stand

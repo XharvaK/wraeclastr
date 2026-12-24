@@ -261,16 +261,16 @@ def bring(s):
 def character_part(s):
     title('Your character')
     if not s['pob']['folder'] or not os.path.exists(core.DB): raise Later('That needs Path of Building and the database first.')
-    import acts, character, draft, gamelog, imports, now, roster
+    import acts, character, draft, gamelog, imports, now, roster, totals
     name = bring(s); path = core.answers()
     c = character.load(path); say(f"\nThat is {name}, level {c['level']} {character.ascendancy_of(c) or character.class_of(c)}. I look at what it wears and does.")
     session = gamelog.session(); act = acts.current({}, c, session['stays'] if session else ()); was = core.character(); roster.take(name)
     old = core.profile() if core.character() else None
     if old and was != name: say('I know this character from before, with its notes and its build profile.')
-    new, why = draft.draft(path, act)
+    new, why = draft.draft(path, act); mine = new['fight']['switches']
     if old:
-        if not yes('draft_again', 'There is a build profile already. Draft it again from what the character wears now? What you set by hand stays.', False): new = draft.refresh(old, path, act)
-        else: new = draft.merge(old, new)
+        if not yes('draft_again', 'There is a build profile already. Draft it again from what the character wears now? What you set by hand stays.', False): new, mine = draft.refresh(old, path, act), None
+        else: new = draft.merge(old, new, core.read_json(draft.DRAFTED, {}).get('switches'))
     b = new['build']; why = dict(why)
     say(f"\nThis is how I read your build:\n  It is        {b['summary']}\n  Act          {acts.act_name(act)}")
     while True:
@@ -281,9 +281,11 @@ def character_part(s):
         said = ask('new_value', f"{rows[key][0]}, separated by commas" + (f" (out of: {', '.join(can)})" if can else ', the first one matters most') + ':', ', '.join(b[key]),
                    lambda x: '' if not can or all(w.strip().lower() in can for w in x.split(',') if w.strip()) else 'I only know the words in the list.')
         b[key] = [w.strip().lower() if can else w.strip() for w in said.split(',') if w.strip()]
-        if key == 'style' and b['style']: new['fight']['switches'] = draft.FIGHTS[b['style'][0]]
+        if key == 'style' and b['style']:
+            other = lambda xs: draft.FIGHTS[b['style'][0]] + [x for x in xs if x not in draft.WRITES]
+            new['fight']['switches'], mine = other(new['fight']['switches']), mine and other(mine)
     if not old: b['summary'] = ask('summary', 'One sentence about the build, for the coach:', b['summary'])
-    core.save_profile(new); roster.play(name, was); s['you']['playing'] = name; imports.save()
+    core.save_profile(new); draft.remember(mine) if mine is not None else None; roster.play(name, was); s['you']['playing'] = name; imports.save()
     for to in (core.HANDOFF, core.LEARNED):
         if os.path.exists(to): continue
         with open(os.path.join(ROOT, 'templates', os.path.basename(to)), encoding='utf-8') as t: core.write_text(to, t.read().replace('{player}', core.name()).replace('{character}', name).replace('{summary}', b['summary']))
@@ -294,7 +296,7 @@ def character_part(s):
     trouble = now.count_again(); state = now.refresh()
     if trouble: say(f'Something could not be measured: {trouble}')
     p = state['pool']
-    if p: say(f"Measured: {p['life']} Life, {p['es']} Energy Shield. Resistances: " + ', '.join(f"{r['element']} {r['shown']}%" for r in state['resistances']) + '.')
+    if p: say(f"Measured: {p['life']} Life, {p['es']} Energy Shield. Resistances: " + ', '.join(totals.said(r, 'shown') for r in state['resistances']) + '.')
     say(f"All of it is in {core.shown(core.PROFILE)}, a text file you may edit. The notes of the coach about {name} are in the same folder." + (f' You have {len(roster.everybody())} characters here now. Switch with:  {core.CMD} play "Name"' if len(roster.everybody()) > 1 else ''))
 
 

@@ -43,10 +43,15 @@ def resistances(lines, act):
         elif what in ('all', 'all Maximum'): hit = list(ELEMENTS)
         for e in hit: (cap if 'aximum' in what else total)[e] += int(m[1])
     out, less = [], acts.penalty(act)
+    immune = {e for e in ELEMENTS if any(re.match(rf'Immune to {e} Damage\b', x) for x in lines)}
     for e in ELEMENTS:
+        if e in immune: out.append(dict(element=e, gear=total[e], real=100, shown=100, cap=100, short=0, goal=100, under=0, immune=True)); continue
         real, goal = total[e] + (0 if e == 'Chaos' else less), cap[e] if e == 'Chaos' else min(acts.goal(act), cap[e]) if act < core.ENDGAME else cap[e]
-        out.append(dict(element=e, gear=total[e], real=real, shown=min(real, cap[e]), cap=cap[e], short=max(cap[e] - real, 0), goal=goal, under=max(goal - real, 0)))
+        out.append(dict(element=e, gear=total[e], real=real, shown=min(real, cap[e]), cap=cap[e], short=max(cap[e] - real, 0), goal=goal, under=max(goal - real, 0), immune=False))
     return out, less
+
+
+def said(r, key='real'): return f"{r['element']} immune" if r['immune'] else f"{r['element']} {r[key]}%"
 
 
 def number_of(it, name):
@@ -195,7 +200,8 @@ def effects(old, new):
     """What a change did to the totals, in plain words. "Under" always means under the goal of the act."""
     out = []
     for a, b in zip(old['resistances'], new['resistances']):
-        if a['real'] != b['real']:
+        if a['immune'] != b['immune']: out.append(f"{'now' if b['immune'] else 'no longer'} immune to {b['element']}")
+        elif a['real'] != b['real']:
             fell = b['under'] and not a['under'] and b['element'] != 'Chaos'
             out.append(f"{b['element']} {a['real']}% to {b['real']}%" + (f", now UNDER the {b['goal']}% this act asks for" if fell and b['goal'] < b['cap'] else ', now UNDER the cap' if fell else ' (capped)' if not b['short'] else f" ({b['under']} short of {b['goal']})" if b['under'] else ''))
     if old['spirit']['spare'] != new['spirit']['spare']: out.append(f"Spirit left {old['spirit']['spare']} to {new['spirit']['spare']}")

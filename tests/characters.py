@@ -6,7 +6,7 @@
 Their passives are roads to real notables of their class, their gems and bases come from the reference database, so they are characters
 the game would allow. Names, items and choices are invented.
 """
-import os, sys
+import copy, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(os.path.dirname(HERE), 'tools'), os.path.join(os.path.dirname(HERE), 'db')]
@@ -125,6 +125,21 @@ def made(kind):
         SHIELD = gear.best_base('Shield', 24, dict(Str=60, Dex=30, Int=60), 'Armour/Energy Shield')['name']
         _made.update({k: f() for k, f in MAKE.items()})
     return _made[kind]
+
+
+def with_road(kind, name):
+    """That character with the way to a notable or keystone taken as well, however many points it costs."""
+    c = copy.deepcopy(made(kind)); me = c['character']; cls = character_class(me)
+    goal = next(i for i in reference.nodes() if reference.display(i, cls)[0] == name)
+    me['passives']['hashes'] = sorted({*me['passives']['hashes'], *reference.path(set(me['passives']['hashes']), goal, cls)})
+    return c
+
+
+def with_lines(kind, slot, *lines):
+    """That character with more stat lines on what it wears in a slot."""
+    c = copy.deepcopy(made(kind)); it = next(i for i in c['character']['equipment'] if i['inventoryId'] == slot)
+    it['explicitMods'] = it['explicitMods'] + [dict(description=x) for x in lines]
+    return c
 
 
 def character_class(c): return ''.join(x for x in c['class'] if not x.isdigit())

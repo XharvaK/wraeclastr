@@ -48,19 +48,20 @@ def inside():
         return [d[k] for k in sorted(d)] if d and all(isinstance(k, int) for k in d) else d
     try: answer = python(L.execute(code))
     except lupa.LuaError as e: raise SystemExit(f'Path of Building stopped: {str(e)[:400]}')
-    sys.stdout.write(json.dumps({**answer, 'strange': answer['strange'] or []}))
+    sys.stdout.write(json.dumps({**answer, 'strange': answer['strange'] or [], 'assumed': answer['assumed'] or []}))
 
 
-def run(source, act, tests=(), skills=None, ahead=None):
-    """One run: dict(stats, first, strange, gains, seen, now, trouble). tests are [key, kind, a, b], see the end of engine.lua. With "wear" a is the item.
+def run(source, act, tests=(), skills=None, ahead=None, profile=None, more=None):
+    """One run: dict(stats, first, strange, assumed, gains, seen, now, trouble). tests are [key, kind, a, b], see the end of engine.lua. With "wear" a is the item.
 
-    act is where the character is, ahead the act that changes are judged for."""
-    p, items, plain = core.profile(), [], []
+    act is where the character is, ahead the act that changes are judged for. profile: another one than the player's. more: the Lua code of
+    further kinds of tests (synergy.lua), what they find is in map."""
+    p, items, plain = profile or core.profile(), [], []
     for t in tests:
         if t[1] == 'wear': items.append(t[2]); t = [t[0], 'wear', len(items)]
         plain.append(list(t))
     with open(source, encoding='utf-8-sig') as f: character = f.read()
-    ask = dict(character=character, penalty=acts.penalty(act), ahead=acts.penalty(ahead or act), skills=list(p['build']['main_skills'] if skills is None else skills), fight=[x for x in p['fight']['switches'] if not x.startswith('-')], want=WANT, facts=facts.FACTS, tests=plain, items=json.dumps(items) if items else None)
+    ask = dict(character=character, penalty=acts.penalty(act), ahead=acts.penalty(ahead or act), skills=list(p['build']['main_skills'] if skills is None else skills), fight=[x for x in p['fight']['switches'] if not x.startswith('-')], never=[x[1:].strip() for x in p['fight']['switches'] if x.startswith('-')], want=WANT, facts=facts.FACTS, tests=plain, items=json.dumps(items) if items else None, more=more)
     try:
         r = subprocess.run([sys.executable.replace('pythonw.exe', 'python.exe'), os.path.abspath(__file__), '--inside'], input=json.dumps(ask).encode(), capture_output=True, timeout=PATIENCE,
                            creationflags=core.HIDDEN | getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0), **({} if core.WINDOWS else dict(preexec_fn=lambda: os.nice(10))))
@@ -68,10 +69,10 @@ def run(source, act, tests=(), skills=None, ahead=None):
     if r.returncode: raise Trouble((r.stderr or r.stdout or b'no answer').decode(errors='replace').strip()[-400:])
     out = json.loads(r.stdout)
     out['gains'] = {k: v for k, v in (out['gains'] or {}).items() if all(math.isfinite(x) for x in v)}
-    for k in ('trouble', 'left', 'seen'): out[k] = out[k] or {}  # an empty table of Lua comes out as a list or nothing
+    for k in ('trouble', 'left', 'seen', 'map'): out[k] = out[k] or {}  # an empty table of Lua comes out as a list or nothing
     for s in out['seen'].values():
         s['moved'] = s['moved'] or {}
-        for k in ('open', 'kind', 'names') if 'line' in s else (): s['line'][k] = s['line'][k] or []
+        for k in ('open', 'kind', 'names', 'given') if 'line' in s else (): s['line'][k] = s['line'][k] or []
     return out
 
 
@@ -99,7 +100,7 @@ def try_on(source, act, items):
     out = []
     for n in range(len(items)):
         v = r['gains'].get(str(n))
-        out.append(dict(zip(TRIED, percent(v[:-3])), life=int(v[-3]), es=int(v[-2]), dressed=bool(v[-1]), unread=r['left'].get(str(n), []), seen=r['seen'].get(str(n))) if v else None)
+        out.append(dict(zip(TRIED, percent(v[:-3])), life=int(v[-3]), es=int(v[-2]), dressed=bool(v[-1]), unread=r['left'].get(str(n), []), seen=r['seen'].get(str(n)), now=r['now']) if v else None)
     return out
 
 
@@ -123,7 +124,7 @@ def work(act, tests=(), again=False, ahead=None):
     at, body = os.path.getmtime(source), imports.body(source)
     r = measure(source, act, list(tests), ahead=ahead)
     s = {k: round(v) for k, v in r['stats'].items()}
-    s.update(first=r.get('first'), gains={k: percent(v[:2]) for k, v in r['gains'].items()}, seen=r['seen'], now=r['now'], trouble=dict(r['trouble'], **{k: 'Path of Building no longer has this switch, see [fight] in build.toml' for k in r['strange']}))
+    s.update(first=r.get('first'), assumed=r['assumed'], gains={k: percent(v[:2]) for k, v in r['gains'].items()}, seen=r['seen'], now=r['now'], trouble=dict(r['trouble'], **{k: 'Path of Building has no such switch, or the word behind the = means nothing to it. See [fight] in build.toml' for k in r['strange']}))
     s.update({'import': at, 'act': act, 'body': body, 'how': how})
     core.write_json(STATS, s)
     return s
@@ -136,7 +137,8 @@ def main(argv=None):
     import now
     t = time.time(); trouble = now.count_again(a.again); s = read()
     if trouble or not s: raise SystemExit(trouble or 'There are no numbers yet.')
-    print(f"Life {s['life']}, Energy Shield {s['es']}, Armour {s['armour']}, Evasion {s['evasion']}. Biggest hit survived: " + ', '.join(f'{k} {s[k]}' for k in ('fire', 'cold', 'lightning', 'chaos', 'physical')) + f". Damage is measured on {s.get('first') or 'no skill, none deals any'} ({time.time() - t:.1f} s)")
+    print(f"Life {s['life']}, Energy Shield {s['es']}, Armour {s['armour']}, Evasion {s['evasion']}. Biggest hit survived: " + ', '.join(f'{k} {facts.hit(s[k])}' for k in ('fire', 'cold', 'lightning', 'chaos', 'physical')) + f". Damage is measured on {s.get('first') or 'no skill, none deals any'} ({time.time() - t:.1f} s)")
+    if s.get('assumed'): print(facts.assumed(s['assumed']))
     for k, v in sorted(s.get('gains', {}).items(), key=lambda g: -max(g[1])):
         if not k.startswith('line:'): print(f"  {k}: {', '.join(facts.told(v, (s.get('seen') or {}).get(k))) or 'nothing that can be measured'}")
     for k, v in s.get('trouble', {}).items(): print(f'  {k} could not be measured: {v[:160]}')

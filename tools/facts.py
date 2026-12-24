@@ -39,6 +39,7 @@ MOST = 3  # of the smaller things, a line of Strength moves five of them
 COVERED = re.compile(r'^(?:Minion\.)?(Physical|Lightning|Cold|Fire|Chaos|Elemental|NonChaos)?(Damage|Min|Max|Penetration|DamageGain\w*|DamageAs\w*|DamageConvert\w*|DotMultiplier)$|^(Crit(Chance|Multiplier)|Speed|Accuracy|AilmentMagnitude|(Bleed|Ignite|Poison)(Chance|Magnitude|Duration|Faster))$'
                      r'|^Minion\.(Life|EnergyShield|Armour|Evasion|\w*Resist|MovementSpeed|AreaOfEffect)$'
                      r'|^(Life|EnergyShield|Mana|Ward|Armour|Evasion|ArmourAndEvasion|ArmourAndEnergyShield|EvasionAndEnergyShield|Defences|BlockChance|SpellBlockChance|\w*Resist|LifeRegen\w*|ManaRegen\w*|EnergyShieldRecharge\w*|StunThreshold|MovementSpeed|DeflectionRating|AreaOfEffect|ProjectileCount)$')
+IMMUNE = 1e9  # the hit survived by somebody who is immune to that kind of damage, see engine.lua
 RATIO = 3  # percent apart, from there on two kinds of hits are told one by one
 
 
@@ -52,6 +53,17 @@ def hits(m):
     return {k: 100 * (m[k][1] / m[k][0] - 1) if k in m and m[k][0] else 0 for k in HITS}
 
 
+def hit(n):
+    """A hit survived, as people read it."""
+    return 'immune' if n >= IMMUNE else f'{n:.0f}'
+
+
+def assumed(rows):
+    """What counts in a fight without a switch of the player, in one sentence: [{switch, by, often}] of the engine."""
+    say = lambda x: 'you have Energy Shield' if x['switch'] == 'conditionHaveEnergyShield' else f"the enemy is {x['switch'].replace('conditionEnemy', '')} ({x['by']}, about {10 * round(10 * x['often'])}% of the time)"
+    return f"Counted as true in a fight: {named([say(x) for x in rows])}." if rows else ''
+
+
 def named(xs):
     """'fire, cold and lightning'"""
     *most, last = xs
@@ -63,7 +75,11 @@ def told(gain, seen, least=1, small=False):
     m = moved(seen); out = [f'{gain[0]:+.{0 if abs(gain[0]) >= 10 or least >= 1 else 1}f}% damage'] if gain and abs(gain[0]) >= least else []
     out += [f'{CHANCES[k]} {m[k][0]:.0f}% to {m[k][1]:.0f}%' for k in CHANCES if k in m and f'{m[k][0]:.0f}' != f'{m[k][1]:.0f}']
     more, said = hits(m), set()
+    for k in HITS:  # a keystone can do that
+        a, b = m.get(k, (0, 0))
+        if max(a, b) >= IMMUNE: out.append(f"{'' if b >= IMMUNE else 'no longer '}immune to {k.capitalize()}"); more.pop(k); said.add(k)
     for e in ELEMENTS:  # a resistance says more than the hit it makes bigger, and what goes over the cap is lost
+        if e in said: continue
         (was, now), (before, over) = m.get(e + '_res', (0, 0)), m.get(e + '_over', (0, 0)); lost = over - before
         if round(was) != round(now): out.append(f'{e.capitalize()} {was:.0f}% to {now:.0f}%' + (f' ({lost:.0f}% wasted)' if lost >= 1 else '')); said.add(e)
         elif lost >= 1: out.append(f'{e.capitalize()} is at its cap already ({lost:.0f}% wasted)')
@@ -108,6 +124,12 @@ def condition(o):
     return f"{'unless' if no else 'if'} {'the enemy is ' if enemy else ''}{what}"
 
 
+def given(o):
+    """The words for a condition that is true only because nobody said anything about it, the same list as for condition()."""
+    what = re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', o[0])
+    return f'the enemy is not "{what}"' if o[2] else f'you are not on "{what}"' if re.match(r'(Full|Low) ', what) else f'not "{what}"'
+
+
 def judged(gain, seen):
     """('works', 'side', 'dead' or 'unsure', why) for one stat line by itself. side: it only helps a skill the player does not fight with."""
     line = (seen or {}).get('line') or {}
@@ -116,7 +138,7 @@ def judged(gain, seen):
     if line.get('pierce'):  # tried against a boss, see pierced() in engine.lua
         n, skill = line['pierce']; return 'works', f"{100 * n:+.0f}% damage{f' of {skill}' if skill else ''} against a boss, nothing against enemies without resistance"
     if line.get('other'): return 'works' if line['other'][0] in core.profile()['build']['main_skills'] else 'side', f"nothing for the main skill, only for {line['other'][0]}" + (f", {100 * line['other'][1]:+.0f}% damage" if abs(line['other'][1]) >= .005 else '')
-    if line.get('open'): return 'unsure', 'it counts ' + ' and '.join(dict.fromkeys(map(condition, line['open']))) + ', and that is switched off here'
+    if line.get('open'): return 'unsure', 'it counts ' + ' and '.join(dict.fromkeys(map(condition, line['open']))) + ', and that is not so here'
     if line.get('names') and all(n.endswith('ResistMax') for n in line['names']): return 'unsure', 'it only helps once that resistance is at its cap'
     if not line.get('names') or not all(COVERED.search(n) for n in line['names']): return 'unsure', 'Path of Building has no number for it'
     return 'dead', 'only for ' + ' and '.join(dict.fromkeys(re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', k) for k in line['kind'])) if line.get('kind') else ''
@@ -142,4 +164,5 @@ def answer(gain, seen):
     what, why = judged(gain, seen)
     if what == 'dead': return 'DOES NOTHING for this character' + (f' ({why})' if why else '')
     if what == 'unsure': return f'cannot tell: {why}'
-    return why if what == 'side' else ', '.join(told(gain, seen, .1, True)) or why or 'a little'
+    line = (seen or {}).get('line') or {}
+    return why if what == 'side' else (', '.join(told(gain, seen, .1, True)) or why or 'a little') + (f" (counted as true: {named(list(dict.fromkeys(map(given, line['given']))))})" if line.get('given') else '')

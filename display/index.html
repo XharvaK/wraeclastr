@@ -400,7 +400,7 @@ function paint(){
     (w?`<div id="weak"><b>${num(w[1])}</b><p>is the biggest <span>${w[0]}</span> hit you survive</p></div>`:'')+
     /* a full ring is what this act asks for. The small number is what is left of it in the act that comes next */
     `<div id="row">`+S.resistances.map((r,i)=>{const next=S.later?.[i],top=r.element==='Chaos'?r.cap:r.goal;
-      return`<div class="orb${r.under&&r.element!=='Chaos'||S.act===7&&r.short?' short':''}">${medal(r.element,r.shown,top)}<b>${r.shown}${next&&next.shown!==r.shown?`<em>${next.shown}</em>`:inGame()&&S.session.here.town&&r.real>r.cap?`<em>+${r.real-r.cap}</em>`:''}</b></div>`}).join('')+`</div>`+
+      return`<div class="orb${r.under&&r.element!=='Chaos'||S.act===7&&r.short?' short':''}">${medal(r.element,r.shown,top)}<b>${r.immune?'∞':r.shown}${next&&next.shown!==r.shown?`<em>${next.shown}</em>`:inGame()&&S.session.here.town&&r.real>r.cap?`<em>+${r.real-r.cap}</em>`:''}</b></div>`}).join('')+`</div>`+
     `<div id="pool">${pools?`<div>${pools.map(([c,v])=>`<i style="--c:var(${c});flex:${v}"></i>`).join('')}</div><p>${pools.map(([,v,n])=>`<span><b>${num(v)}</b>${n}</span>`).join('')}${!shield&&armour[0]?`<span><b>${num(armour[0])}</b>${armour[1]}</span>`:''}${sp.spare<0||sp.spare>=30?`<span class="${sp.spare<0?'bad':''}"><b>${sp.spare<0?'&minus;':'+'}${Math.abs(sp.spare)}</b>Spirit</span>`:''}</p>`:''}</div>`+
     (S.lights?.length?`<div id="attr">${S.lights.map(a=>`<p class="${a.light}" style="--c:var(--${a.light})">${a.name}<b>${a.have}</b>${a.more?`<em>&minus;${a.more}</em>`:inGame()&&S.session.here.town&&a.room?`<em>+${a.room}</em>`:''}</p>`).join('')}</div>`:''));
   todo();tree();

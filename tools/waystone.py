@@ -90,7 +90,7 @@ def read(lines, act_maps, es_double=1.25):
         """What a hit of 100 does with these resistances: (in a plain map, in this one). Chaos empties Energy Shield twice as fast."""
         now_r = {k: min(real[k], res[k]['cap']) for k in KINDS}
         then_r = {k: min(real[k] - less[k], res[k]['cap'] - top) - pen[k] for k in KINDS}
-        takes = lambda k, r: 100 if k == 'Physical' else (100 - r[k]) * (es_double if k == 'Chaos' else 1)
+        takes = lambda k, r: 100 if k == 'Physical' else 0 if res[k]['immune'] else (100 - r[k]) * (es_double if k == 'Chaos' else 1)
         added = lambda e: sum(e[k] * takes(k, then_r) / 100 for k in e)  # what the hit brings along as another kind
         here = {k: hit * (takes(k, then_r) + added(extra)) for k in KINDS}
         here['Physical'] = hit * (100 + added(extra) + added(from_physical))
@@ -102,7 +102,7 @@ def read(lines, act_maps, es_double=1.25):
 
     mine = {k: res[k]['real'] for k in KINDS}
     plain, here = lands(mine)
-    harder = {k: here[k] / plain[k] - 1 for k in here}
+    harder = {k: here[k] / plain[k] - 1 if plain[k] else 0 for k in here}
     # A gap in the character's own resistance never makes a map look safer than it is for a capped one.
     own, best = risk(mine), risk({k: max(v, res[k]['cap']) if k in ELEMENTAL else v for k, v in mine.items()})
     danger = {k: max(own[k], best[k]) for k in own}
@@ -140,7 +140,7 @@ def main(argv=None):
     if gap['short'] >= 10: card.append(f"Your {gap['element']} is only {gap['shown']}%: respect it in any map")
     card += watch[:4]
     print(f"{verdict}\n" + '\n'.join(f'  - {x}' for x in card))
-    print('  Resistances in maps: ' + ', '.join(f"{r['element']} {r['shown']}%" for r in maps))
+    print('  Resistances in maps: ' + ', '.join(totals.said(r, 'shown') for r in maps))
     if a.revives is None: print(f'  Revives are worked out from {mods} modifiers (a wiki page from before 1.0). The number on the item wins: --revives N')
     if odd: print('NOT UNDERSTOOD, so not counted. Judge these yourself, and lower the verdict when one is bad for this build:\n' + '\n'.join(f'  - {x}' for x in odd))
     if not a.no_card:

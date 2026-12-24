@@ -26,7 +26,7 @@ OFF = re.compile(r'\b(if|while|when|during|against|per \w+ Charge|Empowered|Rece
 # Mechanics of the game, each with the words that belong to it. One that no gem, weapon or item of the character mentions is foreign to the build.
 MECHANICS = [re.compile(x, re.I) for x in (r'\bTraps?\b', 'Hazard', r'\bShades?\b', 'Impale', 'Poison', r'\bBows?\b', 'Projectile|Arrow', 'Minion|Undead|Skelet|Zombie|Spectre', 'Companion', 'Totem', r'\bSeals?\b', 'Shock', 'Electrocut', 'Chill', 'Freez|Frozen', 'Ignit|Burn|Flammab',
              'Darkness', 'Ambush', 'Stealth', r'\bSpells?\b', r'\bCurs', 'Meta Skill', 'Infusion', 'Remnant', 'Warcr', r'(?<!Energy )Shields?\b(?! Recharge)', r'\bBlock', r'\bParr', 'Spear', r'\bMaces?\b', r'\bAxes?\b', r'\bSwords?\b', 'Flail', 'Dagger', 'Crossbow|Bolt|Ammunition', 'Grenade',
-             'Quarterstaff|Quarterstaves', r'\bWands?\b', 'Sceptre', 'Talisman', 'Unarmed', 'Offering', 'Herald', 'Banner', r'\bPlants?\b|Thorns|Vine', 'Shapeshift|Werewolf|Wyvern|Bear', 'Bleed', 'Armour Break|Break Armour', 'Withered|Wither', 'Melee', r'\bMarks?\b', 'Frenzy Charge', 'Power Charge', 'Endurance Charge',
+             'Quarterstaff|Quarterstaves', r'\bWands?\b', 'Sceptre', 'Talisman', 'Unarmed', 'Offering', 'Herald', 'Banner', r'\bPlants?\b|Vine|Overgrow', 'Thorns', 'Shapeshift|Werewolf|Wyvern|Bear', 'Bleed', 'Armour Break|Break Armour', 'Withered|Wither', 'Melee', r'\bMarks?\b', 'Frenzy Charge', 'Power Charge', 'Endurance Charge',
              r'Fire Damage|Fire Skills', r'Cold Damage|Cold Skills', r'Lightning Damage|Lightning Skills', r'Chaos Damage|Chaos Skills', 'Daze', 'Stun(?! Threshold)')]
 
 
@@ -71,9 +71,9 @@ def on_the_way(way, cls): return [x for i in way for x in lines(i, cls)]
 def suggest(source, act, ahead, most=5):
     """Two passives for somebody who has no target yet: the most damage for its points, and the most for how the character dies. [{target, why}]
     A way with a line on it that does nothing, or with a resistance over its cap, only comes when there is no other, and never when that is a
-    third of it: better one good suggestion than two."""
-    c = character.load(source); cls = character.class_of(c)
-    found = {i: v for i, v in reference.near(character.allocated(c), cls, most).items() if not reference.nodes()[i]['ascendancy_id'] and not reference.nodes()[i]['keystone']}  # a keystone changes how a build works: that is a talk, not a suggestion
+    third of it: better one good suggestion than two. What the player turned down never comes."""
+    c = character.load(source); cls = character.class_of(c); no = {x.lower() for x in core.profile()['build']['rejected']}
+    found = {i: v for i, v in reference.near(character.allocated(c), cls, most).items() if not reference.nodes()[i]['ascendancy_id'] and not reference.nodes()[i]['keystone'] and v[0].lower() not in no}  # a keystone changes how a build works: that is a talk, not a suggestion
     if not found: return []
     skill = next(iter(core.profile()['build']['main_skills']), None); gains, _, _, _, seen, now_ = scan(source, act, ahead, skill, found); weak = facts.weakest(now_)
     points = lambda i: len(found[i][1])

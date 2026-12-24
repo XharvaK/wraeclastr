@@ -1,7 +1,7 @@
 -- Path of Building without a screen, for engine.py. Files can only be read, and the one with the login not even that.
 -- REQUEST comes from Python: character (JSON text), penalty and ahead (what an act takes off the resistances, now and where gear is
--- judged for), skills, fight, want, facts, tests, items, more (the Lua code of further tests), lua (folder of the Lua libraries).
--- The answer is a table: stats, first, strange, gains, seen (what else moved with a test, see facts.py), now (those facts today), left (the
+-- judged for), skills, fight, never (switches the player ruled out), want, facts, tests, items, more (the Lua code of further tests), lua (folder of the Lua libraries).
+-- The answer is a table: stats, first, strange (switches it cannot use), assumed (what counts in a fight by itself, see facts.assumed), gains, seen (what else moved with a test, see facts.py), now (those facts today), left (the
 -- lines of an item it cannot read), trouble.
 local open, preload = io.open, package.preload
 function io.open(name, mode)
@@ -69,13 +69,26 @@ build.characterLevel = d.level
 local config = build.configTab
 config.input.resistancePenalty = REQUEST.penalty
 config.input.enemyIsBoss = "None"
-local answer = { stats = {}, strange = {}, gains = {}, left = {}, trouble = {}, seen = {} }
-for _, k in ipairs(REQUEST.fight) do  -- "usePowerCharges", or with a number: "multiplierRage=10", "multiplierRage=max"
-	local name, n = tostring(k):match("^(%w+)%s*=%s*(%w+)$")
-	name = name or k
-	if not config.varControls[name] then answer.strange[#answer.strange + 1] = k end
-	config.input[name] = n == "max" and 999 or tonumber(n) or true
+local answer = { stats = {}, strange = {}, assumed = {}, gains = {}, left = {}, trouble = {}, seen = {} }
+local OPTIONS, option = LoadModule("Modules/ConfigOptions"), {}
+for _, v in ipairs(OPTIONS) do if v.var then option[v.var] = option[v.var] or v end end
+-- What the player wrote behind a switch, as Path of Building wants it. nil when the word means nothing there: a guess would count something that is not so.
+local WORDS = { yes = true, ["true"] = true, on = true, ["1"] = true, no = false, ["false"] = false, off = false, ["0"] = false }
+local function meant(v, text)
+	if v.type == "check" then if not text then return true end return WORDS[text:lower()] end
+	if not text then return nil end
+	if v.type == "list" then for _, x in ipairs(type(v.list) == "table" and v.list or {}) do if tostring(x.val):lower() == text:lower() then return x.val end end return nil end
+	return text == "max" and 999 or tonumber(text)
 end
+local said = {}  -- what the player decided about a fight, for or against, is never changed here
+for _, k in ipairs(REQUEST.never or {}) do said[k] = true end
+for _, k in ipairs(REQUEST.fight) do  -- "usePowerCharges", or with a value: "multiplierRage=10", "multiplierRage=max", "enemyIsBoss=Boss"
+	local name, text = tostring(k):match("^%s*(%w+)%s*=%s*(.-)%s*$")
+	name = name or k
+	local to if option[name] and config.varControls[name] then to = meant(option[name], text) end
+	if to == nil then answer.strange[#answer.strange + 1] = k else config.input[name], said[name] = to, true end
+end
+local ENEMY = config.input.enemyIsBoss
 config:BuildModList()
 build.buildFlag = true
 run("OnFrame") well()
@@ -92,14 +105,16 @@ local function damage(o)
 	local env = build.calcsTab.mainEnv
 	return second(o, env.player.mainSkill) + (o.Minion and second(o.Minion, env.minion and env.minion.mainSkill) or 0) * math.max(o.ActiveMinionLimit or 1, 1)
 end
+local IMMUNE = 1e9  -- the hit somebody survives who is immune to that kind of damage: endless, and nobody can count with that (facts.IMMUNE)
 -- Everything facts.py wants to know, and what of it a change moved: { name = { from, to } }
 local function facts(o)
 	local r = {}
 	for k, v in pairs(REQUEST.facts) do
 		local minion = v:match("^Minion%.(.*)")
 		local n = tonumber(minion and (o.Minion or {})[minion] or not minion and o[v]) or 0
-		r[k] = n == n and math.abs(n) < 1e12 and n or 0
+		r[k] = n == n and math.min(n, IMMUNE) or 0
 	end
+	for _, e in ipairs{ "fire", "cold", "lightning", "chaos" } do if r[e] >= IMMUNE then r[e .. "_res"], r[e .. "_over"] = 0, 0 end end  -- more of it does nothing then
 	r.land = 100 * (1 - math.min(o.AverageNotHitChance or o.EvadeChance or 0, 95) / 100) * (1 - math.min(o.EffectiveAverageBlockChance or 0, 95) / 100)
 	return r
 end
@@ -111,16 +126,17 @@ end
 -- Survival: the hits a character survives, how often one lands at all, and how much Block and Deflect take off. Path of Building's own
 -- total (TotalEHP) counts whole hits and jumps by 5% for nothing. Armour, resistances, Life and Energy Shield are in the first part already.
 local function lasts(o)
-	local n = function(k) return math.max(o[k] or 1, 1) end
+	local n = function(k) return math.min(math.max(o[k] or 1, 1), IMMUNE) end
 	local elements = (n("FireMaximumHitTaken") * n("ColdMaximumHitTaken") * n("LightningMaximumHitTaken")) ^ (1 / 3)
 	local hit = 1 - math.min(o.AverageNotHitChance or o.EvadeChance or 0, 95) / 100
 	local block = 1 - math.min(o.EffectiveAverageBlockChance or 0, 95) / 100 * (o.BlockEffect or 100) / 100
 	local deflect = (o.DeflectChance or 0) < 100 and 1 - (o.DeflectChance or 0) * (o.DeflectEffect or 0) / 10000 or 1  -- at 100% the hits above have it
-	return n("PhysicalMaximumHitTaken") ^ .4 * elements ^ .4 * n("ChaosMaximumHitTaken") ^ .2 / hit / math.max(block, .05) / deflect
+	local physical, chaos = n("PhysicalMaximumHitTaken"), n("ChaosMaximumHitTaken")
+	if chaos >= IMMUNE then chaos = 2 * math.max(physical, elements) end  -- worth a lot, and still a number that grows with the others
+	return physical ^ .4 * elements ^ .4 * chaos ^ .2 / hit / math.max(block, .05) / deflect
 end
 
 local out = build.calcsTab.mainOutput
-for k, v in pairs(REQUEST.want) do answer.stats[k] = tonumber(out[v]) or 0 end
 local groups = build.skillsTab.socketGroupList
 local function groupOf(name)
 	for i, g in ipairs(groups) do if g.gemList[1] and g.gemList[1].nameSpec == name then return i, g.gemList[1] end end
@@ -161,10 +177,41 @@ local function base(group)
 	if not bases[k] then local a, b, o = count(group) bases[k] = { a, b, o, facts(o) } end
 	return bases[k][1], bases[k][2], bases[k][3], bases[k][4]
 end
+-- What a fight brings by itself, so that nobody has to know a switch for it: Energy Shield for who has it, and the ailments that the hits of the main
+-- skills keep on an enemy at least half of the time. A Freeze or Electrocution has to be built up first, that is no answer from here.
+do local function assume(name, by, often)
+		if said[name] or config.input[name] ~= nil or not config.varControls[name] then return end
+		config.input[name] = true
+		answer.assumed[#answer.assumed + 1] = { switch = name, by = by, often = often }
+	end
+	if (out.EnergyShield or 0) > .1 * (out.Life or 0) then assume("conditionHaveEnergyShield", "", 1) end
+	local mine, best = { answer.first }, {}
+	for _, name in ipairs(REQUEST.skills) do if name ~= answer.first then mine[#mine + 1] = name end end
+	for _, name in ipairs(mine) do
+		local i, o = groupOf(name), nil
+		if i then local ok, _, _, now = pcall(count, i) o = ok and now end
+		if o then for _, who in ipairs{ o, o.Minion or {} } do
+			local hits = (who.HitSpeed or who.Speed or 0) * (who.HitChance or 100) / 100 * (who == o and 1 or math.max(o.ActiveMinionLimit or 1, 1))
+			for _, a in ipairs{ "Shock", "Chill", "Ignite", "Bleed", "Poison" } do
+				local chance, n = math.min(who[a .. "Chance"] or 0, 100) / 100, hits * (who[a .. "Duration"] or 0)
+				local often = chance > 0 and n > 0 and n < 1e6 and 1 - (1 - chance) ^ n or 0  -- did one of the hits of the last seconds bring it?
+				if often > (best[a] or { 0 })[1] then best[a] = { often, name } end
+			end
+		end end
+	end
+	for a, var in pairs{ Shock = "Shocked", Chill = "Chilled", Ignite = "Ignited", Bleed = "Bleeding", Poison = "Poisoned" } do
+		if best[a] and best[a][1] >= .5 then assume("conditionEnemy" .. var, best[a][2], best[a][1]) end
+	end
+	table.sort(answer.assumed, function(a, b) return a.switch < b.switch end)
+	if answer.assumed[1] then config:BuildModList() end
+	count()
+	out = build.calcsTab.mainOutput
+end
 local function against(a, b, dps, ehp) return { dps > 0 and a / dps - 1 or 0, ehp > 0 and b / ehp - 1 or 0 } end
 do local dps, ehp, o = base() answer.stats.damage, answer.stats.survival = dps, ehp
 	for _, k in ipairs{"ActiveMinionLimit", "AverageNotHitChance", "EffectiveAverageBlockChance", "DeflectChance"} do answer.stats[k] = tonumber(o[k]) or 0 end
 	answer.stats.minions = o.Minion and (o.Minion.CombinedDPS or 0) > 0 and 1 or 0 end
+for k, v in pairs(REQUEST.want) do answer.stats[k] = math.min(tonumber(out[v]) or 0, IMMUNE) end
 -- What is shown is the character of today. What changes are worth is counted with the resistances of the act that comes next.
 if REQUEST.ahead ~= REQUEST.penalty then
 	config.input.resistancePenalty = REQUEST.ahead config:BuildModList() bases = {} count()
@@ -186,13 +233,12 @@ end
 
 -- What Path of Building thinks of one stat line, for the skill it just counted: can it read it, what is it about, does it belong to another
 -- kind of skill or weapon, and which of its conditions are switches of a fight that are off now.
-local switch = {}  -- every condition and number the player can set: the name of the switch
-for _, v in ipairs(LoadModule("Modules/ConfigOptions")) do
-	if v.var then for _, k in ipairs{"ifCond", "ifEnemyCond", "ifMult", "ifEnemyMult", "implyCond"} do
-		local list = v[k] if type(list) == "string" then list = { list } end
-		for _, name in ipairs(type(list) == "table" and list or {}) do if k ~= "implyCond" or not switch[name] then switch[name] = v.var end end
-	end end
-end
+local switch, theirs = {}, {}  -- every condition and number the player can set, about the character and about the enemy: the name of the switch
+for _, k in ipairs{"ifCond", "ifMult", "ifEnemyCond", "ifEnemyMult", "var", "implyCond"} do for _, v in ipairs(OPTIONS) do if v.var then
+	local list, enemy = v[k], k:find("Enemy") or v.var:find("Enemy")
+	if k == "var" then list = v.type == "check" and v.var:gsub("^conditionEnemy", ""):gsub("^condition", "") end  -- some say it only in their name
+	for _, name in ipairs(type(list) == "table" and list or { list or nil }) do local map = enemy and theirs or switch map[name] = map[name] or v.var end
+end end end
 for _, k in ipairs{"Power", "Frenzy", "Endurance"} do switch[k .. "Charge"] = "use" .. k .. "Charges" end
 -- What the build decides by itself: weapons, items, the kind of skill. Everything else that is off may be true in a fight
 local DECIDED = { "^Using", "^Dual", "^Unarmed", "HandAttack$", "HigherThan", "Highest", "^ConnectedTo", "^Wielding", "IsEmpty$", "^GemCorrupted", "JewelIn$", "^SupportedBy", "Skill$", "^SelfCast", "^HaveIronReflexes", "^HaveAvatar", "^HaveResolute", "^Unencumbered", "^NoRunicWard", "^HaveEnergyShield" }
@@ -203,28 +249,32 @@ local function words(tag)
 	local v = tag.var or tag.varList or tag.skillName or tag.skillNameList or tag.stat or tag.statList or tag.gemTag or tag.baseFlag or tag.itemSlot or tag.type
 	return type(v) == "table" and table.concat(v, " or ") or tostring(v)
 end
-local function off(names)  -- { switch, or false } when a condition is off that a fight can switch on
-	for _, n in ipairs(names) do if switch[n] then return switch[n] end end
+local function off(names, enemy)  -- the switch, or false when there is none, for a condition that a fight can switch on or off. nil when the character decides it
+	if not enemy then for _, n in ipairs(names) do
+		if n == "FullLife" and out.ChaosInoculation or n == "HaveEnergyShield" and (out.EnergyShield or 0) == 0 then return nil end
+	end end
+	for _, n in ipairs(names) do local s = (enemy and theirs or switch)[n] if s then return s end end
 	for _, n in ipairs(names) do for _, p in ipairs(DECIDED) do if n:find(p) then return nil end end end
 	return false
 end
 local function weigh(m, db, cfgs, r, of)  -- one modifier against one actor
 	r.names[#r.names + 1] = (of or "") .. m.name
-	local fits, open, kind
+	local fits, open, kind, given
 	for _, cfg in ipairs(cfgs) do
 		if AND64(cfg.flags or 0, m.flags or 0) ~= (m.flags or 0) then for k, v in pairs(ModFlag) do if AND64(m.flags, v) == v and AND64(cfg.flags or 0, v) ~= v and not k:find("Mask") then kind = k end end
 		elseif not MatchKeywordFlags(cfg.keywordFlags or 0, m.keywordFlags or 0) then for k, v in pairs(KeywordFlag) do if AND64(m.keywordFlags, v) == v and AND64(cfg.keywordFlags or 0, v) ~= v and not k:find("Match") then kind = k end end
 		else
-			fits = true
+			fits, given = true, {}
 			for _, tag in ipairs(m) do if tag.type ~= "SlotName" and tag.type ~= "Limit" and tag.type ~= "GlobalEffect" then
 				local one = { name = m.name, type = "BASE", value = 1, flags = m.flags, keywordFlags = m.keywordFlags, copyTable(tag) }
 				local ok, v = pcall(db.EvalMod, db, one, cfg)
-				if not ok or v == nil or v == 0 then
-					local names = tag.varList or { tag.var }
-					local s
-					if not ABOUT[tag.type] then s = off(names) end
+				local enemy, names, s = tag.actor == "enemy", tag.varList or { tag.var }, nil
+				if not ABOUT[tag.type] then s = off(names, enemy) end
+				if ok and v and v ~= 0 then  -- "while not on Full Life" is true for as long as nobody says anything about it
+					if tag.neg and s ~= nil and not said[s or ""] then given[#given + 1] = { words(tag), tag.type, enemy, true, s or "" } end
+				else
 					if s ~= nil then
-						open = open or {} open[#open + 1] = { words(tag), tag.type, tag.actor == "enemy", tag.neg and true or false, s or "" }
+						open = open or {} open[#open + 1] = { words(tag), tag.type, enemy, tag.neg and true or false, s or "" }
 					else kind = (tag.neg and "not " or "") .. words(tag) end
 				end
 			end end
@@ -233,10 +283,11 @@ local function weigh(m, db, cfgs, r, of)  -- one modifier against one actor
 	end
 	if kind then r.kind[#r.kind + 1] = kind end
 	for _, o in ipairs(open or {}) do r.open[#r.open + 1] = o end
+	if not kind then for _, o in ipairs(given or {}) do r.given[#r.given + 1] = o end end
 end
 local function look(line)
 	local env = build.calcsTab.mainEnv
-	local skill, r = env.player.mainSkill, { read = 0, names = {}, open = {}, kind = {} }
+	local skill, r = env.player.mainSkill, { read = 0, names = {}, open = {}, kind = {}, given = {} }
 	local mods, extra = modLib.parseMod(line)
 	if not mods or not mods[1] or extra then return r end
 	r.read = 1
@@ -284,13 +335,14 @@ local function pierced(words)
 	for i, s in ipairs(list) do was[i] = count(s[1]) end
 	_, _, undo = change.line(words)
 	for i, s in ipairs(list) do local n = count(s[1]) if was[i] > 0 and n / was[i] - 1 > .0005 then gain = { n / was[i] - 1, s[2] or "" } break end end
-	config.input.enemyIsBoss = "None" undo()
+	config.input.enemyIsBoss = ENEMY undo()
 	return gain ~= 0 and gain or nil
 end
 
 -- Another item in the place of what is worn: damage and survival against now, each hit survived against now, then Life and Energy Shield, 1 when it was dressed up
 local HITS, start = { "PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMaximumHitTaken", "LightningMaximumHitTaken", "ChaosMaximumHitTaken" }, {}
-for _, k in ipairs(HITS) do start[k] = math.max(out[k] or 1, 1) end
+local function hit(o, k) return math.min(math.max(o[k] or 1, 1), IMMUNE) end
+for _, k in ipairs(HITS) do start[k] = hit(out, k) end
 local finds = REQUEST.items and json.decode(REQUEST.items) or {}
 local function wear(n, key)
 	local dps, ehp = base()
@@ -321,7 +373,7 @@ local function wear(n, key)
 	local a, b, o = count()
 	answer.seen[key] = apart(answer.now, o)
 	local r = against(a, b, dps, ehp)
-	for _, k in ipairs(HITS) do r[#r + 1] = math.max(o[k] or 1, 1) / start[k] - 1 end
+	for _, k in ipairs(HITS) do r[#r + 1] = hit(o, k) / start[k] - 1 end
 	r[#r + 1] = o.Life or 0  r[#r + 1] = o.EnergyShield or 0  r[#r + 1] = dressed
 	for name, s in pairs(slots) do if s.selItemId ~= was[name] then s:SetSelItemId(was[name]) end end
 	if not on then error("Path of Building does not know this item") end

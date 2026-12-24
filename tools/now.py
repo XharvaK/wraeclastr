@@ -183,9 +183,10 @@ def count_again(again=False):
             c = character.load(source); act, ahead = where(c)
             worth.measure(source, act, ahead, again)
             s = build(); n = totals.numbers(c, character.class_of(c), ahead)
-            if all(r.get('suggested') for r in s['routes']) and (again or read_json(SUGGEST, {}).get('body') != imports.body(source)):
+            asked = dict(body=imports.body(source), ahead=ahead, no=core.profile()['build']['rejected']); old = read_json(SUGGEST, {})
+            if all(r.get('suggested') for r in s['routes']) and (again or any(old.get(k) != v for k, v in asked.items())):
                 import tree_scan
-                write_json(SUGGEST, dict(body=imports.body(source), take=tree_scan.suggest(source, act, ahead))); s = build()
+                write_json(SUGGEST, dict(asked, take=tree_scan.suggest(source, act, ahead))); s = build()
             tests = [[j['key'], *j['test']] for j in s['open'] if j.get('test')]
             tests += [['node:' + r['target'], 'nodes', r['target'], ' '.join(map(str, r['ids'][1:]))] for r in s['routes'][:4]]  # each on its own, against the tree of today
             tests += [['line:' + x, 'stat', x] for x in dict.fromkeys(x for r in s['routes'][:4] for x in lines_of(r))]  # does each line on the way do anything?
@@ -385,7 +386,7 @@ def build(note=None):
         routes.append(route(taken, w, cls))
         if len(wants) > 2: taken |= set(routes[-1]['ids'])  # a road in order: each one starts where the one before it ended
     if not any(r['found'] and not r['done'] for r in routes):  # nobody set a target, or all of them are taken
-        routes += [dict(route(alloc, w, cls), suggested=True) for w in read_json(SUGGEST, {}).get('take') or []]
+        routes += [dict(route(alloc, w, cls), suggested=True) for w in read_json(SUGGEST, {}).get('take') or [] if w['target'] not in core.profile()['build']['rejected']]
     spare, need = acts.QUEST_POINTS[-1] - totals.quest_points(c), 0  # campaign points still to come, or not spent yet
     for r in routes:
         need = need + r['points'] if len(wants) > 2 else r['points']
@@ -415,7 +416,7 @@ def build(note=None):
 
 # ---------- for the coach ----------
 
-def capped(r): return ' (capped)' if not r['short'] else f" ({r['under']} short of {r['goal']})" if r['under'] else ''
+def capped(r): return '' if r['immune'] else ' (capped)' if not r['short'] else f" ({r['under']} short of {r['goal']})" if r['under'] else ''
 
 
 def markdown(s):
@@ -425,9 +426,9 @@ def markdown(s):
          *([f"- **Build:** {p['build']['summary']}"] if p['build']['summary'] else []),
          f"- **Import:** {core.local(s['import_time']):%b %d}, {core.when(s['import_time'])} (`{s['snapshot']}`)" + (f". Newer file ignored: {s['note']}" if s['note'] else ''),
          f"- **XP:** level {c['level']} since {clock(c['logged'])} by the game's log, the import is still behind" if c['logged'] else f"- **XP:** {c['xp']}% into level {c['level']}" if c['xp'] is not None else '- **XP:** unknown',
-         f"- **Resistances in {s['act_name']}** ({s['penalty']}% elemental): " + ', '.join(f"{r['element']} {r['real']}%" + capped(r) for r in s['resistances']),
-         *([f"- **Resistances in {s['ahead_name']}**, hunts and the slot list count with these: " + ', '.join(f"{r['element']} {r['real']}%" + capped(r) for r in s['later'])] if s['later'] else []),
-         *([f"- **What the character survives** (Path of Building's engine, the game may differ a little): {s['pool']['life']} Life, {s['pool']['es']} Energy Shield, {s['pool']['armour']} Armour, {s['pool']['evasion']} Evasion. Biggest hits: " + ', '.join(f"{k} {s['pool'][k]}" for k in ('fire', 'cold', 'lightning', 'chaos', 'physical'))
+         f"- **Resistances in {s['act_name']}** ({s['penalty']}% elemental): " + ', '.join(totals.said(r) + capped(r) for r in s['resistances']),
+         *([f"- **Resistances in {s['ahead_name']}**, hunts and the slot list count with these: " + ', '.join(totals.said(r) + capped(r) for r in s['later'])] if s['later'] else []),
+         *([f"- **What the character survives** (Path of Building's engine, the game may differ a little): {s['pool']['life']} Life, {s['pool']['es']} Energy Shield, {s['pool']['armour']} Armour, {s['pool']['evasion']} Evasion. Biggest hits: " + ', '.join(f"{k} {facts.hit(s['pool'][k])}" for k in ('fire', 'cold', 'lightning', 'chaos', 'physical'))
              + (f". Damage is measured on {s['pool']['first']}" + (', minions included' if s['pool'].get('minions') else '') if s['pool'].get('first') else '')] if s['pool'] and not s['pool']['old'] else []),
          f"- **Spirit:** {sp['reserved']} of {sp['total']} reserved, **{sp['spare']} spare**",
          *[f"- **Attributes, weapon set {x['set']}** (have, highest need): " + ', '.join(f"{k} {v} of {x['need'][k]}" for k, v in x['have'].items()) for x in s['attributes'] if x['have']], *[f'- **No room:** {x}' for x in s['tight']], '', '## Next passives']
@@ -482,14 +483,15 @@ def unseen(mark=True):
     return found, effect, os.path.getmtime(old)
 
 
-def standing_now(s):
-    """Where the character is right now, in a few lines."""
+def standing_now(s, short=False):
+    """Where the character is right now, in a few lines. short: without what to do next, a card has it."""
     c, p, x = s['character'], s['session'], s['pool']
-    L = [f"NOW: level {c['level']}, {s['act_name']}, " + (f"since {clock(c['logged'])} by the game's log, the server is still behind. " if c['logged'] else f"{c['xp']}% in. ") + ', '.join(f"{r['element']} {r['shown']}%" for r in s['resistances']) + f". Spirit left {s['spirit']['spare']}"
-         + (f". {x['life']} Life, {x['es']} Energy Shield, biggest hit survived: physical {x['physical']}, chaos {x['chaos']}, elemental {min(x[k] for k in ('fire', 'cold', 'lightning'))}" if x and not x['old'] else '') + '.']
+    L = [f"NOW: level {c['level']}, {s['act_name']}, " + (f"since {clock(c['logged'])} by the game's log, the server is still behind. " if c['logged'] else f"{c['xp']}% in. ") + ', '.join(totals.said(r, 'shown') for r in s['resistances']) + f". Spirit left {s['spirit']['spare']}"
+         + (f". {x['life']} Life, {x['es']} Energy Shield, biggest hit survived: physical {x['physical']}, chaos {facts.hit(x['chaos'])}, elemental {min(x[k] for k in ('fire', 'cold', 'lightning'))}" if x and not x['old'] else '') + '.']
     if p and p['here'] and time.time() - p['last'] < 6 * 3600:
         L.append(f"PLAYING: in {p['here']['name']} (area level {p['here']['level']}) since {clock(p['here']['since'])}. This session: {p['played'] // 60} minutes, " + (f"{p['maps']} maps, " if s['act'] >= core.ENDGAME else '') + f"{len(p['deaths'])} deaths"
                  + (f", {p['rate']}% XP an hour, next level in {p['left'] // 60} minutes of play" if p['rate'] else '') + (f". Gems up to level {gamelog.gem_cap(p['area'] or s['area'])} should drop there" if p['area'] or s['area'] else '') + '.')
+    if short: return '\n'.join(L)
     if s['routes']: r = s['routes'][0]; L.append(f"NEXT PASSIVE: {r['target']}, {r['points']} points, {r['where']}." + (f" Path of Building says {r['gain']}" if r['gain'] else '') + wasted(r) + ('.' if r['gain'] or wasted(r) else ''))
     if s['board'] and s['board']['kind'] == 'step': L.append(f"STEP CARD: at {s['board']['n']} of {s['board']['of']}: {s['board']['do']}")
     if s['heads']: L.append(f"HEADS-UP on the page now: {s['heads'][0]['a']}: {s['heads'][0]['b']}")
@@ -577,7 +579,7 @@ def watch():
 def main(argv=None):
     core.utf8()
     ap = argparse.ArgumentParser(prog='coach.py now', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for x in ('peek', 'watch', 'check', 'ring-test'): ap.add_argument('--' + x, action='store_true')
+    for x in ('peek', 'card', 'watch', 'check', 'ring-test'): ap.add_argument('--' + x, action='store_true')
     ap.add_argument('--show', default=''); a = ap.parse_args(argv)
     if not core.ready(): raise SystemExit(core.not_ready())
     if a.watch: return watch()
@@ -588,12 +590,13 @@ def main(argv=None):
         return print(ring(*found) if found else 'NOTHING TO SAY. Nothing is broken and no point stands unspent. End your turn now and do not write a message.')
     if not a.peek: sync.import_now()
     imports.save(); trouble = count_again(); s = refresh()
-    print(report(s, *unseen(mark=not a.peek))); print(standing_now(s))
+    print(report(s, *unseen(mark=not a.peek))); print(standing_now(s, a.card))
+    if a.card: import card; print('\n' + card.standing(s) + '\n')
     age = (time.time() - s['import_time']) / 60
     print(f'The import is {round(age)} minutes old.' + (f" Note: {s['note']}." if s['note'] else '') + (' ' + sync.advice(s['auto'])).rstrip())
     if trouble: print(f'The numbers could not be worked out: {trouble}')
     if not s['coach']: print(f'Your watcher is not running. {AGAIN}')
-    print('\n' + parts(markdown(s), a.show.split(',')) if a.show else f"For more: --show {', '.join(PARTS)} or all.")
+    if not a.card: print('\n' + parts(markdown(s), a.show.split(',')) if a.show else f"For more: --show {', '.join(PARTS)} or all.")
 
 
 if __name__ == '__main__': main()

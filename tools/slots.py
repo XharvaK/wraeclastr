@@ -31,9 +31,14 @@ def base_for(c, slot, have):
     return gear.best_base(gear.SLOTS[slot][1], level, have)
 
 
-def ordinary(c, slot, have, short=()):
+def key_of(slot, gains):
+    """The test of that slot that did most. A weapon is tried with physical and with elemental damage: which one a build wants, nobody can say before."""
+    return max((k for k in ('slot:' + slot, f'slot:{slot}:elemental') if k in gains), key=lambda k: worth.total(*gains[k][:2]), default='slot:' + slot)
+
+
+def ordinary(c, slot, have, short=(), elemental=False):
     """A made-up good rare for that slot: its base and the four lines that help this character most, two in front and two behind. short: the
-    elements still under the goal, those come before anything else that is measured."""
+    elements still under the goal, those come before anything else that is measured. elemental: a weapon that hits with the elements."""
     base = base_for(c, slot, have)
     if not base: return None
     level, worn = c.get('level') or 1, worn_in(c, slot)
@@ -41,10 +46,12 @@ def ordinary(c, slot, have, short=()):
     wish = worth.best_lines(base, level)
     rolls = {t: (r, k, g) for t, k, g, r in gear.rolls(base, level)}
     first = []
-    if kind and gear.dps(base): first = [t for t in ('#% increased Physical Damage', 'Adds # to # Physical Damage', '#% increased Attack Speed') if t in rolls]
+    if kind and gear.dps(base):
+        first = [t for t in ('#% increased Physical Damage', 'Adds # to # Physical Damage', '#% increased Attack Speed') if t in rolls]
+        if elemental: first = sorted((t for t in (f'Adds # to # {e} Damage' for e in totals.ELEMENTS[:3]) if t in rolls), key=lambda t: -rolls[t][0])[:2] + first[-1:]
     if slot == 'boots' and worn and any('Movement Speed' in x for x in character.lines_of(worn)): first.append('#% increased Movement Speed')
     first += [f'+#% to {e} Resistance' for e in short if f'+#% to {e} Resistance' in rolls]
-    for text in first + [t for _, t, *_ in wish]:
+    for text in first + [t for _, t, *_ in wish if not (elemental and 'Physical' in t)]:
         roll, side, group = rolls[text]
         if group in groups or not room.get(side): continue
         lines.append(gear.text_with(text, roll)); groups.add(group); room[side] -= 1
@@ -61,6 +68,7 @@ def tests(c, have, later):
     for s in slots:
         it = ordinary(c, s, have, short)
         if it: out.append(['slot:' + s, 'wear', it])
+        if it and s == 'weapon' and (b := gear.base_of(it)) and gear.weapon_type(b) and gear.dps(b): out.append([f'slot:{s}:elemental', 'wear', ordinary(c, s, have, short, True)])
     w = worn_in(c, 'weapon')
     if w and w.get('rarity') != 'Unique':
         now = gear.base_of(w)
@@ -74,7 +82,7 @@ def order(c, later, cls, act, gains, new=(), seen=None):
     """(slots, the one that gains most first, and slots to leave alone with the reason). later: the totals as the next act sees them."""
     rated, kept, wants, keep = [], [], totals.gem_wants(c), {gear.OTHER_WORDS.get(k.lower(), k.lower()) for k in core.profile()['gear']['keep']}
     for slot in LOOK:
-        it, g = worn_in(c, slot), gains.get('slot:' + slot)
+        it, g = worn_in(c, slot), gains.get(key_of(slot, gains))
         if not it:
             if g and slot != 'offhand': rated.append(dict(slot=slot, at=gear.SLOTS[slot][0], empty=True, gain=round(worth.total(*g[:2]), 1), gives='nothing, it is empty', keep=[], needs=[], gems=None, name='', life=0, new=False))
             continue
@@ -89,7 +97,7 @@ def order(c, later, cls, act, gains, new=(), seen=None):
         hold = [f"{y['under']}% {y['element']}" for x, y in zip(later['resistances'][:3], after['resistances']) if not x['under'] and y['under']]
         rated.append(dict(slot=slot, at=it['inventoryId'], empty=False, name=name_of(it), gain=round(worth.total(*g[:2]) - worth.comfort(it) * .5, 1) if g else None, gives=gives(it), keep=hold, life=life(it),
                           needs=[f'{x} {a}' for a, x in bring.items()], gems=wants[1] if any(a not in short for a in bring) else None, new=name_of(it) in new))
-    for r in rated: r['facts'] = facts.told(gains.get('slot:' + r['slot']), (seen or {}).get('slot:' + r['slot']))  # the percent above only sorts
+    for r in rated: k = key_of(r['slot'], gains); r['facts'] = facts.told(gains.get(k), (seen or {}).get(k))  # the percent above only sorts
     return sorted(rated, key=lambda r: (r['new'], -(r['gain'] if r['gain'] is not None else -99))), kept
 
 

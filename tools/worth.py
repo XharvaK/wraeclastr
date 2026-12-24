@@ -5,13 +5,14 @@ one line more ("+30 to maximum Life") and says what changes. So it is right for 
   coach.py worth --again     measure once more
 
 What the engine cannot turn into damage or survival (walking speed, a slow, Mana) has a small general weight in GENERAL. [worth] in
-build.toml wins over both. Measured again when the character is three levels further, plays another skill or reaches another act.
+build.toml wins over both. Measured again when the character is three levels further, reaches another act, or plays another skill, support,
+keystone, unique, weapon or fight: each of them can turn a line that did nothing into a good one.
 """
 import os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import acts, character, core, engine, gear, imports, tables, totals  # noqa: E402
+import acts, character, core, engine, gear, imports, reference, tables, totals  # noqa: E402
 
 FILE = core.Mine('auto', 'worth.json')
 LEVELS = 3
@@ -62,8 +63,10 @@ ALWAYS = {'+# to maximum Life': 30, '+# to maximum Energy Shield': 20, '+# to ma
 
 
 def stage(c, act, ahead):
-    p = core.profile()
-    return dict(name=c.get('name'), cls=c.get('class'), level=(c.get('level') or 1) // LEVELS, ahead=ahead, act=act, skills=p['build']['main_skills'][:1], weapon=(gear.base_of(next((i for i in c.get('equipment') or [] if i.get('inventoryId') == 'Weapon'), {})) or {}).get('type'), pob=core.pob_version())
+    p = core.profile(); main, nodes = p['build']['main_skills'], reference.nodes()
+    gems = sorted([g.get('typeLine') or '', sorted(s.get('typeLine') or '' for s in g.get('socketedItems') or [])] for g in c.get('skills') or [] if g.get('typeLine') in main or not main)
+    rules = sorted(nodes[i]['name'] for i in character.allocated(c) if i in nodes and nodes[i]['keystone']) + sorted(i.get('name') or '' for i in c.get('equipment') or [] if i.get('rarity') == 'Unique')
+    return dict(gems=gems, rules=rules, fight=sorted(p['fight']['switches']), name=c.get('name'), cls=c.get('class'), level=(c.get('level') or 1) // LEVELS, ahead=ahead, act=act, skills=p['build']['main_skills'][:1], weapon=(gear.base_of(next((i for i in c.get('equipment') or [] if i.get('inventoryId') == 'Weapon'), {})) or {}).get('type'), pob=core.pob_version())
 
 
 def lines_to_try(level):
@@ -83,12 +86,10 @@ def tests(tried):
 
 
 def measure(source, act, ahead, again=False):
-    """The weights for this character, from the file when they still hold. Half a minute of quiet work the first time, a few seconds later on:
-    a line that did nothing for this skill and weapon is not tried again before the next act."""
+    """The weights for this character, from the file when they still hold. Otherwise some seconds of quiet work, every line once more."""
     c = character.load(source); at = stage(c, act, ahead); old = core.read_json(FILE, {})
     if old.get('stage') == at and not again: return old
     tried = lines_to_try(c.get('level') or 1)
-    if old.get('stage') and not again and {**old['stage'], 'level': 0} == {**at, 'level': 0}: tried = {k: v for k, v in tried.items() if k in old['per'] or k in ALWAYS}
     r = engine.measure(source, act, tests(tried), ahead=ahead)
     per = {k: [round(100 * x / n, 5) for x in r['gains'].get('w:' + k, [0, 0])[:2]] for k, n in tried.items()}
     per.update({f'+#% to {e} Resistance': [round(-100 * x / 5, 5) for x in r['gains'].get(f'w:-{e}', [0, 0])[:2]] for e in ELEMENTS})

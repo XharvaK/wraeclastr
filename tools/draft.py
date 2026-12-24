@@ -21,6 +21,8 @@ WORDS = {'melee': 'fights up close', 'ranged': 'fights from a distance', 'spell'
 # What a character has to make in the fight first, and what then counts as full: Path of Building knows no half. That is the best case.
 RESOURCES = {'Power Charge': ('usePowerCharges', 'conditionGainedPowerChargeRecently'), 'Frenzy Charge': ('useFrenzyCharges', 'conditionGainedFrenzyChargeRecently'), 'Endurance Charge': ('useEnduranceCharges',),
              'Rage': ('multiplierRage=max',), 'Combo': ('multiplierCombo=max',)}
+WRITES = {s for f in FIGHTS.values() for s in f}  # what only a draft puts there, by the way the build fights
+DRAFTED = core.Mine('auto', 'draft.json')  # the switches of the last draft. Whatever else is in the profile came from the player
 MAKES = r'\b(?<!cannot )(?:gain|grant|generat|regenerat|build|give|fuel)(?:s|e|es|ed|ing)?\b(?: you| your| up to| at least| a| an| one| additional| maximum| \d+(?:\.\d+)?%?)* '
 OTHERS = re.compile(r'(?:Allies|Minions|Companions|Supports Skills which generate)\b|.*(?:would|when you|you.ve) gain', re.I)  # it is not the character who has it, or somebody else has to make it first
 
@@ -114,11 +116,21 @@ def refresh(profile, source, act):
     return profile
 
 
-def merge(old, new):
+def remember(switches): core.write_json(DRAFTED, dict(switches=list(switches)))
+
+
+def by_hand(switches, drafted=None):
+    """The switches the player set. Without a note of the last draft: all that a draft does not write by the way of fighting alone."""
+    return [x for x in switches if (x not in drafted if drafted is not None else x not in WRITES)]
+
+
+def merge(old, new, drafted=None):
     """A new draft over a profile that is in use: what the character shows is new, what the player set by hand stays."""
     out = {s: dict(v) for s, v in old.items()}
     out['character'] = dict(new['character'])
-    out['build'].update({k: v for k, v in new['build'].items() if k != 'ignore'}); off = [x for x in old['fight']['switches'] if x.startswith('-')]; out['fight']['switches'] = [x for x in new['fight']['switches'] if '-' + x.partition('=')[0] not in off] + off
+    out['build'].update({k: v for k, v in new['build'].items() if k != 'ignore'})
+    name = lambda x: x.partition('=')[0].strip(); hand = {name(x): x for x in by_hand(old['fight']['switches'], drafted)}
+    out['fight']['switches'] = [hand.pop(name(x), x) for x in new['fight']['switches'] if '-' + name(x) not in hand] + [x for x in hand.values() if x not in new['fight']['switches']]
     return out
 
 
@@ -137,10 +149,13 @@ def main(argv=None):
     if not source: raise SystemExit(f'There is no import of {core.character()} yet.')
     old = core.profile(); new, why = draft(source, now.where(character.load(source))[0])
     for what, said in why: print(f'{what}: {said}')
-    changed = [(f'{s}.{k}', old[s][k], v) for s in ('character', 'build', 'fight') for k, v in merge(old, new)[s].items() if old[s].get(k) != v]
+    both = merge(old, new, core.read_json(DRAFTED, {}).get('switches')); changed = [(f'{s}.{k}', old[s][k], v) for s in ('character', 'build', 'fight') for k, v in both[s].items() if old[s].get(k) != v]
     print('\nThe profile says the same already.' if not changed else '\nDifferent from the profile now:')
     for k, was, is_ in changed: print(f'  {k}: {core.toml_value(was)} would become {core.toml_value(is_)}')
-    if a.write and changed: core.save_profile(merge(old, new)); print(f'Written to {os.path.relpath(core.PROFILE, core.ROOT)}.')
+    idle = [what for what, s in RESOURCES.items() if what not in makes(character.load(source)) and any(x.partition('=')[0] == s[0].partition('=')[0] for x in both['fight']['switches'])]
+    if idle: print(f"\nStill counted as full, though nothing you wear or use seems to make it: {', '.join(idle)}. Right? Then leave it. If not, take its switch out of [fight] in build.toml.")
+    if a.write: remember(new['fight']['switches'])
+    if a.write and changed: core.save_profile(both); print(f'Written to {os.path.relpath(core.PROFILE, core.ROOT)}.')
 
 
 if __name__ == '__main__': main()

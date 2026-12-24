@@ -29,9 +29,11 @@ _bases = {}
 
 def bases():
     """{name: dict(name, type, subtype, level, hidden, and everything Path of Building knows)}"""
-    if not _bases:
+    if not _bases:  # filled in one step: the page asks from several threads, and nobody may get half of it
+        found = {}
         for name, kind, sub, level, hidden, raw in reference.rows('SELECT name, type, subtype, level, hidden, json FROM bases'):
-            if not hidden or name not in _bases: _bases[name] = dict(json.loads(raw), name=name, type=kind, subtype=sub, level=level, hidden=bool(hidden))
+            if not hidden or name not in found: found[name] = dict(json.loads(raw), name=name, type=kind, subtype=sub, level=level, hidden=bool(hidden))
+        _bases.update(found)
     return _bases
 
 
@@ -108,10 +110,12 @@ _kinds = {}
 def in_category(category):
     """Every base the trade site files under that name."""
     if not _kinds:
+        found = {}
         for b in bases().values():
             kind = weapon_type(b)
             where = WEAPONS[kind][2] if kind else OFFHANDS.get(b['type']) or next((c for _, t, c in SLOTS.values() if t == b['type']), None)
-            if where and not b['hidden']: _kinds.setdefault(where, []).append(b)
+            if where and not b['hidden']: found.setdefault(where, []).append(b)
+        _kinds.update(found)
     return _kinds.get(category) or []
 
 

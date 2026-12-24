@@ -9,7 +9,7 @@ The copy is made by you, for you: one request at a time, 50 pages each, three se
 The text of the wiki is under CC BY-NC-SA 3.0. Passives and modifiers are left out, because the reference database has them from the game's own data.
 
 Marks: verified_1_0 (a gem that is in Path of Building's data), mentions_1_0 (or a later patch), updated_after_1_0, not_in_1_0 (a gem page without a gem in that data),
-unverified_pre_1_0 (last edited before 1.0: say so when you use it), early_access (0.x only, never use it).
+unverified_pre_1_0 (last edited before 1.0: say so when you use it), early_access (0.x only, never use it). updated_after_1_0 only says that somebody edited the page since: it does not prove that a number on it is new.
 """
 import argparse, gzip, json, os, re, sqlite3, sys, time, urllib.error, urllib.parse, urllib.request
 
@@ -107,6 +107,10 @@ def update(say=core.say):
 
 # ---------- reading it ----------
 
+# What a reader has to know about a page before believing a number on it
+DOUBT = dict(unverified_pre_1_0='last edited before 1.0, it may be out of date', updated_after_1_0='edited after 1.0 came out, which alone does not prove that every number on it is new', not_in_1_0='this gem is not in the game any more', early_access='from before 1.0, not true any more')
+
+
 def norm(s): return re.sub(r'[^a-z0-9]', '', (s or '').lower())
 
 
@@ -158,9 +162,11 @@ def main(argv=None):
         db = connect(); row = db.execute('SELECT title, mark, timestamp, text, wikitext FROM pages WHERE title = ? COLLATE NOCASE', (a.page,)).fetchone()
         if row and (to := re.match(r'\s*#redirect\s*:?\s*\[\[([^\]|#]+)', row[4], re.I)): row = db.execute('SELECT title, mark, timestamp, text, wikitext FROM pages WHERE title = ? COLLATE NOCASE', (to[1].strip(),)).fetchone() or row
         if not row: raise SystemExit(f'No page is called "{a.page}".')
-        return print(f'== {row[0]} [{row[1]}, last edit {(row[2] or "")[:10]}]\n{row[3]}')
+        return print(f'== {row[0]} [{row[1]}, last edit {(row[2] or "")[:10]}]' + (f' ({DOUBT[row[1]]})' if row[1] in DOUBT else '') + f'\n{row[3]}')
     if not a.words: raise SystemExit('What are you looking for?')
-    for title, m, at, bit in search(' '.join(a.words), a.limit, a.all): print(f"- {title} [{m}, last edit {(at or '')[:10]}]\n    {re.sub(chr(10), ' ', bit)}")
+    hits = search(' '.join(a.words), a.limit, a.all)
+    if any(m in DOUBT for _, m, *_ in hits): print('Say so when you use one of these: ' + '; '.join(f'[{m}] {DOUBT[m]}' for m in dict.fromkeys(h[1] for h in hits) if m in DOUBT) + '.')
+    for title, m, at, bit in hits: print(f"- {title} [{m}, last edit {(at or '')[:10]}]\n    {re.sub(chr(10), ' ', bit)}")
 
 
 if __name__ == '__main__': main()
