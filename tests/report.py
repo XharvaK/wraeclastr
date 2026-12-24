@@ -83,6 +83,7 @@ with part('hunt'):
     hunt.call = s = stall.Stall(); out['nothing'] = told(hunt.hunt(dict(slot=slot, want=want, must=must)), s)
 with part('waystone'): out['waystone'] = said(waystone, 'Monsters deal 25% of Damage as Extra Lightning', 'Players have 20% less Recovery Rate of Life and Energy Shield', 'Something nobody has ever read', '--mods', '6', '--revives', '1')
 with part('tree'): out['tree'] = said(tree_scan, '--points', '4')
+with part('lines'): out['lines'] = said(tree_scan, '--lines', *[n.strip() for n in __import__('re').findall(r'^- ([^,\n]+), \d point', out['tree'], 8)[:2]])
 with part('share'): out['share'] = share.code(source, act)[0]
 out['times'] = times
 with open(dest, 'w', encoding='utf-8') as f: json.dump(out, f, ensure_ascii=False, default=str)

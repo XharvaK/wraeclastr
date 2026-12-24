@@ -1,0 +1,130 @@
+"""One stat line at a time: what it does for a character, that it does nothing, or that nobody can tell. The characters are made up."""
+import json, os
+
+import pytest
+
+import facts
+
+
+def said(kind, *lines):
+    """{line: (verdict, reason, text)} by Path of Building, for a made-up character."""
+    import characters, core, engine
+    from conftest import DATA
+    folder = os.path.join(DATA, 'facts'); os.makedirs(folder, exist_ok=True); source = os.path.join(folder, f'{kind}-{os.getpid()}.json')
+    with open(source, 'w', encoding='utf-8') as f: json.dump(characters.made(kind), f)
+    try: r = engine.run(source, core.ENDGAME, [['line:' + x, 'stat', x] for x in lines])
+    finally: os.remove(source)
+    out = {}
+    for x in lines:
+        gain, seen = engine.percent(r['gains']['line:' + x][:2]), r['seen']['line:' + x]
+        out[x] = (*facts.judged(gain, seen), facts.answer(gain, seen), seen)
+    return out
+
+
+CHAOS, BOWS, SPELLS, MINIONS = '15% increased Chaos Damage', '20% increased Damage with Bows', '10% increased Spell Damage', 'Minions deal 12% increased Damage'
+PIERCE = 'Damage Penetrates 15% Lightning Resistance'
+NOBODY = '20% increased Moon Cheese'  # a line of a later patch
+OPEN, CHARGE, STUNNED = '30% increased Damage while on Low Life', '8% increased Damage per Power Charge', '15% increased Damage against Stunned Enemies'
+EVERY = (CHAOS, BOWS, SPELLS, MINIONS, NOBODY, OPEN, CHARGE, STUNNED, '20% increased Stun Buildup', '+60% to Fire Resistance', '100% increased Evasion Rating from Equipped Body Armour', '10% increased Damage while wielding a Quarterstaff', PIERCE, '+1% to maximum Fire Resistance')
+# what each of them must have as an answer. The ranger fights with a bow, the warrior with a mace, the sorceress with spells, the witch with minions
+WORKS = dict(ranger={BOWS}, warrior=set(), sorceress={SPELLS}, witch={MINIONS})
+
+
+@pytest.fixture(scope='module')
+def by(data):
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(int(os.environ.get('TEST_JOBS', 2))) as pool: return dict(zip(WORKS, pool.map(lambda k: said(k, *EVERY), WORKS)))
+
+
+@pytest.mark.parametrize('kind', WORKS)
+def test_a_line_about_damage_the_character_does_not_deal_is_dead(by, kind):
+    got = by[kind]
+    assert got[CHAOS][0] == 'dead' and 'DOES NOTHING' in got[CHAOS][2]
+    for x in (BOWS, SPELLS, MINIONS):
+        assert (got[x][0] == 'works') == (x in WORKS[kind]), (x, got[x])
+        if x not in WORKS[kind]: assert got[x][0] in ('dead', 'side'), (x, got[x])
+    assert got['10% increased Damage while wielding a Quarterstaff'][0] == 'dead', 'the weapon in hand is no open question'
+
+
+@pytest.mark.parametrize('kind', WORKS)
+def test_a_line_nobody_can_read_is_never_called_useless(by, kind):
+    assert by[kind][NOBODY][:2] == ('unsure', 'Path of Building cannot read it')
+    assert by[kind]['20% increased Stun Buildup'][0] == 'unsure', 'read, but there is no number that could move'
+
+
+@pytest.mark.parametrize('kind', WORKS)
+def test_a_line_with_an_open_condition_names_it(by, kind):
+    what, why, text, _ = by[kind][OPEN]
+    assert what == 'unsure' and '"Low Life"' in why and 'cannot tell' in text
+    assert by[kind][CHARGE][0] == 'unsure' and 'per "Power Charge"' in by[kind][CHARGE][1]
+    assert by[kind][STUNNED][0] == 'unsure' and 'the enemy is "Stunned"' in by[kind][STUNNED][1]
+
+
+def test_penetration_counts_against_a_boss(by):
+    """The enemy of every other test has no resistance, so Path of Building shows nothing for it. That is not a dead line for who deals that damage."""
+    what, why, text, _ = by['sorceress'][PIERCE]
+    assert what == 'works' and 'against a boss' in text and by['warrior'][PIERCE][0] == 'dead', (text, by['warrior'][PIERCE])
+
+
+def test_a_higher_cap_is_not_dead_below_the_cap(by):
+    assert by['ranger']['+1% to maximum Fire Resistance'][:2] == ('unsure', 'it only helps once that resistance is at its cap') and by['warrior']['+1% to maximum Fire Resistance'][0] == 'works'
+
+
+def test_what_goes_over_the_cap_is_told(by):
+    """The warrior wears more Fire Resistance than the cap lets through, the others are under it."""
+    _, _, text, seen = by['warrior']['+60% to Fire Resistance']
+    assert 'wasted' in text and facts.wasted(seen) == ['60% Fire']
+    _, _, text, seen = by['ranger']['+60% to Fire Resistance']
+    assert 'Fire' in text and ' to ' in text and not facts.wasted(seen)
+
+
+def test_a_body_armour_without_evasion_makes_the_evasion_line_dead(by):
+    x = '100% increased Evasion Rating from Equipped Body Armour'
+    assert by['ranger'][x][0] == 'works' and 'evade' in by['ranger'][x][2] and by['warrior'][x][0] == 'dead'
+
+
+# ---------- the words, without Path of Building ----------
+
+def seen(land=(60, 60), **moved): return dict(moved=moved, land=list(land))
+
+
+def test_evading_more_is_not_called_a_bigger_hit():
+    s = seen((70, 65), evade=(30, 35))
+    assert facts.told((0, 10), s) == ['evade 30% to 35%'] and facts.less_often(s) == 5 and not any(facts.hits(facts.moved(s)).values())
+
+
+def test_a_resistance_is_told_from_and_to_with_what_is_lost():
+    s = seen(cold_res=(62, 75), cold_over=(0, 4), cold=(1000, 1500))
+    assert facts.told(None, s) == ['Cold 62% to 75% (4% wasted)'] and facts.wasted(s) == ['4% Cold']
+    assert facts.told(None, seen(fire_over=(10, 16))) == ['Fire is at its cap already (6% wasted)']
+
+
+def test_life_makes_every_hit_bigger_and_armour_only_one_kind():
+    every = {k: (1000, 1100) for k in facts.HITS}
+    assert facts.told((4.2,), seen(**every)) == ['+4% damage', '10% bigger hits survived']
+    assert facts.told((-3,), seen(physical=(1000, 1200))) == ['-3% damage', '20% bigger physical hit survived']
+    assert facts.told(None, seen(**{**every, 'physical': (1000, 900)})) == ['10% bigger fire, cold, lightning and chaos hits survived', '10% smaller physical hit survived']
+
+
+def test_nothing_moved_and_nothing_known_say_nothing():
+    assert facts.told(None, None) == [] and facts.wasted(None) == [] and facts.less_often(None) == 0
+    assert facts.judged(None, None)[0] == 'unsure', 'a line that was never counted is not useless'
+    assert facts.dead(['x'], {}, {}) == ([], [])
+
+
+def test_the_weakest_side_is_the_smallest_hit():
+    assert facts.weakest(dict(physical=900, fire=4000, cold=3000, lightning=950, chaos=1200)) == 'physical'
+
+
+def test_dead_lines_of_a_way_are_counted():
+    nothing = dict(moved={}, land=[60, 60], line=dict(read=1, open=[], kind=['Bow'], names=['Damage'], other=None))
+    assert facts.dead(['a', 'b', 'a'], {'line:a': (0, 0), 'line:b': (5, 0)}, {'line:a': nothing, 'line:b': dict(nothing, moved={})}) == (['a (2 times)'], [])
+
+
+def test_a_line_only_a_side_skill_uses_is_told_apart(monkeypatch):
+    import core
+    s = dict(moved={}, land=[60, 60], line=dict(read=1, open=[], kind=[], names=['Damage'], other=['Raise Shield', .12]))
+    monkeypatch.setattr(core, 'profile', lambda: dict(build=dict(main_skills=['Skeletal Sniper'])))
+    assert facts.judged((0, 0), s)[0] == 'side' and facts.dead(['a'], {}, {'line:a': s}) == ([], ['a: only for Raise Shield, +12% damage'])
+    monkeypatch.setattr(core, 'profile', lambda: dict(build=dict(main_skills=['Skeletal Sniper', 'Raise Shield'])))
+    assert facts.judged((0, 0), s)[0] == 'works'

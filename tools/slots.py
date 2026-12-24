@@ -4,7 +4,7 @@ for little, and says what it would do. The slot where that helps most is the one
 import os, re, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import character, core, gear, pretend, totals, worth  # noqa: E402
+import character, core, facts, gear, pretend, totals, worth  # noqa: E402
 
 LOOK = ('weapon', 'offhand', 'helmet', 'body armour', 'gloves', 'boots', 'belt', 'amulet', 'ring', 'second ring')
 CLEAR = 6  # percent from which a slot is worth a line of its own
@@ -70,7 +70,7 @@ def tests(c, have, later):
     return out
 
 
-def order(c, later, cls, act, gains, new=()):
+def order(c, later, cls, act, gains, new=(), seen=None):
     """(slots, the one that gains most first, and slots to leave alone with the reason). later: the totals as the next act sees them."""
     rated, kept, wants, keep = [], [], totals.gem_wants(c), {gear.OTHER_WORDS.get(k.lower(), k.lower()) for k in core.profile()['gear']['keep']}
     for slot in LOOK:
@@ -89,6 +89,7 @@ def order(c, later, cls, act, gains, new=()):
         hold = [f"{y['under']}% {y['element']}" for x, y in zip(later['resistances'][:3], after['resistances']) if not x['under'] and y['under']]
         rated.append(dict(slot=slot, at=it['inventoryId'], empty=False, name=name_of(it), gain=round(worth.total(*g[:2]) - worth.comfort(it) * .5, 1) if g else None, gives=gives(it), keep=hold, life=life(it),
                           needs=[f'{x} {a}' for a, x in bring.items()], gems=wants[1] if any(a not in short for a in bring) else None, new=name_of(it) in new))
+    for r in rated: r['facts'] = facts.told(gains.get('slot:' + r['slot']), (seen or {}).get('slot:' + r['slot']))  # the percent above only sorts
     return sorted(rated, key=lambda r: (r['new'], -(r['gain'] if r['gain'] is not None else -99))), kept
 
 

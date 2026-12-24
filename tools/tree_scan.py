@@ -4,6 +4,10 @@
   coach.py tree                       every notable up to 6 points away, best first (in the acts 5)
   coach.py tree --points 8            further away, takes longer
   coach.py tree --skill "Spark"       measured with another skill than the first one
+  coach.py tree --lines "Notable"     every stat line on the way there by itself: what it does for this character, or that it does nothing
+
+Run --lines before you suggest a passive or plan one. Say first what does nothing and what is wasted, then what it does, in the facts it
+prints. "Evasion from Equipped Body Armour" is about the chest piece, "Armour" is a stat: explain what can be misread.
 
 Each one is measured on its own, with the small points on the way, against the tree of today, in a fight as [fight] in build.toml
 describes it. The best ones are measured with the other main skills too. What the engine cannot turn into damage or survival stands apart:
@@ -13,7 +17,7 @@ import argparse, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import character, core, draft, engine, imports, now, reference, worth  # noqa: E402
+import character, core, draft, engine, facts, imports, now, reference, worth  # noqa: E402
 
 TOP = 8     # lines in each list
 SKILLS = 3  # how many of the main skills the best ones are measured with
@@ -49,36 +53,81 @@ def foreign(text):
 
 
 def scan(source, act, ahead, skill, found):
-    """{id: (damage, survival)} in percent, {id: [whether the engine reads each line]}, {what went wrong}."""
+    """{id: (damage, survival)} in percent, {id: [whether the engine reads each line]}, {what went wrong}, the skill, {id: what moved}, the facts of today."""
     tests = [[str(i), 'nodes', '', ' '.join(map(str, road))] for i, (_, road) in found.items()] + [[f'r{i}', 'reads', str(i), ''] for i in found]
     r = engine.measure(source, act, tests, skills=[skill] if skill else None, ahead=ahead)
-    return {i: tuple(engine.percent(r['gains'][str(i)][:2])) for i in found if str(i) in r['gains']}, {i: r['gains'].get(f'r{i}', []) for i in found}, r['trouble'], r.get('first')
+    return {i: tuple(engine.percent(r['gains'][str(i)][:2])) for i in found if str(i) in r['gains']}, {i: r['gains'].get(f'r{i}', []) for i in found}, r['trouble'], r.get('first'), {i: r['seen'].get(str(i)) for i in found}, r['now']
+
+
+def alone(source, act, ahead, skill, texts):
+    """({line: gain}, {line: what moved}) of single stat lines."""
+    r = engine.measure(source, act, [['line:' + x, 'stat', x] for x in texts], skills=[skill] if skill else None, ahead=ahead)
+    return {k: engine.percent(v[:2]) for k, v in r['gains'].items()}, r['seen']
+
+
+def on_the_way(way, cls): return [x for i in way for x in lines(i, cls)]
 
 
 def suggest(source, act, ahead, most=5):
-    """Two passives for somebody who has no target yet: the ones that give the most damage and survival for their points. [{target, why}]"""
+    """Two passives for somebody who has no target yet: the most damage for its points, and the most for how the character dies. [{target, why}]
+    A way with a line on it that does nothing, or with a resistance over its cap, only comes when there is no other, and never when that is a
+    third of it: better one good suggestion than two."""
     c = character.load(source); cls = character.class_of(c)
     found = {i: v for i, v in reference.near(character.allocated(c), cls, most).items() if not reference.nodes()[i]['ascendancy_id'] and not reference.nodes()[i]['keystone']}  # a keystone changes how a build works: that is a talk, not a suggestion
     if not found: return []
-    gains = scan(source, act, ahead, next(iter(core.profile()['build']['main_skills']), None), found)[0]; weight = core.profile()['fight']['damage_weight']
-    order, out = sorted((i for i in gains if weight * gains[i][0] + gains[i][1] >= 1), key=lambda i: -(weight * gains[i][0] + gains[i][1]) / len(found[i][1])), []
-    for i in order:
-        if len(out) < 2 and not any(set(found[i][1]) & set(found[j][1]) for j in out): out.append(i)
-    return [dict(target=found[i][0], why='The most for its points right now') for i in out]
+    skill = next(iter(core.profile()['build']['main_skills']), None); gains, _, _, _, seen, now_ = scan(source, act, ahead, skill, found); weak = facts.weakest(now_)
+    points = lambda i: len(found[i][1])
+    safer = lambda i: facts.hits(facts.moved(seen[i]))[weak] + (100 * facts.less_often(seen[i]) / max(seen[i]['land'][0], 1) if seen[i] else 0)
+    rank = lambda f: sorted((i for i in gains if f(i) >= 1), key=lambda i: -f(i) / points(i))[:4]
+    hurt, live = rank(lambda i: gains[i][0]), rank(safer)
+    one, by = alone(source, act, ahead, skill, dict.fromkeys(x for i in {*hurt, *live} for x in on_the_way(found[i][1], cls)))
+    def idle(i):
+        """Which part of the lines on the way does nothing for the first skill."""
+        way = on_the_way(found[i][1], cls); return sum(facts.judged(one.get('line:' + x), by.get('line:' + x))[0] in ('dead', 'side') for x in way) / max(len(way), 1)
+    out = []
+    for order, why in ((hurt, 'The most damage for its points'), (live, 'The most for staying alive')):
+        free = [i for i in order if idle(i) < 1 / 3 and not any(set(found[i][1]) & set(found[j][1]) for j, _ in out)]
+        if free: out.append((next((i for i in free if not idle(i) and not facts.wasted(seen[i])), free[0]), why))
+    return [dict(target=found[i][0], why=why) for i, why in out]
+
+
+def by_line(source, act, ahead, order, alloc, cls, names):
+    """Every stat line on the way to these notables, by itself. A way is only worth its points when its lines do something for this character."""
+    ids = {reference.display(i, cls)[0].lower(): i for i, n in reference.nodes().items() if n['notable'] and not n['ascendancy_id'] and not n['mastery']}
+    if wrong := [n for n in names if n.lower() not in ids]: raise SystemExit(f"There is no notable called {', '.join(wrong)} for a {cls}.")
+    ways = {ids[n.lower()]: reference.path(alloc, ids[n.lower()], cls) or [] for n in names}
+    texts = list(dict.fromkeys(x for w in ways.values() for x in on_the_way(w, cls))); runs = {}
+    tests = [[str(i), 'nodes', '', ' '.join(map(str, w))] for i, w in ways.items() if w] + [['line:' + x, 'stat', x] for x in texts]
+    for s in order[:2] or [None]:
+        r = engine.measure(source, act, tests, skills=[s] if s else None, ahead=ahead)
+        if r.get('first') not in runs and (not runs or r['stats'].get('damage')): runs[r.get('first') or 'the first skill'] = r
+    first = next(iter(runs.values())); gain = lambda r, k: engine.percent(r['gains'][k][:2]) if k in r['gains'] else None
+    print(f"Each line by itself, for level {character.load(source)['level']}. Damage is {', then '.join(runs)}.")
+    for i, w in ways.items():
+        if not w: print(f'\n{reference.display(i, cls)[0]}: allocated already, or there is no way there.'); continue
+        k, on = str(i), on_the_way(w, cls); more = [(s, gain(r, k)) for s, r in list(runs.items())[1:]]
+        print(f"\n{reference.display(i, cls)[0].upper()}, {len(w)} point{'s' * (len(w) > 1)}: {', '.join(facts.told(gain(first, k), first['seen'].get(k), small=True)) or 'nothing that can be measured'}" + ''.join(f', {g[0]:+.1f}% damage of {s}' for s, g in more if g and g[0]))
+        got = {x: next((r for r in runs.values() if facts.judged(gain(r, 'line:' + x), r['seen'].get('line:' + x))[0] == 'works'), first) for x in dict.fromkeys(on)}
+        nothing = [x for x, r in got.items() if facts.judged(gain(r, 'line:' + x), r['seen'].get('line:' + x))[0] == 'dead']
+        if nothing or facts.wasted(first['seen'].get(k)): print('  SAY THIS FIRST: ' + '. '.join(filter(None, [f"{sum(on.count(x) for x in nothing)} of {len(on)} lines do nothing" if nothing else '', f"wasted over the cap: {', '.join(facts.wasted(first['seen'].get(k)))}" if facts.wasted(first['seen'].get(k)) else ''])))
+        for x, r in got.items(): print(f"  - {x}{f' ({on.count(x)} times)' if on.count(x) > 1 else ''}: {'yours to choose' if 'any Attribute' in x else facts.answer(gain(r, 'line:' + x), r['seen'].get('line:' + x))}")
 
 
 def main(argv=None):
     core.utf8()
     ap = argparse.ArgumentParser(prog='coach.py tree', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--points', type=int); ap.add_argument('--skill'); ap.add_argument('--all', action='store_true', help='also lines about mechanics the build does not use'); a = ap.parse_args(argv)
+    ap.add_argument('--points', type=int); ap.add_argument('--skill'); ap.add_argument('--lines', nargs='+', metavar='NOTABLE'); ap.add_argument('--all', action='store_true', help='also lines about mechanics the build does not use'); a = ap.parse_args(argv)
     began, source, plan = time.time(), imports.newest(), now.load_plan()[0]
     if not source: raise SystemExit(core.not_ready())
     c = character.load(source); cls = character.class_of(c); act, ahead = now.where(c, plan); alloc = character.allocated(c)
     most = a.points or (6 if act >= core.ENDGAME else 5)
     order = [s for s in core.profile()['build']['main_skills'] if s not in now.muted(plan)]
+    if a.lines:
+        try: return by_line(source, act, ahead, [a.skill] if a.skill else order, alloc, cls, a.lines)
+        except engine.Trouble as e: raise SystemExit(f'Path of Building could not measure anything: {e}')
     found = {i: v for i, v in reference.near(alloc, cls, most).items() if not reference.nodes()[i]['ascendancy_id']}
     if not found: raise SystemExit(f'No notable within {most} points.')
-    try: gains, reads, trouble, first = scan(source, act, ahead, a.skill or next(iter(order), None), found)
+    try: gains, reads, trouble, first, seen, today = scan(source, act, ahead, a.skill or next(iter(order), None), found)
     except engine.Trouble as e: raise SystemExit(f'Path of Building could not measure anything: {e}')
     first = first or a.skill or 'the first skill'
 
@@ -86,13 +135,16 @@ def main(argv=None):
     feels = {i: round(sum(worth.general(x) or 0 for p in road for x in lines(p, cls) if not worth.ignored(x)), 1) for i, (_, road) in found.items()}
     goal = [str(r.get('target')).lower() for r in plan.get('next_passives') or [] if isinstance(r, dict)]
     each = lambda i, n: gains[i][n] / len(found[i][1])
+    weak, less, bigger = facts.weakest(today), lambda i: facts.less_often(seen[i]), lambda i: facts.hits(facts.moved(seen[i]))[weak]
     lists = [('MOST DAMAGE PER POINT', sorted((i for i in gains if gains[i][0] >= 1), key=lambda i: -each(i, 0))[:TOP]),
-             ('MOST SURVIVAL PER POINT', sorted((i for i in gains if gains[i][1] >= 1), key=lambda i: -each(i, 1))[:TOP]),
+             ('HIT LESS OFTEN, per point', sorted((i for i in gains if less(i) >= .5), key=lambda i: -less(i) / len(found[i][1]))[:TOP]),
+             (f'SURVIVES A BIGGER {weak.upper()} HIT, the weakest side, per point', sorted((i for i in gains if bigger(i) >= 1), key=lambda i: -bigger(i) / len(found[i][1]))[:TOP]),
              ('THE ROAD OF TODAY, each on its own', sorted((i for i in gains if found[i][0].lower() in goal), key=lambda i: goal.index(found[i][0].lower())))]
     shown = {i: found[i] for _, l in lists for i in l}; others = {}
     for s in [s for s in order if s != first][:SKILLS - 1] if shown else []:
         got = scan(source, act, ahead, s, shown)[0]
         if any(g[0] for g in got.values()): others[s] = got
+    one, by = alone(source, act, ahead, a.skill or next(iter(order), None), dict.fromkeys(x for _, w in shown.values() for x in on_the_way(w, cls))) if shown else ({}, {})
     settled = re.compile('|'.join(draft.SWITCHES[s] for s in core.profile()['fight']['switches'] if s in draft.SWITCHES) or r'(?!)', re.I)
     strange = foreign(about(c))
 
@@ -104,13 +156,17 @@ def main(argv=None):
             each_skill = [gains[i][0]] + [got[i][0] if i in got else None for got in others.values()]
             damage = ' / '.join('?' if x is None else f'{x:+.1f}%' for x in each_skill) + ' damage' if any(each_skill) else 'no damage'
             at = now.route(set(alloc), dict(target=found[i][0]), cls)['where']
-            print(f'- {many(i)}: {damage}, {gains[i][1]:+.1f}% survival' + (f', about {feels[i]:+.1f}% the engine leaves out' if abs(feels[i]) >= 0.5 else '') + (f'. {at[0].upper()}{at[1:]}' if at else ''))
+            print(f'- {many(i)}: {damage}' + ''.join(f', {x}' for x in facts.told(None, seen[i])) + (f', about {feels[i]:+.1f}% the engine leaves out' if abs(feels[i]) >= 0.5 else '') + (f'. {at[0].upper()}{at[1:]}' if at else ''))
+            dead, side = facts.dead(on_the_way(found[i][1], cls), one, by)
+            if dead: print(f"    DOES NOTHING for this character: {'; '.join(dead)}")
+            if side: print(f"    only for a side skill: {'; '.join(side)}")
+            if facts.wasted(seen[i]): print(f"    wasted over the cap: {', '.join(facts.wasted(seen[i]))}")
             only = [m[1] for x in lines(i, cls) for m in [ONLY.search(x)] if m]
             asks, knows = [x for x in only if not settled.search(x)], [x for x in only if settled.search(x)]
             if asks: print(f"    counted as true: {'; '.join(asks)}. Does that hold?")
             if knows: print(f"    counted as in a fight: {'; '.join(knows)}")
         if not l: print('- none')
-    flat = {i for i in found if i not in gains or max(map(abs, gains[i])) < 0.1}
+    flat = {i for i in found if i not in gains or max(map(abs, gains[i])) < 0.1 and not facts.told(None, seen[i])}
     fits = lambda x: a.all or not strange(x)
     print(f'\nWHAT THE NUMBERS MISS. The engine measures nothing on {len(flat)} of them, which is not the same as worthless.')
     worthy = sorted((i for i in flat if feels[i] >= 1), key=lambda i: -feels[i] / len(found[i][1]))
@@ -118,7 +174,7 @@ def main(argv=None):
     for i in worthy: print(f"- {many(i)}: about {feels[i]:+.1f}% ({'; '.join(lines(i, cls))})")
     off = {i: x for i in found if i not in shown and i not in worthy for x in [[x for x, ok in zip(lines(i, cls), reads[i]) if ok and OFF.search(x) and not settled.search(x) and fits(x)]] if x}
     if off: print('The engine may have the condition switched off, so it can be worth more than it measured:')
-    for i, x in off.items(): print(f"- {many(i)}: {'; '.join(x)}" + (f' (measured {gains[i][0]:+.1f}% damage, {gains[i][1]:+.1f}% survival)' if i in gains else ''))
+    for i, x in off.items(): print(f"- {many(i)}: {'; '.join(x)}" + (f" (measured {', '.join(facts.told(gains[i], seen[i])) or 'nothing'})" if i in gains else ''))
     odd = {i: x for i in found for x in [[x for x, ok in zip(lines(i, cls), reads[i]) if not ok and fits(x)]] if x}
     if odd: print('The engine cannot read these lines at all:')
     for i, x in odd.items(): print(f"- {many(i)}: {'; '.join(x)}")

@@ -16,7 +16,7 @@ import argparse, json, math, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'display')]
-import acts, character, core, engine, farm, gamelog, gear as gearing, imports, reference, roster, slots, sync, todo, totals, worth  # noqa: E402
+import acts, character, core, engine, facts, farm, gamelog, gear as gearing, imports, reference, roster, slots, sync, todo, totals, worth  # noqa: E402
 from core import clock, read_json, write_json  # noqa: E402
 from totals import SHORT  # noqa: E402
 
@@ -188,8 +188,17 @@ def count_again(again=False):
                 write_json(SUGGEST, dict(body=imports.body(source), take=tree_scan.suggest(source, act, ahead))); s = build()
             tests = [[j['key'], *j['test']] for j in s['open'] if j.get('test')]
             tests += [['node:' + r['target'], 'nodes', r['target'], ' '.join(map(str, r['ids'][1:]))] for r in s['routes'][:4]]  # each on its own, against the tree of today
+            tests += [['line:' + x, 'stat', x] for x in dict.fromkeys(x for r in s['routes'][:4] for x in lines_of(r))]  # does each line on the way do anything?
             engine.work(act, tests + slots.tests(c, attributes_short(c, n), n), again, ahead)
     except (Exception, SystemExit) as e: return str(e)[:300]
+
+
+def lines_of(r): return [x for st in r['steps'] for y in st['stats'] for x in y.split('\n')]
+
+
+def wasted(r):
+    """What a route brings that does nothing for this character. The coach says it before the player finds out."""
+    return (f". DOES NOTHING for this character: {', '.join(r['dead'])}" if r.get('dead') else '') + (f". Only for a side skill: {', '.join(r['side'])}" if r.get('side') else '') + (f". Wasted over the cap: {', '.join(r['waste'])}" if r.get('waste') else '')
 
 
 def watching(): return time.time() - read_json(WATCH, {}).get('beat', 0) < 40
@@ -382,15 +391,15 @@ def build(note=None):
         need = need + r['points'] if len(wants) > 2 else r['points']
         r['level'] = (c.get('level') or 1) + max(need - spare, 0)
     skills, gear = worn(c, plan); hero = totals.ahead(c)
-    play, hits = playing(hero, session), pool(); gains = (hits or {}).get('gains') or {}
+    play, hits = playing(hero, session), pool(); gains, seen = (hits or {}).get('gains') or {}, (hits or {}).get('seen') or {}
     for r in routes:
-        g = gains.get('node:' + r['target'])
-        r['gain'] = ', '.join(f'+{x:.0f}% {w}' for x, w in zip(g, ('damage', 'survival')) if x >= 1) if g else ''
-    rated, kept = slots.order(c, later, cls, ahead, gains, slots.just_bought(snaps, c))
+        key = 'node:' + r['target']; r['gain'] = ', '.join(facts.told(gains.get(key), seen.get(key)))
+        r['waste'] = facts.wasted(seen.get(key)); r['dead'], r['side'] = facts.dead(lines_of(r), gains, seen)
+    rated, kept = slots.order(c, later, cls, ahead, gains, slots.just_bought(snaps, c), seen)
     jobs = to_do(c, plan, cls, act, ahead, snaps, (skills, gear), next((r['target'] for r in routes if r['found'] and not r['done']), None), area, gains, rated, cap := gamelog.gem_cap(play['area'] or area) if play else None)
     hidden, wrong = away(), [f"The plan names a passive that does not exist or cannot be reached: {r['target']}" for r in routes if not r['found']]
-    every, jobs, card = jobs, todo.ranked(jobs, gains, [hits['first']] + core.profile()['build']['main_skills'][:1] if hits and hits.get('first') else ()), board(plan, gear)
-    seen = [j for j in jobs if j['key'] not in hidden]
+    every, jobs, card = jobs, todo.ranked(jobs, gains, [hits['first']] + core.profile()['build']['main_skills'][:1] if hits and hits.get('first') else (), seen), board(plan, gear)
+    open_ = [j for j in jobs if j['key'] not in hidden]
     say = lambda j: j['a'] + (f": {j['b']}" if j['b'] else '') + (f" ({j['gain']})" if j.get('gain') else '')
     nodes = reference.nodes()
     return dict(
@@ -398,9 +407,9 @@ def build(note=None):
         import_time=os.path.getmtime(newest), snapshot=os.path.relpath(newest, core.hero()), note=note, plan_error=broken, act=act, act_name=acts.act_name(act), ahead=ahead, ahead_name=acts.act_name(ahead), area=area,
         penalty=n['penalty'], resistances=n['resistances'], later=later['resistances'] if ahead != act else None, lost=next((d['was'] for d in deaths()[-1:] if d['after'] == hero.get('experience')), None), pool=hits, session=play, open=every,
         spirit=n['spirit'], attributes=n['attributes'], lights=lights(n, skills, c.get('level') or 1, cap, hidden), tight=totals.tight(n), passive_count=len(alloc), notables=sorted(reference.display(i, cls)[0] for i in alloc if i in nodes and nodes[i]['notable']),
-        skills=skills, gear=gear, routes=[r for r in routes if r['found'] and not r['done']], done=[r['target'] for r in routes if r['done']], map=tree_map(c), jobs=seen,
-        traps=wrong + [say(j) for j in seen if j['kind'] == 'fix' or j['key'].startswith(('socket:', 'campaign', 'empty:'))], todo=[say(j) for j in seen if j['kind'] != 'done'], away=[say(j) for j in jobs if j['key'] in hidden],
-        goals=standing(plan.get('goals') or []), heads=heads(hero, seen, play, act, ahead, area, later['resistances'], bool(card) and card['kind'] == 'step'), hunting=next((h for h in [read_json(HUNTING, {})] if time.time() - h.get('at', 0) < 90), None),
+        skills=skills, gear=gear, routes=[r for r in routes if r['found'] and not r['done']], done=[r['target'] for r in routes if r['done']], map=tree_map(c), jobs=open_,
+        traps=wrong + [say(j) for j in open_ if j['kind'] == 'fix' or j['key'].startswith(('socket:', 'campaign', 'empty:'))], todo=[say(j) for j in open_ if j['kind'] != 'done'], away=[say(j) for j in jobs if j['key'] in hidden],
+        goals=standing(plan.get('goals') or []), heads=heads(hero, open_, play, act, ahead, area, later['resistances'], bool(card) and card['kind'] == 'step'), hunting=next((h for h in [read_json(HUNTING, {})] if time.time() - h.get('at', 0) < 90), None),
         sound=core.settings()['display']['sound'], market=core.market_on(), said=said(plan), board=card, coach=watching(), auto=sync.status(), journal=journal(snaps, muted(plan)), swaps=rated, kept=kept, zone=core.settings()['you']['time_zone'])
 
 
@@ -423,7 +432,7 @@ def markdown(s):
          f"- **Spirit:** {sp['reserved']} of {sp['total']} reserved, **{sp['spare']} spare**",
          *[f"- **Attributes, weapon set {x['set']}** (have, highest need): " + ', '.join(f"{k} {v} of {x['need'][k]}" for k, v in x['have'].items()) for x in s['attributes'] if x['have']], *[f'- **No room:** {x}' for x in s['tight']], '', '## Next passives']
     for r in s['routes']:
-        L.append(f"- **{r['target']}**, {r['points']} point{'s' if r['points'] != 1 else ''}, done at level {r['level']}, {r['where']}. {r['why']}" + (f". Path of Building says {r['gain']}" if r['gain'] else ''))
+        L.append(f"- **{r['target']}**, {r['points']} point{'s' if r['points'] != 1 else ''}, done at level {r['level']}, {r['where']}. {r['why']}" + (f". Path of Building says {r['gain']}" if r['gain'] else '') + wasted(r))
         L += [f"  {k}. {st['name']}: {'; '.join(st['stats'])}" for k, st in enumerate(r['steps'], 1)]
     if not s['routes']: L.append(f'- Nothing planned. `{core.CMD} tree` finds the best notables near. Put the next target in `plan.json`.')
     if s['done']: L.append(f"- Already allocated, so remove from the plan: {', '.join(s['done'])}")
@@ -434,7 +443,7 @@ def markdown(s):
     L += ['', '## Gear'] + [f"- {g['label']}: **{g['name']}**{' ' + g['base'] if g['base'] != g['name'] else ''}" + (f", +{g['quality']}% quality" if g['quality'] else '') + (f", {g['dps']} DPS" if g['dps'] else '')
                             + (f". {'; '.join(m.replace(chr(10), ', ') for m in g['mods'])}" if g['mods'] else '') + (f". Socketed: {', '.join(g['runes'])}" if g['runes'] else '') for g in s['gear']]
     L += ['', '## Which slot to replace first (where an ordinary good item helps most, a hunt can use these words)']
-    L += [f"{k}. {r['slot']}: " + (f"{r['gain']:+.0f}% with an ordinary good one. " if r['gain'] is not None else '') + f"Now: {r['gives']}" + (f". A new one has to bring {' and '.join(r['needs'] + r['keep'])}" + (f", or gem level {r['gems']} stays closed" if r['gems'] else '') if r['needs'] or r['keep'] else '') + ('. New, so leave it for now' if r['new'] else '') for k, r in enumerate(s['swaps'], 1)]
+    L += [f"{k}. {r['slot']}: " + (f"an ordinary good one brings {', '.join(r['facts'])}. " if r['facts'] else '') + f"Now: {r['gives']}" + (f". A new one has to bring {' and '.join(r['needs'] + r['keep'])}" + (f", or gem level {r['gems']} stays closed" if r['gems'] else '') if r['needs'] or r['keep'] else '') + ('. New, so leave it for now' if r['new'] else '') for k, r in enumerate(s['swaps'], 1)]
     L += [f"- Leave alone: {k['slot']}, {k['why']}" for k in s['kept']] + ['- Not rated: charms, flasks, jewels']
     L += ['', f"## Notables allocated ({s['passive_count']} passives in total)", ', '.join(s['notables']) or 'none yet']
     L += ['', '## To do (the page shows a few at a time, they take turns)'] + [f'- {t}' for t in s['todo']] + [f'- Clicked away, so leave it alone: {t}' for t in s['away']]
@@ -481,7 +490,7 @@ def standing_now(s):
     if p and p['here'] and time.time() - p['last'] < 6 * 3600:
         L.append(f"PLAYING: in {p['here']['name']} (area level {p['here']['level']}) since {clock(p['here']['since'])}. This session: {p['played'] // 60} minutes, " + (f"{p['maps']} maps, " if s['act'] >= core.ENDGAME else '') + f"{len(p['deaths'])} deaths"
                  + (f", {p['rate']}% XP an hour, next level in {p['left'] // 60} minutes of play" if p['rate'] else '') + (f". Gems up to level {gamelog.gem_cap(p['area'] or s['area'])} should drop there" if p['area'] or s['area'] else '') + '.')
-    if s['routes']: r = s['routes'][0]; L.append(f"NEXT PASSIVE: {r['target']}, {r['points']} points, {r['where']}." + (f" Path of Building says {r['gain']}." if r['gain'] else ''))
+    if s['routes']: r = s['routes'][0]; L.append(f"NEXT PASSIVE: {r['target']}, {r['points']} points, {r['where']}." + (f" Path of Building says {r['gain']}" if r['gain'] else '') + wasted(r) + ('.' if r['gain'] or wasted(r) else ''))
     if s['board'] and s['board']['kind'] == 'step': L.append(f"STEP CARD: at {s['board']['n']} of {s['board']['of']}: {s['board']['do']}")
     if s['heads']: L.append(f"HEADS-UP on the page now: {s['heads'][0]['a']}: {s['heads'][0]['b']}")
     return '\n'.join(L + ['TO DO, best first: ' + ('; '.join(s['todo'][:5]) or 'nothing, all is well')])

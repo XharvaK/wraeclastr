@@ -11,7 +11,7 @@ kind 'fix'  something is broken: it stays on top until it is solved
 import os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import acts, core, slots, tables  # noqa: E402
+import acts, core, facts, slots, tables  # noqa: E402
 from totals import SHORT, attribute_need  # noqa: E402
 
 GEMS_AT_ONCE = 2  # gems to level: the ones used most, not the whole bar
@@ -191,7 +191,7 @@ REWARD = (('Spirit', 14), ('Charm', 8), ('Resistance', 7))
 NOTHING = 1  # under this a measured line is not worth anybody's time
 
 
-def ranked(jobs, gains, main=()):
+def ranked(jobs, gains, main=(), seen=None):
     """The open lines with what they are worth, best first. What is broken stays on top, what does nothing goes. main: the skills that win
     the fights. A line about another skill says so, and counts for a third."""
     out = []
@@ -200,7 +200,8 @@ def ranked(jobs, gains, main=()):
         if g and j['kind'] == 'next' and what != 'base':
             if max(g) < NOTHING: continue
             side = bool(main) and what in ('level', 'quality') and 'gem' in str(j.get('test')) and j['key'].partition(':')[2] not in main
-            j = dict(j, gain=f"+{max(g):.0f}% {'for this skill' if side else 'damage' if g[0] >= g[1] else 'survival'}")
+            # damage is a percent, everything else is told by what it does: evade 30% to 35%
+            j = dict(j, gain=f"+{max(g):.0f}% {'for this skill' if side else 'damage'}" if side or g[0] >= g[1] else next(iter(facts.told(None, (seen or {}).get(j['key']))), ''))
             if side: g = [x / 3 for x in g]
         worth = max(g) if g else j.get('gains') or next((n for w, n in REWARD if what == 'reward' and w in j['a']), WORTH.get(what, 1))
         out.append((worth, j))

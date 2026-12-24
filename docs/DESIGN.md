@@ -114,8 +114,15 @@ That is the same on Windows and Linux and needs no DLL. File writing is switched
 **Survival** is one number for every kind of defence: the biggest hits you survive (physical 40%, elements 40%, chaos 20%),
 divided by how often a hit lands at all (Evasion, Block, Dodge) and how much Deflect takes off. Armour, Life, Energy Shield and
 resistances are inside the biggest hits already. So a Life and Armour Warrior and an Evasion Monk are measured the same way.
+It sorts gear and gems, and nobody gets to see it. What people read are the facts behind it (`tools/facts.py`): the chance to evade, every
+resistance from and to with what goes over its cap, the hit survived of each kind.
 
-**Damage** is the full damage of the first main skill, with the minions' damage added when it has minions.
+**A stat line by itself** is a test of its own (`stat` in `tools/engine.lua`). A line is only called dead when Path of Building reads all of it,
+nothing out of some sixty numbers moves for the first skill, no other skill has anything from it, and every condition that fails is one the build
+decides (the weapon in hand, the kind of skill). A condition that a fight can switch on is named instead. In doubt the answer is "cannot tell".
+
+**Damage** is the full damage of the first main skill, with the minions' damage added when it has minions. For skills that Path of Building shows
+as one average hit it is that hit times how often it lands in a second, damage over time included, or nothing that makes them faster would count.
 
 **What a stat is worth** is measured too: the engine gets one line more ("+30 to maximum Life") and looks at damage and
 survival. Only what it cannot measure (movement speed, slows, mana comfort) comes from a short general list, which the profile can overrule.

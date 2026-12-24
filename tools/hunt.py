@@ -29,7 +29,7 @@ import collections, copy, json, math, os, re, sys, time, urllib.error, urllib.pa
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import acts, character, core, engine, gear, imports, market, now, prices, slots, totals, worth  # noqa: E402
+import acts, character, core, engine, facts, gear, imports, market, now, prices, slots, totals, worth  # noqa: E402
 from core import read_json, write_json  # noqa: E402
 from market import NAMES, PERCENT, UNIT, bare, has, value, where  # noqa: E402
 
@@ -287,7 +287,7 @@ def card(r, j, link, query):
     it, p, m = r['item'], r['listing']['price'], j['tried']; cost = in_exalted(p)
     lines = [f'{x} ({kind})' if kind in ('rune', 'enchant') else x for kind, x in character.lines(it) if not x.startswith('Bonded')] + [f'Grants {s}, level {n}' for s, n in character.grants(it)]
     return dict(id=r['id'], query=query, link=link, state='open', name=slots.name_of(it), base=it.get('baseType') or it.get('typeLine'), rarity=it.get('rarity'), icon=it.get('icon'), price=f"{p['amount']:g} {p['currency'].capitalize()}", cost=round(cost) if p['currency'] != 'exalted' else None,
-                amount=p['amount'], currency=p['currency'], level=totals.asks_level(it), tried=m and {k: round(m[k]) for k in ('damage', 'survival')}, mods=lines, corrupted=bool(it.get('corrupted')), **{k: j[k] for k in ('warn', 'score', 'after', 'more', 'less', 'also', 'unsure', 'liked')})
+                amount=p['amount'], currency=p['currency'], level=totals.asks_level(it), tried=bool(m), facts=j['facts'], mods=lines, corrupted=bool(it.get('corrupted')), **{k: j[k] for k in ('warn', 'score', 'after', 'more', 'less', 'also', 'unsure', 'liked')})
 
 
 def read_spec(s=None, c=None, act=1):
@@ -374,7 +374,7 @@ def hunt(spec=None):
     rated = sorted(rated, key=lambda x: -x[1]['score'])[:TRY]
     tried = engine.try_on(source, ahead, [dict(r['item'], inventoryId=slot, x=(worn or {}).get('x', 0), y=(worn or {}).get('y', 0)) for r, _, _, _ in rated])
     for (r, j, _, _), m in zip(rated, tried):
-        j['tried'] = m and {k: m[k] for k in engine.TRIED}
+        j['tried'] = m and {k: m[k] for k in engine.TRIED}; j['facts'] = facts.told((m['damage'],), m['seen']) if m else []
         if m and m['dressed']: j['warn'].append('counted with the quality and runes yours has')
         if m:  # what Path of Building cannot read is not in its numbers, so it is named
             known = {bare(x) for x in j['unsure'] + character.lines_of(worn or {})}
@@ -407,7 +407,7 @@ def settle(spec, worn, before, rated):
     if not cards and unlinked: note = f'Found {unlinked[0]}, but no clean link to it. Ask your coach.'
     elif not cards:
         near = total_of(best[1]) if best else 0
-        note = f'No clear upgrade up to {top}' + (f', the best adds {near:.0f}% for {best[3]:.0f}' if near >= 1 else '') + (f". Keep your {spec['slot']}." if worn else '.')
+        note = f'No clear upgrade up to {top}' + (f", the best brings {', '.join(best[1]['facts'][:2])} for {best[3]:.0f}" if near >= 1 and best[1]['facts'] else '') + (f". Keep your {spec['slot']}." if worn else '.')
     elif spec['max'] > spec['budget'] and min(x[3] for x in good) > spec['budget'] + 0.5: note = f'Nothing up to {low} is a clear upgrade, so I looked up to {top}'
     else: note = f'The best for the money up to {top}'
     return dict(spec=spec, worn=worn, before=before, cards=cards, note=note, best=best, tried=len(rated), good=len(good), unlinked=unlinked, rated=rated)
@@ -443,11 +443,11 @@ def main(argv=None):
     if f['lost']: print(f"Path of Building could not measure {len(f['lost'])}: {', '.join(map(str, f['lost'][:5]))}. If that is many, look at tools/engine.py before you trust this hunt.")
     print(f"Worn now: {character.item_label({'name': worn.get('name'), 'base': worn.get('typeLine')}) if worn else 'nothing there'}\n{f['note']}")
     if not cards:
-        for r, j, _, cost in sorted(f['rated'], key=lambda x: -total_of(x[1]))[:3]: print(f"  closest: {r['item'].get('name')}, {cost:.0f} Exalted, {j['tried']['damage']:+.1f}% damage, {j['tried']['survival']:+.1f}% survival, loses {', '.join(j['less']) or 'nothing'}")
+        for r, j, _, cost in sorted(f['rated'], key=lambda x: -total_of(x[1]))[:3]: print(f"  closest: {r['item'].get('name')}, {cost:.0f} Exalted, {', '.join(j['facts']) or 'nothing that can be measured'}; loses {', '.join(j['less']) or 'nothing'}")
         return
     show(f)
     for n, k in enumerate(cards, 1):
-        print(f"\n{n}. {k['name']}, {k['base']}, level {k['level']}, {k['price']}" + (f" (about {k['cost']} Exalted)" if k['cost'] else '') + (', CORRUPTED' if k['corrupted'] else '') + f"\n   {k['tried']['damage']:+d}% damage, {k['tried']['survival']:+d}% survival"
+        print(f"\n{n}. {k['name']}, {k['base']}, level {k['level']}, {k['price']}" + (f" (about {k['cost']} Exalted)" if k['cost'] else '') + (', CORRUPTED' if k['corrupted'] else '') + f"\n   {', '.join(k['facts']) or 'nothing that can be measured'}"
               f"\n   gains {', '.join(k['more']) or 'nothing'}; loses {', '.join(k['less']) or 'nothing'}" + (f"; special: {', '.join(k['also'])}" if k['also'] else '') + (f"; NOBODY HAS WEIGHED THIS, judge it yourself: {', '.join(k['unsure'])}" if k['unsure'] else '') + (f"; watch out: {', '.join(k['warn'])}" if k['warn'] else '') + f"\n   {'; '.join(k['mods'])}\n   {k['link']}")
     if any(' short' in w for k in cards for w in k['warn']): print('\n"Short" means: one +5 travel passive for that Attribute first, then it can be worn. Say so.')
     print(f'\nThese are on the page now, numbered the same way. Damage is measured on {engine.read().get("first") or "the first main skill"}. Tell {core.name()} which one you would take and why in one or two lines, with its link. Say so if you disagree with the order. Only the player clicks and buys.')

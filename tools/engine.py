@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import acts, core, pretend  # noqa: E402
+import acts, core, facts, pretend  # noqa: E402
 
 STATS = core.Mine('auto', 'stats.json')
 WANT = dict(life='Life', mana='Mana', es='EnergyShield', ward='Ward', armour='Armour', evasion='Evasion', spirit='Spirit', fire='FireMaximumHitTaken', cold='ColdMaximumHitTaken', lightning='LightningMaximumHitTaken',
@@ -52,7 +52,7 @@ def inside():
 
 
 def run(source, act, tests=(), skills=None, ahead=None):
-    """One run: dict(stats, first, strange, gains, trouble). tests are [key, kind, a, b], see the end of engine.lua. With "wear" a is the item.
+    """One run: dict(stats, first, strange, gains, seen, now, trouble). tests are [key, kind, a, b], see the end of engine.lua. With "wear" a is the item.
 
     act is where the character is, ahead the act that changes are judged for."""
     p, items, plain = core.profile(), [], []
@@ -60,7 +60,7 @@ def run(source, act, tests=(), skills=None, ahead=None):
         if t[1] == 'wear': items.append(t[2]); t = [t[0], 'wear', len(items)]
         plain.append(list(t))
     with open(source, encoding='utf-8-sig') as f: character = f.read()
-    ask = dict(character=character, penalty=acts.penalty(act), ahead=acts.penalty(ahead or act), skills=list(p['build']['main_skills'] if skills is None else skills), fight=list(p['fight']['switches']), want=WANT, tests=plain, items=json.dumps(items) if items else None)
+    ask = dict(character=character, penalty=acts.penalty(act), ahead=acts.penalty(ahead or act), skills=list(p['build']['main_skills'] if skills is None else skills), fight=list(p['fight']['switches']), want=WANT, facts=facts.FACTS, tests=plain, items=json.dumps(items) if items else None)
     try:
         r = subprocess.run([sys.executable.replace('pythonw.exe', 'python.exe'), os.path.abspath(__file__), '--inside'], input=json.dumps(ask).encode(), capture_output=True, timeout=PATIENCE,
                            creationflags=core.HIDDEN | getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0), **({} if core.WINDOWS else dict(preexec_fn=lambda: os.nice(10))))
@@ -68,7 +68,10 @@ def run(source, act, tests=(), skills=None, ahead=None):
     if r.returncode: raise Trouble((r.stderr or r.stdout or b'no answer').decode(errors='replace').strip()[-400:])
     out = json.loads(r.stdout)
     out['gains'] = {k: v for k, v in (out['gains'] or {}).items() if all(math.isfinite(x) for x in v)}
-    out['trouble'], out['left'] = out['trouble'] or {}, out['left'] or {}
+    for k in ('trouble', 'left', 'seen'): out[k] = out[k] or {}  # an empty table of Lua comes out as a list or nothing
+    for s in out['seen'].values():
+        s['moved'] = s['moved'] or {}
+        for k in ('open', 'kind', 'names') if 'line' in s else (): s['line'][k] = s['line'][k] or []
     return out
 
 
@@ -79,7 +82,7 @@ def measure(source, act, tests, skills=None, ahead=None):
     """Many tests, two engines at once when there are enough: about half the wait. The whole answer, gains and trouble put together."""
     parts = [tests[0::2], tests[1::2]] if len(tests) > 30 else [tests]
     with ThreadPoolExecutor(2) as pool: done = list(pool.map(lambda t: run(source, act, t, skills, ahead), parts))
-    return dict(done[0], gains={k: v for d in done for k, v in d['gains'].items()}, **{x: {k: v for d in done for k, v in d[x].items()} for x in ('trouble', 'left')})
+    return dict(done[0], gains={k: v for d in done for k, v in d['gains'].items()}, **{x: {k: v for d in done for k, v in d[x].items()} for x in ('trouble', 'left', 'seen')})
 
 
 def plain_runes(it):
@@ -90,13 +93,13 @@ def plain_runes(it):
 
 def try_on(source, act, items):
     """What each item would do in the place of what is worn now, in percent (life and es as they would be, dressed when it was counted with
-    the quality and runes of the old one, unread: the lines it does not understand and so left out). None where Path of Building cannot tell. The items look like those in an import, with inventoryId set."""
+    the quality and runes of the old one, unread: the lines it does not understand and so left out, seen: what moved, for facts.told). None where Path of Building cannot tell. The items look like those in an import, with inventoryId set."""
     if not items: return []
     r = measure(source, act, [[str(n), 'wear', plain_runes(i)] for n, i in enumerate(items)])
     out = []
     for n in range(len(items)):
         v = r['gains'].get(str(n))
-        out.append(dict(zip(TRIED, percent(v[:-3])), life=int(v[-3]), es=int(v[-2]), dressed=bool(v[-1]), unread=r['left'].get(str(n), [])) if v else None)
+        out.append(dict(zip(TRIED, percent(v[:-3])), life=int(v[-3]), es=int(v[-2]), dressed=bool(v[-1]), unread=r['left'].get(str(n), []), seen=r['seen'].get(str(n))) if v else None)
     return out
 
 
@@ -114,13 +117,13 @@ def work(act, tests=(), again=False, ahead=None):
     """Numbers for the last import, kept in stats.json. A second import while Path of Building counts is caught by the next call."""
     import imports
     source = imports.newest(); p = core.profile()
-    how = [p['fight']['switches'], p['build']['main_skills'], core.pob_version(), ahead, hashlib.md5(json.dumps([[*t[:2], pretend.words(t[2])] if t[1] == 'wear' else list(t) for t in tests]).encode()).hexdigest()]
+    how = [p['fight']['switches'], p['build']['main_skills'], core.pob_version(), ahead, list(facts.FACTS), hashlib.md5(json.dumps([[*t[:2], pretend.words(t[2])] if t[1] == 'wear' else list(t) for t in tests]).encode()).hexdigest()]
     s = fresh(source, act)
     if s and not again and s.get('how') == how: return s
     at, body = os.path.getmtime(source), imports.body(source)
     r = measure(source, act, list(tests), ahead=ahead)
     s = {k: round(v) for k, v in r['stats'].items()}
-    s.update(first=r.get('first'), gains={k: percent(v[:2]) for k, v in r['gains'].items()}, trouble=dict(r['trouble'], **{k: 'Path of Building no longer has this switch, see [fight] in build.toml' for k in r['strange']}))
+    s.update(first=r.get('first'), gains={k: percent(v[:2]) for k, v in r['gains'].items()}, seen=r['seen'], now=r['now'], trouble=dict(r['trouble'], **{k: 'Path of Building no longer has this switch, see [fight] in build.toml' for k in r['strange']}))
     s.update({'import': at, 'act': act, 'body': body, 'how': how})
     core.write_json(STATS, s)
     return s
@@ -134,7 +137,8 @@ def main(argv=None):
     t = time.time(); trouble = now.count_again(a.again); s = read()
     if trouble or not s: raise SystemExit(trouble or 'There are no numbers yet.')
     print(f"Life {s['life']}, Energy Shield {s['es']}, Armour {s['armour']}, Evasion {s['evasion']}. Biggest hit survived: " + ', '.join(f'{k} {s[k]}' for k in ('fire', 'cold', 'lightning', 'chaos', 'physical')) + f". Damage is measured on {s.get('first') or 'no skill, none deals any'} ({time.time() - t:.1f} s)")
-    for k, v in sorted(s.get('gains', {}).items(), key=lambda g: -max(g[1])): print(f'  {k}: {v[0]:+.1f}% damage, {v[1]:+.1f}% survival')
+    for k, v in sorted(s.get('gains', {}).items(), key=lambda g: -max(g[1])):
+        if not k.startswith('line:'): print(f"  {k}: {', '.join(facts.told(v, (s.get('seen') or {}).get(k))) or 'nothing that can be measured'}")
     for k, v in s.get('trouble', {}).items(): print(f'  {k} could not be measured: {v[:160]}')
 
 

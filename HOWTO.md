@@ -74,7 +74,25 @@ the README says what to do, then delete `player/auto/by_hand.json` or wait a day
 
 - `tools/engine.py` runs Path of Building's own code inside the LuaJIT of the Python package `lupa`, without a window. It cannot write files and cannot open the login.
 - **Damage** is the full damage of the first skill in `main_skills` that deals any, minions included. `[fight] switches` are the conditions that are true in the player's fights. `coach.py profile` drafts them from the way the build fights. Percentages hold as a comparison, the totals do not.
-- **Survival** is the biggest hit survived (physical 40%, elements 40%, chaos 20%) times how rarely a hit lands (Evasion, Block, Deflect). Life, Armour, Energy Shield and resistances are inside it.
+- **Survival** is the biggest hit survived (physical 40%, elements 40%, chaos 20%) times how rarely a hit lands (Evasion, Block, Deflect). Life, Armour, Energy Shield and resistances are inside it. This one number only sorts: 10% more of it can be five attacks in a hundred that miss, while no hit survived gets bigger. What the tools and the page tell are facts from `tools/facts.py`, each measured by itself: "evade 30% to 35%", "Cold 62% to 75% (4% wasted)".
+
+### Before you suggest a passive
+
+`coach.py tree --lines "Name" "Name"` takes every stat line on the way to these notables by itself and gives one of four answers:
+
+| It prints | It means |
+|---|---|
+| facts, such as "+6.2% damage" | the line works for this character |
+| DOES NOTHING | Path of Building reads the line, nothing it could change moves, for no skill, and no condition is left open. The words in brackets say what the line is for |
+| only for (a skill) | a skill that is not in `main_skills` has something from it |
+| cannot tell | the line needs something that is switched off ("Surrounded", "per Power Charge"), Path of Building has no number for it, or cannot read it. That is never the same as worthless: judge it yourself and say that you did |
+
+- Say the dead lines and what goes over a cap first, before the player finds them. If much of the way is dead, take another one.
+- Tell facts, not a percent of survival, and say whether it helps the weakest side. `coach.py tree` names that side and has a list for it.
+- Explain what can be misread: "from Equipped Body Armour" is the chest piece, Armour is a stat.
+- When the player objects, measure again before you change the advice.
+- For the road in `plan.json` this happens by itself: `coach.py now` and `NOW.md` say what does nothing on it and what is wasted, and the page shows it under the next passive.
+
 - `coach.py worth` shows what an ordinary roll of every stat brings for each slot. What the engine cannot see (Movement Speed, Mana, slows) comes from a short list in `tools/worth.py`. `[worth]` in `build.toml` overrules both: `"movement speed" = 1.0` means 1% Movement Speed is worth 1%.
 - `coach.py numbers --again` counts from scratch.
 

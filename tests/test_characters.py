@@ -127,7 +127,15 @@ def test_waystone(reports, kind):
 
 @each
 def test_tree_scan(reports, kind):
-    assert 'MOST DAMAGE PER POINT' in reports[kind]['tree'] and 'MOST SURVIVAL PER POINT' in reports[kind]['tree']
+    said = reports[kind]['tree']
+    assert all(x in said for x in ('MOST DAMAGE PER POINT', 'HIT LESS OFTEN', 'the weakest side')) and not re.search(r'\d% survival', said), 'facts, no blended percent'
+
+
+@each
+def test_every_line_on_the_way_gets_an_answer(reports, kind):
+    said = reports[kind]['lines']; rows = re.findall(r'^  - .+?: (.+)$', said, re.M)
+    assert len(rows) >= 4 and not re.search(r'\d% survival', said), said
+    assert all(re.search(r'\d|DOES NOTHING|cannot tell: |only for |yours to choose', r) for r in rows), rows
 
 
 @each

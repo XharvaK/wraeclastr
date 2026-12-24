@@ -115,7 +115,7 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 
 /* the road */
 .pick{margin-top:.75rem}.pick b{display:block;font-size:1.95rem;letter-spacing:.02em;line-height:1.05;color:#e4f4ff;white-space:nowrap}
-.pick p{color:var(--ash);line-height:1.24;font-size:1.2rem;margin-top:.22rem}.pick p.gets{font-size:1.35rem;color:var(--route)}.pick p.gets span{color:var(--gem)}
+.pick p{color:var(--ash);line-height:1.24;font-size:1.2rem;margin-top:.22rem}.pick p.gets{font-size:1.35rem;color:var(--route)}.pick p.gets span{color:var(--gem)}.pick p.idle{color:var(--warn);font-size:1.1rem}
 .then{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:.9rem;row-gap:.12rem;line-height:1.3;margin-top:.7rem;padding-top:.6rem;font-size:1.25rem;background:linear-gradient(90deg,var(--line-hi),transparent) 0 0/100% 1px no-repeat}
 .then span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.then span:nth-child(3n+1){color:var(--route);text-align:center}.then span:nth-child(3n){color:var(--ash);font-size:1.15rem}
 [data-step]{cursor:pointer}[data-step]:hover,[data-step].on{color:var(--route)}
@@ -144,7 +144,7 @@ button.find:hover,button.find:focus-visible{border-color:var(--gold-hi);outline:
 .find .pic{min-height:4.6rem;display:grid;place-items:center}.find .pic img{max-height:6rem;max-width:9rem}
 .find>b{font-family:var(--big);font-size:1.9rem;line-height:1.05;color:var(--c);text-wrap:balance}.find>small{font-size:1.12rem;color:var(--ash)}
 .find .price{font-family:var(--big);font-size:2.2rem;line-height:1.2;color:var(--gold)}
-.find .why{font-size:1.15rem;line-height:1.3;color:var(--gold);letter-spacing:.02em}.find .price{line-height:1.05;margin-top:.15rem}.find .price i{display:block;font-style:normal;font-family:"Sitka Subheading","Sitka Text","Constantia",serif;font-size:1.12rem;line-height:1.3;color:var(--ash)}.find .worth{display:flex;gap:1.6rem;margin-top:.35rem;font-size:1.12rem;line-height:1.15;color:var(--ash)}.find .worth b{display:block;font-family:var(--big);font-size:2rem;font-weight:400;line-height:1.1}
+.find .why{font-size:1.15rem;line-height:1.3;color:var(--gold);letter-spacing:.02em}.find .price{line-height:1.05;margin-top:.15rem}.find .price i{display:block;font-style:normal;font-family:"Sitka Subheading","Sitka Text","Constantia",serif;font-size:1.12rem;line-height:1.3;color:var(--ash)}.find .worth{display:grid;gap:.1rem;margin-top:.3rem;font-size:1.12rem;line-height:1.15;color:var(--ash)}.find .worth b{font-family:var(--big);font-size:1.55rem;font-weight:400;line-height:1.1;margin-right:.4rem;white-space:nowrap}
 .find.rated .pic{min-height:3.4rem}.find.rated .pic img{max-height:3.8rem}.find.rated .minis{margin:.45rem 0 .3rem}
 .minis{display:flex;justify-content:center;gap:.75rem;margin:.6rem 0 .5rem}.mini b{display:block;font-family:var(--big);font-size:1.6rem;line-height:1.1;margin-top:.15rem}.mini.short b{color:var(--warn)}
 .mini em{font-style:normal;font-size:1.25rem;line-height:1.1;color:var(--ash)}.mini em.same{font-size:1rem}
@@ -277,7 +277,7 @@ function board(){
   panel('board',bar(cap(b.title),(b.note||'Click one to open it in your browser')+(sold?`. ${sold} already sold`:''))+`<div id="finds" class="${open.length<3?'few':''}" style="--n:${open.length}">
     <div class="find worn" style="--c:var(${RARITY[w?.rarity]||'--bone'})">${w?`${top(w)}<small>You wear this now</small>${orbs(b.before)}${w.has.map(x=>`<p>${esc(x)}</p>`).join('')}`:'<small>Nothing there now</small>'}</div>
     ${open.map(k=>{const watch=k.warn.filter(x=>!/^carries|drops under/.test(x));if(k.corrupted)watch.push('corrupted, so it stays as it is');
-      return`<button class="find${k.tried?' rated':''}" data-post="/open/${k.n}" style="--c:var(${RARITY[k.rarity]||'--bone'})">${k.why?`<span class="why">${esc(k.why)}</span>`:''}${top(k)}<span class="price">${esc(k.price)}${k.cost?`<i>${k.cost} Exalted</i>`:''}</span>${k.tried?`<p class="worth">${[[k.tried.survival,'survival'],[k.tried.damage,'damage']].filter(x=>x[0]).map(([n,w])=>`<span><b class="${n>0?'up':'down'}">${n>0?'+':'&minus;'}${Math.abs(n)}%</b>${w}</span>`).join('')}</p>`:''}${orbs(k.after)}
+      return`<button class="find${k.tried?' rated':''}" data-post="/open/${k.n}" style="--c:var(${RARITY[k.rarity]||'--bone'})">${k.why?`<span class="why">${esc(k.why)}</span>`:''}${top(k)}<span class="price">${esc(k.price)}${k.cost?`<i>${k.cost} Exalted</i>`:''}</span>${k.facts?.length?`<p class="worth">${k.facts.filter(x=>!/^(Fire|Cold|Lightning|Chaos) -?\d/.test(x)).slice(0,3).map(fact).map(([n,w,up])=>`<span><b class="${up?'up':'down'}">${esc(n)}</b>${esc(w)}</span>`).join('')}</p>`:''}${orbs(k.after)}
       ${(k.more||k.gain).length?`<p class="up">Gain ${list(k.more||k.gain)}</p>`:''}${k.also?.length?`<p class="also">${list(k.also)}</p>`:''}${(k.less||k.lose).length?`<p class="down">Lose ${list(k.less||k.lose)}</p>`:''}
       ${watch.length?`<span class="watch">${esc(cap(watch.join(', ')))}</span>`:''}</button>`}).join('')}</div>`);
 }
@@ -390,7 +390,7 @@ function paint(){
   const lv=r=>r.level<=c.level?(S.act<7?'this act':'now'):r.level>100?'after 100':'level '+r.level;
   const road=S.routes.length>2,later=road?S.routes.slice(1):[],rows=Math.min(later.length,big?6:3);
   panel('next',`<h2 class="head">${road?'Your road':S.routes[0]?.suggested?'Worth your next points':S.routes.length>1?'Next passive, your pick':'Next passive'}${S.routes[0]?`<span>${lv(S.routes[0])}</span>`:''}</h2>`+(S.routes.slice(0,road?1:2).map(r=>
-    `<div class="pick"><b class="caps">${esc(r.target)}</b><p class="gets">${plural(r.points,'point')}${r.gain?`, <span>${esc(r.gain)}</span>`:''}</p><p>${esc(r.gain?r.where[0]?.toUpperCase()+r.where.slice(1):r.why||r.where)}</p></div>`).join('')
+    `<div class="pick"><b class="caps">${esc(r.target)}</b><p class="gets">${plural(r.points,'point')}${r.gain?`, <span>${esc(r.gain.split(', ').slice(0,2).join(', '))}</span>`:''}</p><p>${esc(r.gain?r.where[0]?.toUpperCase()+r.where.slice(1):r.why||r.where)}</p>${r.dead?.length||r.waste?.length?`<p class="idle">${esc([r.dead?.length&&'Does nothing for you: '+r.dead[0]+(r.dead.length>1?` and ${r.dead.length-1} more`:''),r.waste?.length&&'Over the cap: '+r.waste.join(', ')].filter(Boolean).join('. '))}</p>`:''}</div>`).join('')
     ||'<p style="margin-top:.8rem;font-size:1.4rem">No target set. Ask your coach what to take next.</p>')
     +(road?'<div class="then">'+later.slice(0,rows).map(r=>`<span>${r.points}</span><span class="${step===S.routes.indexOf(r)?'on':''}" data-step="${S.routes.indexOf(r)}">${esc(r.target)}</span><span>${lv(r)}</span>`).join('')+'</div>':''));
   const act=S.act===7?'':`Act ${S.act}`,sp=S.spirit,arrow=(n,l,s)=>S.act===7||S.session?'':`<button data-act="${n}" aria-label="${l}">${s}</button>`,w=weakest();
@@ -409,12 +409,18 @@ function paint(){
 /* To do. Out in the world the left side is what to pick up, in town it is what can be done right there. The order is what each line
    does for the character, measured with Path of Building. What is broken stands first, what was just solved gets a tick for ten minutes. */
 const ART={ascend:()=>paint_('Ascend'),resist:j=>paint_(j.key.split(':')[1])}; /* what has no picture of its own */
+/* "+9% damage", "evade 30% to 35%" and "3% bigger hits survived" as [number, words, is it good] */
+function fact(s){
+  let m=/^([+-]\d\S*) (.+)$/.exec(s);if(m)return[m[1].replace('-','\u2212'),m[2],m[1][0]==='+'];
+  m=/^(\d+%) (bigger|smaller) (.+?)(?: survived)?$/.exec(s);if(m)return[m[1],m[2]+' '+m[3],m[2]==='bigger'];
+  m=/^(.+?) (-?\d+%) to (-?\d+%)(.*)$/.exec(s);return m?[m[2]+' to '+m[3],m[1]+m[4],parseInt(m[3])>=parseInt(m[2])]:['',s,true];
+}
 let gone=null;
 function todo(){
   const now=Date.now(),all=S.jobs.slice(),map=inGame()&&!S.session.here.town;
   if(gone&&now<gone.until&&!all.some(j=>j.key===gone.job.key))all.unshift({...gone.job,kind:'away',b:'Put away for 12 hours. Click to keep it.',gain:''});
-  const row=j=>{const g=/^(\S+(?: 1%)?) (\w+)$/.exec(j.gain||''),find=j.hunt&&S.market&&!map&&inGame()&&j.kind==='next';
-    return`<li class="${j.kind}" data-key="${esc(j.key)}"${j.kind==='done'?'':' role="button" title="Not now"'}><span class="slot">${j.kind==='done'?'&#10003;':img(j.icon)||(ART[j.key.split(':')[0]]?.(j)||'<u></u>')}</span><p>${esc(j.a)}${j.b?`<small>${esc(j.b).replace(/(\d%?) (?=[A-Z])/g,'$1&nbsp;')}</small>`:''}</p>${find?`<button class="act" data-post="/hunt/${encodeURIComponent(j.key)}">Find one</button>`:g?`<em>${esc(g[1])}<small> ${g[2]}</small></em>`:'<span></span>'}</li>`};
+  const row=j=>{const g=j.gain&&!/this skill$/.test(j.gain)&&fact(j.gain),find=j.hunt&&S.market&&!map&&inGame()&&j.kind==='next';
+    return`<li class="${j.kind}" data-key="${esc(j.key)}"${j.kind==='done'?'':' role="button" title="Not now"'}><span class="slot">${j.kind==='done'?'&#10003;':img(j.icon)||(ART[j.key.split(':')[0]]?.(j)||'<u></u>')}</span><p>${esc(j.a)}${j.b?`<small>${esc(j.b).replace(/(\d%?) (?=[A-Z])/g,'$1&nbsp;')}</small>`:''}</p>${find?`<button class="act" data-post="/hunt/${encodeURIComponent(j.key)}">Find one</button>`:g?`<em>${esc(g[0])}<small> ${esc(g[1])}</small></em>`:'<span></span>'}</li>`};
   const urgent=all.filter(j=>j.kind==='done'&&now/1000-j.at<600).slice(-1).concat(all.filter(j=>j.kind==='fix'||j.kind==='away')),rest=all.filter(j=>j.kind==='next'||j.kind==='goal');
   const buy=j=>j.hunt&&S.market&&!map&&inGame(),doing=rest.filter(j=>j.where!=='look'||buy(j)),finding=rest.filter(j=>j.where==='look'&&!buy(j)) /* in town a hunt is one click away */,room=big?3:4;
   const part=(title,list,none)=>!list.length&&!none?'':`<section><h2 class="head">${title}</h2>${list.length?`<ul class="${Math.max(urgent.length+doing.length,finding.length)>3?'many':''}">${list.slice(0,room).map(row).join('')}</ul>`:`<p class="none">${none}</p>`}</section>`;
