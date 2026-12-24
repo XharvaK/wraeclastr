@@ -1,6 +1,6 @@
 # HOWTO.md: how the tools work
 
-Read the part you need, when you need it. The rules for a coach are in `AGENTS.md`. Every command is `py -3 coach.py ...` in Windows and
+Read the part you need, when you need it. The rules for a coach are in `AGENTS.md`, the long version is `docs/COACHING.md`. Every command is `py -3 coach.py ...` in Windows and
 `python3 coach.py ...` in Linux, and every one knows `--help`.
 
 `player/` holds the player, `player/characters/<name>/` one character. Where a file is named without a folder (`plan.json`, `hunt.json`, `build.toml`), the one of the character that is played now is meant.

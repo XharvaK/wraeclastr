@@ -20,7 +20,7 @@ Everything of that kind is in two small files that setup writes and you can read
 6. **The campaign counts as much as the endgame.** Every tool asks "which act?" first.
 7. **1.0 and later, never Early Access.** The old data is wrong in too many places, also when it would fill a gap after a patch.
 
-8. **The engine decides, the model talks.** Any assistant has to coach well, also a small and quick one. Whenever a coach has to add up, compare,
+8. **The engine decides, the model talks.** The rules for the coach are one page (`AGENTS.md`), the long version is for looking things up (`docs/COACHING.md`). Any assistant has to coach well, also a small and quick one. Whenever a coach has to add up, compare,
    remember a trap or judge whether two things go together, a piece of Wraeclastr is missing, and that piece is what gets built. What a tool prints says the
    verdict, the numbers behind it, the catch, and what it took for granted.
 

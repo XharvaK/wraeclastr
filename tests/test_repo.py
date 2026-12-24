@@ -44,6 +44,14 @@ def test_the_oldest_python_can_read_every_file():
 def test_the_three_rule_files_are_one(): assert read('AGENTS.md') == read('CLAUDE.md') == read('GEMINI.md')
 
 
+def test_the_rules_stay_one_page():
+    """A small model follows one page. What is longer belongs in docs/COACHING.md, whose section numbers other texts point to."""
+    assert len(read('AGENTS.md').split()) < 1200
+    for f in FILES:
+        if f.endswith(('.md', '.py')):
+            for n in re.findall(r'COACHING\.md`?, section (\d+)', read(f)): assert f'\n## {n}. ' in read('docs/COACHING.md'), f'{f}: section {n}'
+
+
 def test_the_line_ggg_asks_for(): assert "This product isn't affiliated with or endorsed by Grinding Gear Games in any way." in read('README.md')
 
 

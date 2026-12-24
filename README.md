@@ -65,7 +65,7 @@ The whole story, with everything that leaves your PC: [docs/SAFETY.md](docs/SAFE
 
 **Something is wrong.** Tell your coach, it can look. Or see [the list of hiccups](HOWTO.md#10-when-something-is-wrong).
 
-**I want to know more.** `py -3 coach.py` lists every command. [HOWTO.md](HOWTO.md) explains the tools, [docs/DESIGN.md](docs/DESIGN.md) how it is built, [AGENTS.md](AGENTS.md) how the coach behaves. Change them as you like.
+**I want to know more.** `py -3 coach.py` lists every command. [HOWTO.md](HOWTO.md) explains the tools, [docs/DESIGN.md](docs/DESIGN.md) how it is built, [AGENTS.md](AGENTS.md) how the coach behaves, on one page. Change them as you like.
 
 ## Thanks
 
