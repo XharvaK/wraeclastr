@@ -276,6 +276,13 @@ def test_a_weapon_is_not_searched_by_damage_a_second_alone(m, monkeypatch):
     assert len(found) == 39, 'a build that does not live from critical hits still gets them'
 
 
+def test_every_weapon_in_the_game_has_a_name_here(m):
+    """An update of Path of Building called quarterstaves Quarterstaff, no longer Staff with the subtype Warstaff. The hunt then said that none can have damage (Dec 26, 2026)."""
+    known = {b['name']: m.gear.weapon_type(b) for b in m.gear.bases().values() if b.get('weapon') and not b['hidden'] and b['type'] != 'Fishing Rod'}
+    assert [n for n, kind in known.items() if not kind] == [] and known['Sinister Quarterstaff'] == 'Quarterstaff'
+    assert m.market.where('physical dps', 'weapon.warstaff') == ('printed', 'pdps')
+
+
 def test_an_ordinary_roll_is_never_the_best_there_is(m):
     """At level 85 every line had its top tier, and "an ordinary good one" was a staff for 15 Divine."""
     base = m.gear.bases()['Sinister Quarterstaff']; rolls = {t: r for t, _, _, r in m.gear.rolls(base, 90)}

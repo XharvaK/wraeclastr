@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core, reference, tables  # noqa: E402
 
 # weapon type as players say it: (type and subtype in the database, category on the trade site, two hands)
-WEAPONS = {'Quarterstaff': ('Staff', 'Warstaff', 'weapon.warstaff', True), 'Staff': ('Staff', None, 'weapon.staff', True), 'Wand': ('Wand', None, 'weapon.wand', False), 'Sceptre': ('Sceptre', None, 'weapon.sceptre', False),
+WEAPONS = {'Quarterstaff': ('Quarterstaff', None, 'weapon.warstaff', True), 'Staff': ('Staff', None, 'weapon.staff', True), 'Wand': ('Wand', None, 'weapon.wand', False), 'Sceptre': ('Sceptre', None, 'weapon.sceptre', False),
            'Bow': ('Bow', None, 'weapon.bow', True), 'Crossbow': ('Crossbow', None, 'weapon.crossbow', True), 'Spear': ('Spear', None, 'weapon.spear', False), 'Talisman': ('Talisman', None, 'weapon.talisman', True),
            'One Hand Mace': ('One Hand Mace', None, 'weapon.onemace', False), 'Two Hand Mace': ('Two Hand Mace', None, 'weapon.twomace', True), 'One Hand Axe': ('One Hand Axe', None, 'weapon.oneaxe', False), 'Two Hand Axe': ('Two Hand Axe', None, 'weapon.twoaxe', True),
            'One Hand Sword': ('One Hand Sword', None, 'weapon.onesword', False), 'Two Hand Sword': ('Two Hand Sword', None, 'weapon.twosword', True), 'Flail': ('Flail', None, 'weapon.flail', False), 'Claw': ('Claw', None, 'weapon.claw', False),
