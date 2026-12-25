@@ -181,10 +181,10 @@ and what the filter does not know. Every step from 2 up has a beam and a sound. 
 
 ## 7b. What is in the bag
 
-`coach.py bag --pictures` gets the pictures of the items once (about 640, 3 MB, from poe.ninja), `coach.py bag --key Home` names the key. Then, with the page open: open the bag in the game, press the key, and the page lists what stacks and has a price, best first. The card goes after a minute.
+`coach.py bag --pictures` gets the pictures of the items once (about 640, 3 MB, from poe.ninja), `coach.py bag --key Home` names the key. Then, with the page open: open the bag in the game, press the key, and the page shows what stacks and has a price: large what is worth a Chaos Orb or more, then the small change. The card goes after a minute.
 
 - One press, one look at the screen. GGG's rules allow that and no more, so it never looks by itself. The key belongs to it only while the game is in front. The picture stays on this PC (`player/characters/<name>/auto/bag.png`, only the last one).
-- Gear, waystones and uniques are not priced: their modifiers only show with the pointer on them. The last line says how many squares hold something like that. Uncut gems of all levels share one picture, so they count as the cheapest one, with "at least" in front.
+- Gear, waystones and uniques are not priced: their modifiers only show with the pointer on them. The last line shows the squares with something like that. Uncut gems of all levels share one picture, so they count as the cheapest one, with a plus: 12+ Exalted.
 - The place of the bag is measured in the layout for a gamepad at 2560 x 1440 and taken to scale for other sizes. The layout for a mouse is not measured yet. Windows only.
 
 ## 8. Lookups

@@ -144,7 +144,9 @@ def said(plan):
 def board(plan, gear):
     """What takes the place of the tree on the page: market finds or a short list from the coach. None shows the tree."""
     closed, m, b = read_json(CLOSED, []), read_json(MARKET, {}), read_json(BAG, {})
-    if b.get('lines') and b['id'] not in closed and time.time() - b['at'] < 60: return dict(kind='focus', id=b['id'], title=b['title'], lines=b['lines'][:7], quiet=True)  # the player asked for it this moment
+    if b.get('lines') and b['id'] not in closed and time.time() - b['at'] < 60:
+        if b.get('things'): return dict(kind='bag', quiet=True, **{k: b.get(k) for k in ('id', 'total', 'old', 'things', 'other', 'strange')})
+        return dict(kind='focus', id=b['id'], title=b['title'], lines=b['lines'][:7], quiet=True)  # the player asked for it this moment
     cards, names = m.get('cards') or [], {g['name'] for g in gear}
     # The trade is over once one of the three is worn, or anything else than what they were compared with.
     over = any(k['name'] in names for k in cards) or bool(m.get('worn')) and m['worn'] not in {character.item_label(g) if g['name'] != g['base'] else g['base'] for g in gear}

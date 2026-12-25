@@ -54,6 +54,14 @@ def test_the_best_comes_first(pictures):
     assert b['title'] == 'In your bag: 2.1 Divine' and b['lines'] == ['1 x Perfect Orb of Tests: 2.0 Divine', '6 x Rune of Proof: 15 Exalted', '4 x Orb of Tests: 4.0 Exalted']
 
 
+def test_the_page_gets_pictures_and_what_has_no_price(pictures, monkeypatch):
+    other, round_ = Image.effect_noise((108, 108), 90).convert('RGBA'), Image.new('L', (108, 108)); ImageDraw.Draw(round_).ellipse((14, 14, 94, 94), fill=255); other.putalpha(round_)
+    odd = []; bag.show(bag.read(screen({**pictures, 'x': other}, {(0, 0): ('a', 4, 0), (0, 1): ('a', 1, 3), (0, 2): ('x', 0, 0)}), odd), odd); b = now.board({}, [])
+    assert b['kind'] == 'bag' and b['total'] == '2.0 Divine' and [(t['name'], t['big'], t['icon']) for t in b['things']] == [('Perfect Orb of Tests', True, 'a.png'), ('Orb of Tests', False, 'a.png')]
+    assert b['other'] == 1 and len(b['strange']) == 1 and b['strange'][0].startswith('data:image/webp;base64,')
+    core.write_json(now.BAG, {**core.read_json(now.BAG, {}), 'at': time.time() - 61}); assert (now.board({}, []) or {}).get('kind') != 'bag', 'gone after a minute'
+
+
 def test_no_bag_on_the_screen(pictures):
     assert bag.cells(screen(pictures, {}, grid=False)) == [] and bag.read(screen(pictures, {(0, 0): ('a', 4, 0)}, grid=False)) == []
     bag.show([]); assert 'Is the bag open?' in core.read_json(now.BAG, {})['lines'][0]

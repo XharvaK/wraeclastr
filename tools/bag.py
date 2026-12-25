@@ -227,19 +227,26 @@ def filled(cell):
     return sum(blue(cell.getpixel((round(w * x), round(h * y)))) for x, y in ((.94, .05), (.94, .5), (.94, .94), (.5, .96), (.06, .94), (.05, .5), (.5, .04))) >= 2
 
 
-def read(im):
+def small(cell):
+    """The cell as a picture that fits into the page's data."""
+    import base64, io
+    out = io.BytesIO(); cell.resize((72, 72)).save(out, 'WEBP', quality=80); return 'data:image/webp;base64,' + base64.b64encode(out.getvalue()).decode()
+
+
+def read(im, strange=None):
     """[(name, how many, is it certain)] of everything in the bag that has a price, the same things put together, and ('', cells, True) for those with
-    something else in them. The picture stays until the next one."""
+    something else in them: into the list strange go pictures of the first eight. The screen's picture stays until the next one."""
     os.makedirs(os.path.dirname(os.fspath(LAST)), exist_ok=True); im.save(os.fspath(LAST))
     got = {}
     for _, _, cell in cells(im):
         if filled(cell):
             found = look(cell) or ('', 1, True)
+            if not found[0] and strange is not None and len(strange) < 8: strange.append(small(cell))
             n, sure = got.get(found[0], (0, True)); got[found[0]] = n + found[1], sure and found[2]
     return [(name, n, sure) for name, (n, sure) in got.items()]
 
 
-def say(title, lines): core.write_json(now.BAG, dict(id=f'bag:{time.time():.2f}', at=time.time(), title=title, lines=lines))
+def say(title, lines, **more): core.write_json(now.BAG, dict(dict(id=f'bag:{time.time():.2f}', at=time.time(), title=title, lines=lines), **more))
 
 
 def money(ex, divine):
@@ -247,8 +254,8 @@ def money(ex, divine):
     return f'{ex:.0f} Exalted' if ex >= 10 else f'{ex:.1f} Exalted'
 
 
-def show(found):
-    """The card on the page, best first."""
+def show(found, strange=()):
+    """The card on the page, best first. What is worth a Chaos Orb or more gets a large picture there. strange: small pictures of what has no price."""
     p = prices.load(); rows = sorted(((p['stack'][name][0] * n, name, n, sure) for name, n, sure in found if name in p['stack']), reverse=True)
     if not known()['files']: return say('No pictures yet', ['Ask your coach to get the pictures of the items.'])
     other = sum(n for name, n, _ in found if name not in p['stack']); rest = [f"{'One square' if other == 1 else f'{other} squares'} with something I have no price for"] if other else []
@@ -256,7 +263,10 @@ def show(found):
     line = lambda r: f"{r[2]} x {r[1]}: {'' if r[3] else 'at least '}{money(r[0], p['divine'])}"
     room = 7 - len(rest); more = rows[room - 1:] if len(rows) > room else []
     old = '' if time.time() - p['at'] < 86400 else ', by old prices'
-    say(f"In your bag: {money(sum(r[0] for r in rows), p['divine'])}{old}", [line(r) for r in rows[:len(rows) - len(more)]] + ([f"{len(more)} more kinds, together {money(sum(r[0] for r in more), p['divine'])}"] if more else []) + rest)
+    chaos = (p['stack'].get('Chaos Orb') or [10])[0]; files = core.read_json(INDEX, {})
+    things = [dict(name=r[1], n=r[2], price=money(r[0], p['divine']), worth=round(r[0], 2), sure=r[3], icon=files.get(r[1]), big=r[0] >= chaos) for r in rows]
+    say(f"In your bag: {money(sum(r[0] for r in rows), p['divine'])}{old}", [line(r) for r in rows[:len(rows) - len(more)]] + ([f"{len(more)} more kinds, together {money(sum(r[0] for r in more), p['divine'])}"] if more else []) + rest,
+        total=money(sum(r[0] for r in rows), p['divine']), old=bool(old), things=things, other=other, strange=list(strange))
 
 
 def main(argv=None):
@@ -269,7 +279,7 @@ def main(argv=None):
         print(f'{a.key} shows what is in the bag, while the game is in front and the page is open.' if core.settings()['bag']['key'] else 'The key is off.')
     if a.picture:
         from PIL import Image
-        show(read(Image.open(a.picture).convert('RGB'))); b = core.read_json(now.BAG, {}); print('\n'.join([b['title'], *b['lines']]))
+        odd = []; show(read(Image.open(a.picture).convert('RGB'), odd), odd); b = core.read_json(now.BAG, {}); print('\n'.join([b['title'], *b['lines']]))
     if not (a.pictures or a.key is not None or a.picture): ap.print_help()
 
 

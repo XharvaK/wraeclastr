@@ -158,6 +158,24 @@ button.find:hover,button.find:focus-visible{border-color:var(--gold-hi)}
 .mini em{font-style:normal;font-size:1.25rem;line-height:1.1;color:var(--ash)}.mini em.same{font-size:1rem}
 .find .also{color:var(--gold)}.find .up{color:var(--gem)}.find .down{color:var(--warn)}.find p{text-wrap:balance}
 .find .watch{flex:none;margin-top:auto;padding-top:.45rem;align-self:stretch;border-top:1px solid var(--line);color:var(--warn);font-size:1.25rem;line-height:1.2;text-wrap:balance}
+/* the bag: what is worth picking up gets a large picture, small change a line, and what has no price is shown as it lies there */
+#bag{flex:1;min-height:0;display:flex;flex-direction:column;gap:.75rem;padding-top:.2rem}
+.bar .total{font-family:var(--big);font-size:2.5rem;line-height:1;white-space:nowrap}
+#page:has(#bag) #say.coach{display:none}
+#prizes{flex:1 1 0;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.8rem}
+.prize{min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;padding:.7rem .7rem .8rem;text-align:center;border:1px solid color-mix(in srgb,var(--gold),transparent 62%);border-radius:.25rem;background:radial-gradient(90% 90% at 50% 40%,color-mix(in srgb,var(--gold),transparent 80%),transparent),linear-gradient(#18212f,#0a0e15)}
+.prize .pic{flex:1 1 0;min-height:0;width:100%}.prize img{display:block;width:100%;height:100%;object-fit:contain}
+.prize p{flex:0 0 auto;max-width:100%;min-width:0}.prize b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:1.25rem;line-height:1.14;text-wrap:balance}
+.prize strong{display:block;font-family:var(--big);font-weight:400;font-size:2rem;line-height:1.1;color:var(--gold-hi);white-space:nowrap}
+/* one or two: the picture beside the name, as large as the panel lets it be */
+#prizes:has(>:nth-child(4)) .prize{padding-inline:.4rem}#prizes:has(>:nth-child(4)) strong{font-size:1.8rem}#prizes:has(>:nth-child(4)) b{font-size:1.16rem}
+#prizes.few .prize{flex-direction:row;gap:1.1rem;text-align:left;background:radial-gradient(60% 100% at 25% 50%,color-mix(in srgb,var(--gold),transparent 78%),transparent),linear-gradient(#18212f,#0a0e15)}#prizes.few .pic{flex:0 0 auto;width:8rem;height:min(100%,8rem)}#prizes.few p{flex:0 1 auto}#prizes.few b{font-size:1.55rem}#prizes.few strong{font-size:2.3rem}
+#prizes.plain .prize{border-color:var(--line-hi);background:linear-gradient(#18212f,#0a0e15)}#prizes.plain strong{color:var(--bone)}
+.times{color:var(--gold);white-space:nowrap}
+#change{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem 1.1rem}
+.coin{min-width:0;height:2.9rem;display:grid;grid-template-columns:2.8rem minmax(0,1fr);gap:0 .65rem;align-items:center}.coin .pic{height:2.8rem}.coin img{width:2.8rem;height:2.8rem;object-fit:contain}
+.coin p{min-width:0;line-height:1.12}.coin b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1.06rem;color:var(--ash)}.coin .pic{position:relative}.coin u{position:absolute;left:-.25rem;top:-.35rem;text-decoration:none;font-size:1.15rem;line-height:1;color:#fff;text-shadow:0 0 .2rem #000,0 0 .2rem #000,0 0 .3rem #000}.coin i{font-style:normal;font-size:1.3rem}
+#odd{flex:none;display:flex;align-items:center;gap:.4rem;height:2.1rem;color:var(--ash);font-size:1.15rem;white-space:nowrap}#odd span:first-child{margin-right:auto}#odd img{width:2.1rem;height:2.1rem;border-radius:.15rem}
 /* one step at a time */
 #one{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 2rem;align-items:center;padding:0 .6rem 0 .2rem}#one b{display:block;font-family:var(--big);font-size:2.35rem;line-height:1.14;text-wrap:balance}#one p{font-size:1.45rem;line-height:1.28;color:var(--ash);margin-top:.6rem;text-wrap:pretty}
 #one nav{display:grid;gap:.8rem;justify-items:center}#one nav button{font-size:1.4rem;color:var(--ash)}#one nav .act{font-size:1.7rem;padding:.5rem 2.2rem .6rem;color:var(--gold-hi)}
@@ -197,6 +215,7 @@ button.find:hover,button.find:focus-visible{border-color:var(--gold-hi)}
   #page>#plan,#page.big>#plan,#page.shop>#plan{height:auto;flex:none;grid-template-columns:minmax(0,1fr)}#next{grid-area:auto;padding:1rem}#left,#left.board{grid-area:auto;padding:0;height:62vw}#left.board{height:auto}#left.board::before{display:none}#lines{font-size:1.4rem}#steps,#orbs{container-type:normal}
   #view{mask:none}#page>#work,#page.big>#work{height:auto;flex:none;grid-template-columns:minmax(0,1fr)}#todo,#todo.wide{grid-template-columns:minmax(0,1fr);gap:1rem}#todo .art{inset:.42rem}
   #finds{flex:none;grid-template-columns:minmax(0,1fr)}.find{overflow:visible}
+  #bag,#prizes{flex:none}#prizes{grid-auto-flow:row;grid-template-columns:minmax(0,1fr)}#prizes .prize,#prizes.few .prize{flex-direction:row;justify-content:flex-start;gap:1rem;text-align:left}#prizes .pic,#prizes.few .pic{flex:none;width:5rem;height:5rem}#prizes .prize p{flex:0 1 auto}#prizes .prize strong{font-size:2.1rem}#prizes .prize b{font-size:1.3rem}#change{grid-template-columns:minmax(0,1fr)}#odd{flex-wrap:wrap;height:auto}
   .act,#help,#zoom,.bar button,#one nav button,#orbs h2 button,#state button{min-width:44px;min-height:44px}.act,.bar button,#one nav button{padding-inline:1rem}#help{border-color:transparent;font-size:1.7rem}.then{row-gap:.7rem}#one{grid-template-columns:minmax(0,1fr)}#say{grid-template-columns:minmax(0,1fr)}#say p,#say p:has(~nav),#say.dead p{white-space:normal}
   #news{min-width:0;width:94vw}#tour section{padding:.8rem 1.2rem}#tour .hello{padding:1rem 1.4rem}#tour .hello h2{font-size:2rem}}
 @media (prefers-reduced-motion:reduce){*,::before,::after{transition:none!important}}
@@ -288,6 +307,14 @@ function board(){
   const b=S.board;$('left').className=b?'board':'';if(!b)return;
   const bar=(title,note)=>`<div class="bar"><h2>${esc(title)}</h2><p>${esc(note)}</p><button data-post="/close">Close</button></div>`;
   if(b.kind==='focus'){panel('board',bar(b.title,'')+`<div id="steps"><ol id="lines" style="--n:${b.lines.reduce((n,l)=>n+Math.ceil(l.length/62),0)}">${b.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ol></div>`);return}
+  if(b.kind==='bag'){
+    const pic=(t,badge)=>`<span class="pic">${/^[0-9a-f]+\.webp$/.test(t.icon||'')?`<img src="bag/${t.icon}" alt="" onerror="this.remove()">`:''}${badge&&t.n>1?`<u>${num(t.n)}</u>`:''}</span>`,name=t=>`<b>${t.n>1?`<span class="times">${num(t.n)} x</span> `:''}${esc(t.name)}</b>`,price=t=>esc(t.sure?t.price:t.price.replace(' ','+ ')); /* 12+ Exalted: at least that */
+    const rich=b.things.filter(t=>t.big),top=(rich.length?rich:b.things).slice(0,rich.length?4:3),rest=b.things.slice(top.length),few=rest.slice(0,3),more=rest.slice(3),sum=more.reduce((a,t)=>a+t.worth,0),odd=b.strange.filter(u=>/^data:image\/webp;base64,[\w+\/=]+$/.test(u)).slice(0,6);
+    const foot=[more.length?`${more.length} more kind${more.length>1?'s':''}, ${more.length>1?'together ':''}${sum<10?sum.toFixed(1):num(Math.round(sum))} Exalted`:'',b.other?`${b.other} without a price`:''];
+    panel('board',`<div class="bar"><h2>In your bag</h2><b class="total leaf">${esc(b.total)}</b><p>${b.old?'by old prices':''}</p><button data-post="/close">Close</button></div><div id="bag">
+      <div id="prizes" class="${rich.length?'':'plain'}${top.length<3?' few':''}">${top.map(t=>`<div class="prize">${pic(t)}<p>${name(t)}<strong>${price(t)}</strong></p></div>`).join('')}</div>
+      ${few.length?`<div id="change">${few.map(t=>`<div class="coin">${pic(t,true)}<p><b>${esc(t.name)}</b><i>${price(t)}</i></p></div>`).join('')}</div>`:''}
+      ${foot.some(Boolean)?`<div id="odd"><span>${foot[0]}</span>${foot[1]?`<span>${foot[1]}</span>${odd.map(u=>`<img src="${u}" alt="">`).join('')}`:''}</div>`:''}</div>`);return}
   if(b.kind==='step'){panel('board',bar(b.title,`Step ${b.n} of ${b.of}`)+`<div id="one"><div><b>${esc(b.do)}</b>${b.how?`<p>${esc(b.how)}</p>`:''}</div><nav><button class="act" data-post="/step/${b.n}">Done</button>${b.n>1?`<button data-post="/step/${b.n-2}">Back</button>`:''}</nav></div>`);return}
   const cap=x=>x[0].toUpperCase()+x.slice(1);
   const open=b.cards.map((k,n)=>({...k,n:n+1})).filter(k=>k.state==='open'),sold=b.cards.length-open.length;

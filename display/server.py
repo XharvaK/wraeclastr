@@ -69,7 +69,7 @@ def state():
     with lock:
         cache['last_ask'] = time.time()
         snaps, a = imports.snapshots(), sync.status(); mine = hidden.others(engine.pid)
-        stamp = (mtime(core.answers()), mtime(core.PLAN) + mtime(core.PROFILE) + mtime(core.SETTINGS), mtime(now.MARKET) + mtime(now.MAPCARD) + mtime(now.BAG), mtime(now.CLOSED) + mtime(now.AWAY) + mtime(engine_.STATS) + mtime(card.FILE), snaps[-1] if snaps else '',
+        stamp = (mtime(core.answers()), mtime(core.PLAN) + mtime(core.PROFILE) + mtime(core.SETTINGS), mtime(now.MARKET) + mtime(now.MAPCARD) + mtime(now.BAG) + (time.time() - mtime(now.BAG) < 60), mtime(now.CLOSED) + mtime(now.AWAY) + mtime(engine_.STATS) + mtime(card.FILE), snaps[-1] if snaps else '',
                  a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER) + mtime(now.PATCH), mtime(WELCOME) + mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.OWN) + mtime(farm.STATE) + mtime(prices.FILE))
         if stamp != cache['stamp']:
             s = now.refresh()
@@ -149,8 +149,8 @@ def update_filter():
 
 def look_into_the_bag(window):
     try:
-        found = bag.read(pc.picture_of(window)); bag.show(found)
-        if found and time.time() - prices.load()['at'] > 6 * 3600: prices.fetch(); bag.show(found)
+        odd = []; found = bag.read(pc.picture_of(window), odd); bag.show(found, odd)
+        if found and time.time() - prices.load()['at'] > 6 * 3600: prices.fetch(); bag.show(found, odd)
     except Exception as e: log(f'bag: {type(e).__name__}: {e}'); bag.say('That did not work', ['The picture of the bag could not be read. Tell your coach.'])
 
 
@@ -246,6 +246,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, state())
             if path in TREE:
                 with open(os.path.join(core.TREE_ART, path[5:]), 'rb') as f: return self.reply(200, f.read(), TREE[path])
+            if m := re.fullmatch(r'bag/([0-9a-f]+\.webp)', path):
+                with open(os.path.join(bag.FOLDER, m[1]), 'rb') as f: return self.reply(200, f.read(), 'image/webp')
             if path == 'hello' and not who[1]: return self.reply(200, json.dumps(HELLO).encode())
             self.reply(404)
         except FileNotFoundError: self.reply(404)
@@ -452,6 +454,7 @@ def serve(window=True):
     if found.get(PORT) == HELLO:
         if window and not pc.our_window(): pc.open_window(address(PORT), mode, log)
         return
+    ThreadingHTTPServer.request_queue_size = 32  # the pictures of a full bag come at once
     server = ThreadingHTTPServer(((os.environ.get('WRAECLASTR_HOST') or '0.0.0.0') if phone_on() else '127.0.0.1', PORT), Handler)
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()

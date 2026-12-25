@@ -16,7 +16,7 @@ MEASURE = '''<script>setTimeout(async function look(n){
     line:document.querySelector('#say').textContent,cards:0,cutoff:[...document.querySelectorAll('.find')].filter(e=>e.scrollHeight>e.clientHeight+1||e.getBoundingClientRect().bottom>document.querySelector('#board').getBoundingClientRect().bottom+1).map(e=>e.textContent),
     watch:[...document.querySelectorAll('.find .watch')].map(e=>e.textContent),finds:document.querySelectorAll('.find').length,on_top:pairs('.find')||pairs('#page>*'),nested:document.querySelectorAll('button button,[role=button] button').length,fix:[...document.querySelectorAll('#todo .fix .slot')].map(e=>e.textContent),
     head:document.querySelector('#orbs h2').textContent,arrows:document.querySelectorAll('[data-act]').length,spirit:[...document.querySelectorAll('#orbs .bad')].filter(e=>e.offsetHeight).length===1,close:!!document.querySelector('.bar [data-post="/close"]'),puts:document.querySelectorAll('#todo .put').length,inert:document.querySelector('#page').inert,
-    small:[...document.querySelectorAll('.act,#help,.bar button,#zoom:not([hidden])')].filter(e=>e.offsetHeight&&(e.offsetHeight<44||e.offsetWidth<44)).map(e=>e.textContent||e.id),...look_at_tour(),...click(),card:await card()},'*')},1500,40);
+    small:[...document.querySelectorAll('.act,#help,.bar button,#zoom:not([hidden])')].filter(e=>e.offsetHeight&&(e.offsetHeight<44||e.offsetWidth<44)).map(e=>e.textContent||e.id),bag:bag(),...look_at_tour(),...click(),card:await card()},'*')},1500,40);
   function pairs(q){const r=[...document.querySelectorAll(q)].map(e=>e.getBoundingClientRect()).filter(b=>b.height);return r.some((a,i)=>r.some((b,j)=>j>i&&a.left<b.right-2&&b.left<a.right-2&&a.top<b.bottom-2&&b.top<a.bottom-2))}
   /* a heads-up is put away and offers the way back, a click on the second suggestion shows it, and the button makes the tree bigger and small again */
   function click(){const x={},page=document.querySelector('#page'),no=document.querySelector('#say [data-post^="/away/"]'),pick=document.querySelectorAll('.pick[data-step]')[1],z=()=>document.querySelector('#zoom');
@@ -31,6 +31,10 @@ MEASURE = '''<script>setTimeout(async function look(n){
       over:r.some((a,i)=>r.some((b,j)=>j>i&&a.left<b.right-2&&b.left<a.right-2&&a.top<b.bottom-2&&b.top<a.bottom-2))};
     if(before){document.querySelector('#tour [data-tour]').click();x.after=seen_('#tour section');document.querySelector('#help').click();x.again=document.querySelectorAll('#tour section').length;document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));x.gone=!seen_('#tour section')}
     return x}
+  /* the bag: nothing runs out of its tile, and the tiles stay on the panel */
+  function bag(){const all=[...document.querySelectorAll('#bag *')],p=document.querySelector('#board').getBoundingClientRect();
+    return{prizes:document.querySelectorAll('.prize').length,coins:document.querySelectorAll('.coin').length,foot:document.querySelector('#odd')?.innerText,text:[...document.querySelectorAll('.prize strong')].map(e=>e.textContent),
+      out:all.filter(e=>{const b=e.getBoundingClientRect();return b.bottom>p.bottom+1||b.right>p.right+1||e.matches('.prize,.prize p,.prize strong,#odd,#prizes')&&(e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+3)}).map(e=>e.className||e.tagName),small:[...document.querySelectorAll('.prize .pic')].filter(e=>e.offsetHeight<3.5*parseFloat(getComputedStyle(document.documentElement).fontSize)).length}}
   function seen_(q){const e=document.querySelector(q);return!!e&&e.offsetHeight>0}</script>'''
 
 
@@ -50,7 +54,12 @@ def views(warrior, witch):
     step = dict(calm, spirit=spirit(-30), board=dict(kind='step', id='s', title='Two resistances', n=1, of=3, do='Buy a ring with Fire and Cold', how='The vendor in town, the third tab'))
     two = [dict(target=n, points=2, ids=[1, 2], goal=2, mark=None, gain='+9% damage', gains=['+9% damage'], where='up from here', landmark='', why='', level=1, suggested=True) for n in ('First Try', 'Second Try')]
     broken = [dict(key='broken:x', kind='fix', a='Spirit is 30 over the limit', b='', icon=None)]
-    return dict(market=(shop, 1280, 720), marketwindow=(shop, 946, 503), marketphone=(shop, 390, 844), step=(step, 1280, 720), stepwindow=(step, 946, 503), broken=(dict(calm, spirit=spirit(-30), jobs=broken + calm['jobs']), 1280, 720),
+    thing = lambda name, n=1, price='153 Exalted', worth=153, sure=True: dict(name=name, n=n, price=price, worth=worth, sure=sure, icon='ab12.webp', big=worth >= 13)
+    rich = [thing('Perfect Orb of Transmutation', 5000, '333.3 Divine', 1e5), thing('Omen of Chaotic Effectiveness'), thing('Greater Essence of the Infinite', 11, sure=False), thing('Ancient Rune of Discovery'), thing('Chaos Orb', 1, '13 Exalted', 13)]
+    poor = [thing('Verisium', 254, '5.1 Exalted', 5.1), thing('Greater Orb of Augmentation', 2, '0.9 Exalted', .9), thing('Regal Shard', 2, '0.9 Exalted', .9), thing('Exalted Orb', 1, '1.0 Exalted', 1)]
+    bag = lambda things, other=0: dict(calm, said=says, board=dict(kind='bag', quiet=True, id='b', total='3.4 Divine', old=True, things=things, other=other, strange=['data:image/webp;base64,UklGRg=='] * min(8, other)))
+    return dict(bag=(bag(rich + poor, 14), 1280, 720), bagwindow=(bag(rich + poor, 14), 946, 503), bagphone=(bag(rich + poor, 14), 390, 844), bagtwo=(bag(rich[1:3] + poor[:1]), 1280, 720), bagpoor=(bag(poor, 1), 1280, 720),
+                market=(shop, 1280, 720), marketwindow=(shop, 946, 503), marketphone=(shop, 390, 844), step=(step, 1280, 720), stepwindow=(step, 946, 503), broken=(dict(calm, spirit=spirit(-30), jobs=broken + calm['jobs']), 1280, 720),
                 headsup=(dict(calm, routes=two, heads=[dict(key='head:x', a='Act 6 takes 10% off every element', b='Then this', hunt=None)]), 1280, 720), picks=(dict(calm, routes=two), 1280, 720), nolog=(dict(act, session=None, log=False), 1280, 720), closed=(dict(act, session=None, log=True, game=False), 1280, 720), coach=(dict(calm, said=says), 1280, 720), calm=(calm, 1280, 720), big=(dict(calm, jobs=[dict(key='points', kind='fix', a='2 points to spend', b='', icon=None, where='look'), *calm['jobs']]), 1280, 720),
                 act=(act, 1280, 720), actcoach=(dict(act, said=says), 1280, 720), spirit=(dict(calm, said=says, spirit=dict(total=142, reserved=100, spare=42)), 1280, 720), unknown=(dict(calm, lights=[]), 1280, 720), phone=(calm, 390, 844),
                 tour=(dict(act, tour=True), 1280, 720), tourwindow=(dict(calm, tour=True), 946, 503), tourphone=(dict(calm, tour=True, said=says), 390, 844),
@@ -128,6 +137,12 @@ def test_a_find_is_never_cut_off(seen, view):
 
 @pytest.mark.parametrize('view', ['market', 'marketwindow'])
 def test_a_find_stays_as_it_is_after_a_click(seen, view): assert seen[view]['card'] is True, 'its pictures and lines were replaced with bare text'
+
+
+@pytest.mark.parametrize('view, prizes, coins', [('bag', 4, 3), ('bagwindow', 4, 3), ('bagphone', 4, 3), ('bagtwo', 2, 1), ('bagpoor', 3, 1)])
+def test_the_bag_shows_the_best_large_and_whole(seen, view, prizes, coins):
+    x = seen[view]; b = x['bag']; assert (b['prizes'], b['coins']) == (prizes, coins) and not b['out'] and not b['small'] and x['page'] == 'big', x
+    if view == 'bag': assert b['text'][2] == '153+ Exalted' and '2 more kinds, together 1.9 Exalted' in b['foot'] and '14 without a price' in b['foot'] and not x['say'], b
 
 
 @pytest.mark.parametrize('view', ['step', 'stepwindow', 'broken'])
