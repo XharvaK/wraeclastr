@@ -1,5 +1,6 @@
 """What the page needs from the PC it runs on: is the game open, where are the screens, how does a small window open without getting in the way
-of the game. It looks at window titles and at the names of running programs, nothing else. It presses no key and clicks nothing.
+of the game. It looks at window titles and at the names of running programs, and takes one picture of the game when the player presses the key for
+the bag. It presses no key and clicks nothing.
 """
 import glob, os, shutil, signal, subprocess, sys, time, webbrowser
 
@@ -77,6 +78,43 @@ if core.WINDOWS:
         return out
 
     def our_window(): return next((h for h, title, kind in windows() if title.startswith(TITLE) and kind.startswith('Chrome_WidgetWin')), None)
+
+    KEYS = {'home': 0x24, 'end': 0x23, 'pageup': 0x21, 'pagedown': 0x22, 'insert': 0x2D, 'pause': 0x13, 'scrolllock': 0x91, **{f'f{n}': 0x6F + n for n in range(1, 25)}}
+
+    def game_in_front():
+        """The handle of the game's window while the player is in it, otherwise None."""
+        h = _u32.GetForegroundWindow(); t = ctypes.create_unicode_buffer(40)
+        if h: _u32.GetWindowTextW(h, t, 40)
+        return h if h and t.value == 'Path of Exile 2' else None
+
+    def picture_of(h):
+        """One picture of the window, in real pixels."""
+        from PIL import ImageGrab
+        _u32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]; _u32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+        old = _u32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4)); box = wintypes.RECT()
+        try:
+            _u32.GetWindowRect(h, ctypes.byref(box))
+            return ImageGrab.grab((box.left, box.top, box.right, box.bottom), all_screens=True).convert('RGB')
+        finally:
+            if old: _u32.SetThreadDpiAwarenessContext(ctypes.c_void_p(old))
+
+    def on_key(name, stop, do):
+        """Calls do(window) once for each press of that key by hand, and only while the game is in front: everywhere else the key does what it always did.
+        Windows itself says when it was pressed. No other key is seen, and none is pressed."""
+        code, mine, msg = KEYS.get(name.lower().replace(' ', '')), False, wintypes.MSG()
+        if not code: raise ValueError(f'"{name}" is no key for this. These are: {", ".join(KEYS)}')
+        try:
+            while not stop.is_set():
+                front = game_in_front()
+                if bool(front) != mine:
+                    if front: mine = bool(_u32.RegisterHotKey(None, 1, 0x4000, code))  # 0x4000: holding it down counts once
+                    else: _u32.UnregisterHotKey(None, 1); mine = False
+                while _u32.PeekMessageW(ctypes.byref(msg), None, 0x0312, 0x0312, 1):
+                    if front: do(front)
+                stop.wait(.15)
+        finally:
+            if mine: _u32.UnregisterHotKey(None, 1)
+
 else:
     def programs():
         """[(process number, command line)] of what this user runs."""

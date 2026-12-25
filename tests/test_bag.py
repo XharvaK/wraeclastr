@@ -1,0 +1,85 @@
+"""The look into the bag, on a screen made up here: coloured pictures in a grid, with numbers and tiers in the game's shapes."""
+import random, time
+
+import pytest
+from PIL import Image, ImageDraw
+
+import bag, core, now, prices
+
+NAMES = {'Orb of Tests': 'a', 'Greater Orb of Tests': 'a', 'Perfect Orb of Tests': 'a', 'Rune of Proof': 'b', 'Uncut Gem (Level 1)': 'c', 'Uncut Gem (Level 2)': 'c'}
+BOOK = dict(at=time.time(), divine=300, stack={'Orb of Tests': [1.0], 'Greater Orb of Tests': [5.0], 'Perfect Orb of Tests': [600.0], 'Rune of Proof': [2.5], 'Uncut Gem (Level 1)': [3.0], 'Uncut Gem (Level 2)': [9.0]})
+
+
+@pytest.fixture
+def pictures(tmp_path, monkeypatch):
+    dice, made = random.Random(7), {}
+    for f in 'abcdefgh':
+        im = Image.new('RGBA', (108, 108)); d = ImageDraw.Draw(im)
+        for _ in range(9): x, y = dice.randrange(10, 60), dice.randrange(10, 60); d.ellipse((x, y, x + 38, y + 38), fill=(*(dice.randrange(30, 165) for _ in range(3)), 255))
+        im.save(tmp_path / f'{f}.png'); made[f] = im
+    core.write_json(str(tmp_path / 'index.json'), {**{n: f + '.png' for n, f in NAMES.items()}, **{f'Other {f}': f + '.png' for f in 'defgh'}})
+    monkeypatch.setattr(bag, 'FOLDER', str(tmp_path)); monkeypatch.setattr(bag, 'INDEX', str(tmp_path / 'index.json')); monkeypatch.setattr(bag, 'LAST', str(tmp_path / 'last.png'))
+    monkeypatch.setattr(now, 'BAG', str(tmp_path / 'bag.json')); monkeypatch.setattr(prices, 'load', lambda: BOOK)
+    bag._known.clear(); yield made; bag._known.clear()
+
+
+def screen(made, things, size=(2560, 1440), grid=True):
+    """things: {(row, column): (picture, number, tier)}"""
+    im = Image.new('RGB', (2560, 1440), (8, 8, 8)); d = ImageDraw.Draw(im)
+    if grid:
+        for c in range(13): d.line((1537 + 72 * c, 879, 1537 + 72 * c, 1239), fill=(52, 44, 30), width=2)
+        for r in range(6): d.line((1537, 879 + 72 * r, 2401, 879 + 72 * r), fill=(52, 44, 30), width=2)
+    for (r, c), (f, n, tier) in things.items():
+        x, y = 1537 + 72 * c, 879 + 72 * r; d.rectangle((x + 2, y + 2, x + 70, y + 70), fill=(0, 0, 28)); p = made[f].resize((70, 70), Image.BOX); im.paste(p, (x + 1, y + 1), p); left = x + 5
+        for k in str(n) if n else '':
+            if k == '1': d.rectangle((left, y + 8, left + 3, y + 20), fill='white'); left += 7; continue
+            for i, v in enumerate(bag.DIGITS[k]):
+                if v == '#': im.putpixel((left + i % 8, y + 8 + i // 8), (255, 255, 255))
+            left += 11
+        for b in range(tier): d.rectangle((x + 52 + 6 * b, y + 50, x + 53 + 6 * b, y + 61), fill='white')
+    return im if size == im.size else im.resize(size, Image.LANCZOS)
+
+
+def test_names_numbers_and_tiers(pictures):
+    im = screen(pictures, {(0, 0): ('a', 4, 0), (0, 1): ('a', 23, 2), (2, 5): ('a', 1, 3), (4, 11): ('b', 807, 0), (1, 1): ('b', 95, 0), (3, 3): ('b', 16, 0)})
+    assert sorted(bag.read(im)) == [('Greater Orb of Tests', 23, True), ('Orb of Tests', 4, True), ('Perfect Orb of Tests', 1, True), ('Rune of Proof', 918, True)], 'the same thing in three places is one line'
+
+
+def test_what_shares_a_picture_counts_as_the_cheapest_and_says_so(pictures):
+    bag.show(bag.read(screen(pictures, {(0, 0): ('c', 0, 0)}))); assert core.read_json(now.BAG, {})['lines'] == ['1 x Uncut Gem (Level 1): at least 3.0 Exalted']
+
+
+def test_the_best_comes_first(pictures):
+    bag.show(bag.read(screen(pictures, {(0, 0): ('a', 4, 0), (0, 1): ('a', 1, 3), (0, 2): ('b', 6, 0)}))); b = core.read_json(now.BAG, {})
+    assert b['title'] == 'In your bag: 2.1 Divine' and b['lines'] == ['1 x Perfect Orb of Tests: 2.0 Divine', '6 x Rune of Proof: 15 Exalted', '4 x Orb of Tests: 4.0 Exalted']
+
+
+def test_no_bag_on_the_screen(pictures):
+    assert bag.cells(screen(pictures, {}, grid=False)) == [] and bag.read(screen(pictures, {(0, 0): ('a', 4, 0)}, grid=False)) == []
+    bag.show([]); assert 'Is the bag open?' in core.read_json(now.BAG, {})['lines'][0]
+
+
+def test_an_empty_cell_and_a_strange_thing_are_nothing(pictures):
+    other, round_ = Image.effect_noise((108, 108), 90).convert('RGBA'), Image.new('L', (108, 108)); ImageDraw.Draw(round_).ellipse((14, 14, 94, 94), fill=255); other.putalpha(round_)
+    assert bag.read(screen({**pictures, 'x': other}, {(0, 0): ('x', 0, 0)})) == [('', 1, True)]
+    bag.show([('', 3, True), ('Orb of Tests', 2, True)]); assert core.read_json(now.BAG, {})['lines'] == ['2 x Orb of Tests: 2.0 Exalted', '3 squares with something I have no price for']
+
+
+def test_many_kinds_fit_on_the_card(pictures, monkeypatch):
+    monkeypatch.setitem(BOOK, 'stack', {**BOOK['stack'], **{f'T{n}': [n + 1.0] for n in range(12)}}); bag.show([(f'T{n}', 1, True) for n in range(12)]); b = core.read_json(now.BAG, {})
+    assert len(b['lines']) == 7 and b['lines'][-1] == '6 more kinds, together 21 Exalted'
+
+
+def test_only_the_player_makes_it_look():
+    """GGG allows one look for each press by hand: the picture is taken in one place, and only the key leads there."""
+    import os; from conftest import ROOT
+    where = {f: open(os.path.join(ROOT, *f.split('/')), encoding='utf-8').read() for f in ('display/server.py', 'display/pc.py')}
+    assert where['display/server.py'].count('picture_of(') == 1 and where['display/server.py'].count('look_into_the_bag') == 2 and 'pc.on_key(mine, Until, look_into_the_bag)' in where['display/server.py']
+
+
+def test_two_scrolls_that_differ_in_a_sign(pictures, tmp_path):
+    """Real ones cost 26 and 152 Exalted and share all but the sign on them: neither is left out, neither is taken for the other."""
+    for f, sign in (('g', (52, 44, 74, 50)), ('h', (60, 36, 66, 58))):
+        im = Image.new('RGBA', (108, 108)); d = ImageDraw.Draw(im); d.polygon([(30, 8), (98, 20), (78, 100), (10, 84)], fill=(150, 155, 165, 255)); d.rectangle(sign, fill=(20, 22, 30, 255)); im.save(tmp_path / f'{f}.png'); pictures[f] = im
+    bag._known.clear(); dark = {k: v.point(lambda x: x) for k, v in pictures.items()}
+    assert sorted(bag.read(screen(dark, {(0, 0): ('g', 1, 0), (0, 1): ('h', 3, 0)}))) == [('Other g', 1, True), ('Other h', 3, True)]

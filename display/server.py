@@ -23,7 +23,7 @@ from urllib.parse import unquote
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(ROOT, 'tools')]
-import card, engine as engine_, core, farm, gamelog, hunt, imports, loot_filter, now, prices, roster, sync  # noqa: E402
+import bag, card, engine as engine_, core, farm, gamelog, hunt, imports, loot_filter, now, prices, roster, sync  # noqa: E402
 import hidden, pc  # noqa: E402
 
 PORT = int(os.environ.get('WRAECLASTR_PORT') or core.settings()['display']['port'])
@@ -69,7 +69,7 @@ def state():
     with lock:
         cache['last_ask'] = time.time()
         snaps, a = imports.snapshots(), sync.status(); mine = hidden.others(engine.pid)
-        stamp = (mtime(core.answers()), mtime(core.PLAN) + mtime(core.PROFILE) + mtime(core.SETTINGS), mtime(now.MARKET) + mtime(now.MAPCARD), mtime(now.CLOSED) + mtime(now.AWAY) + mtime(engine_.STATS) + mtime(card.FILE), snaps[-1] if snaps else '',
+        stamp = (mtime(core.answers()), mtime(core.PLAN) + mtime(core.PROFILE) + mtime(core.SETTINGS), mtime(now.MARKET) + mtime(now.MAPCARD) + mtime(now.BAG), mtime(now.CLOSED) + mtime(now.AWAY) + mtime(engine_.STATS) + mtime(card.FILE), snaps[-1] if snaps else '',
                  a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER) + mtime(now.PATCH), mtime(WELCOME) + mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.OWN) + mtime(farm.STATE) + mtime(prices.FILE))
         if stamp != cache['stamp']:
             s = now.refresh()
@@ -145,6 +145,25 @@ def update_filter():
     if not core.read_json(now.FILTER, None): return
     loot_filter.install(); os.remove(now.FILTER); log('loot filter updated')
     tell('Updated. In the game: Options, Game, then the reload button next to Item Filter', at=time.time() + 180, title='Loot filter')
+
+
+def look_into_the_bag(window):
+    try:
+        found = bag.read(pc.picture_of(window)); bag.show(found)
+        if found and time.time() - prices.load()['at'] > 6 * 3600: prices.fetch(); bag.show(found)
+    except Exception as e: log(f'bag: {type(e).__name__}: {e}'); bag.say('That did not work', ['The picture of the bag could not be read. Tell your coach.'])
+
+
+def keep_the_key():
+    """The key for the bag, for as long as the settings name one. They can change while the page is open."""
+    key = lambda: str(core.settings()['bag']['key']).strip()
+    while not stop.wait(2):
+        if not (mine := key()): continue
+        class Until:
+            is_set = staticmethod(lambda: stop.is_set() or key() != mine)
+            wait = staticmethod(stop.wait)
+        try: pc.on_key(mine, Until, look_into_the_bag)
+        except Exception as e: log(f'the key for the bag: {type(e).__name__}: {e}'); stop.wait(60)
 
 
 def close_board():
@@ -437,6 +456,7 @@ def serve(window=True):
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     keeper = threading.Thread(target=keep_going, daemon=True); keeper.start()
+    if core.WINDOWS: threading.Thread(target=keep_the_key, daemon=True).start()
     if window:
         old = pc.our_window()
         if old and last == PORT: log('restarted, the window stays')  # no new window, so nothing takes the focus

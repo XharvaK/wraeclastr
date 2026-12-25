@@ -179,6 +179,14 @@ and what the filter does not know. Every step from 2 up has a beam and a sound. 
 - Rare, magic and plain gear by a bar for each group: how strong the modifiers are ("tier"), whether it is one of the best bases, sockets, quality. `coach.py resale` asks the market where the bar is. It counts how many of a kind are for sale for
   less, and ten or more mean no. When there are fewer it also counts those for that price or more: most have to ask that much, and ten have to be for sale altogether, otherwise nobody trades it. About 50 questions, one every 20 seconds: twelve at once earned a pause of 10 minutes. The answers hold for two weeks. What nobody asked yet shows from tier 4 on.
 
+## 7b. What is in the bag
+
+`coach.py bag --pictures` gets the pictures of the items once (about 640, 3 MB, from poe.ninja), `coach.py bag --key Home` names the key. Then, with the page open: open the bag in the game, press the key, and the page lists what stacks and has a price, best first. The card goes after a minute.
+
+- One press, one look at the screen. GGG's rules allow that and no more, so it never looks by itself. The key belongs to it only while the game is in front. The picture stays on this PC (`player/characters/<name>/auto/bag.png`, only the last one).
+- Gear, waystones and uniques are not priced: their modifiers only show with the pointer on them. The last line says how many squares hold something like that. Uncut gems of all levels share one picture, so they count as the cheapest one, with "at least" in front.
+- The place of the bag is measured in the layout for a gamepad at 2560 x 1440 and taken to scale for other sizes. The layout for a mouse is not measured yet. Windows only.
+
 ## 8. Lookups
 
 - `coach.py db` is the reference database, made by `coach.py update` from Path of Building: passives with the names of every class, gems, supports, bases, uniques, areas.

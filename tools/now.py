@@ -29,6 +29,7 @@ SAID = _auto('said.json')
 CLOSED = _auto('closed.json')
 MARKET = _auto('market.json')      # what the last hunt found
 MAPCARD = _auto('map.json')        # the last waystone
+BAG = _auto('bag.json')            # what the last look into the bag found
 AWAY = _auto('away.json')          # to-do lines that were clicked away, and until when
 GOALS = _auto('goals.json')        # since when each of the coach's goals has stood
 XPLOG = _auto('xp_log.json')       # [time, level, XP] of the imports, for XP per hour
@@ -142,7 +143,8 @@ def said(plan):
 
 def board(plan, gear):
     """What takes the place of the tree on the page: market finds or a short list from the coach. None shows the tree."""
-    closed, m = read_json(CLOSED, []), read_json(MARKET, {})
+    closed, m, b = read_json(CLOSED, []), read_json(MARKET, {}), read_json(BAG, {})
+    if b.get('lines') and b['id'] not in closed and time.time() - b['at'] < 60: return dict(kind='focus', id=b['id'], title=b['title'], lines=b['lines'][:7], quiet=True)  # the player asked for it this moment
     cards, names = m.get('cards') or [], {g['name'] for g in gear}
     # The trade is over once one of the three is worn, or anything else than what they were compared with.
     over = any(k['name'] in names for k in cards) or bool(m.get('worn')) and m['worn'] not in {character.item_label(g) if g['name'] != g['base'] else g['base'] for g in gear}

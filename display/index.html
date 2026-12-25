@@ -514,7 +514,7 @@ function chime(name='ember',volume=1,A=new AudioContext()){
 }
 /* What is worth a look up from the game: market finds or a card on the screen, how a search ended, a line from the coach, something
    that broke. Each rings once. Never for what was clicked right here, a level, a death or a heads-up. */
-const worth=s=>[s.board&&'board '+s.board.id,s.hunting&&!s.hunting.busy&&'hunt '+s.hunting.text,s.said&&'said '+s.said.at,...s.jobs.filter(j=>j.kind==='fix'&&j.key!=='points').map(j=>'fix '+j.key)].filter(Boolean);
+const worth=s=>[s.board&&!s.board.quiet&&'board '+s.board.id,s.hunting&&!s.hunting.busy&&'hunt '+s.hunting.text,s.said&&'said '+s.said.at,...s.jobs.filter(j=>j.kind==='fix'&&j.key!=='points').map(j=>'fix '+j.key)].filter(Boolean);
 let known=null,rang=0;
 function listen(s,mine){
   const w=worth(s),fresh=known&&w.filter(x=>!known.has(x));known=new Set([...(known||[]),...w].slice(-200));
