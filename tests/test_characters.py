@@ -45,7 +45,7 @@ def test_campaign_and_maps_get_different_advice(reports):
 
 def test_traps(reports):
     traps = {k: ' '.join(r['state']['traps']) for k, r in reports.items()}
-    assert 'Strength' in traps['witch'] and 'passive points missing' in traps['ranger'] and 'empty support socket' in traps['warrior']
+    assert 'Strength' in traps['witch'] and 'passive points missing' in traps['ranger'] and re.search(r'\d+ empty:', traps['warrior'])
 
 
 @each

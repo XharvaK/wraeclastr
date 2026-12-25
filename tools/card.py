@@ -41,11 +41,18 @@ def close(name, there):
 
 class Hero:
     """The character of the last import, and everything a card needs to know about it once."""
-    def __init__(self):
-        self.source = imports.newest()
+    def __init__(self, source=None, c=None, cls=None, plan=None, act=None, ahead=None, n=None):
+        self.source = source or imports.newest()
         if not self.source: raise SystemExit(core.not_ready())
-        self.c = character.load(self.source); self.cls = character.class_of(self.c); self.plan = now.load_plan()[0]; self.act, self.ahead = now.where(self.c, self.plan); self.alloc = character.allocated(self.c)
-        self.profile = core.profile(); self.main = [s for s in self.profile['build']['main_skills'] if s not in now.muted(self.plan)]; self.n = totals.numbers(self.c, self.cls, self.ahead)
+        self.c = c if c is not None else character.load(self.source)
+        self.cls = cls or character.class_of(self.c)
+        self.plan = plan if plan is not None else now.load_plan()[0]
+        if act is None or ahead is None: self.act, self.ahead = now.where(self.c, self.plan)
+        else: self.act, self.ahead = act, ahead
+        self.alloc = character.allocated(self.c)
+        self.profile = core.profile()
+        self.main = [s for s in self.profile['build']['main_skills'] if s not in now.muted(self.plan)]
+        self.n = n if n is not None else totals.numbers(self.c, self.cls, self.ahead)
         self.no = {str(x).lower() for x in [*self.profile['build']['rejected'], *now.muted(self.plan)]}
 
     def stamp(self):
@@ -269,6 +276,29 @@ def catches(x):
     if x['heavy']: out.append(f"The price for it: {', '.join(x['heavy'])}")
     if x['open']: out.append(f"It counts {' and '.join(dict.fromkeys(x['open']))}, and that is not so here, so it is measured without")
     return out
+
+
+def picks_from(h, skill, r, most=3):
+    """Clean support names for an empty socket from a ranked() result, best first."""
+    if not r or not r.get('damage'): return []
+    now_list = [as_played(h, skill, dict(x, all=x['grown']['all'] if x['grown'] and x['grown']['all'] is not None else x['gain'][0])) for x in r['now']]
+    new = sorted((as_played(h, skill, dict(x, all=x['grown']['all'] if x['grown'] and x['grown']['all'] is not None else x['gain'][0])) for x in r['new']), key=lambda x: (-x['gain'][0], -x['tier'], x['name']))
+    good = [x for x in new if x['name'].lower() not in h.no and 0 < x['tier'] <= h.drops() and not x['lineage'] and not waits(x) and not room(h, x, now_list) and x['gain'][0] >= CLEAR]
+    pool = [x for x in good if not x['heavy']] or good
+    seen, out = set(), []
+    for x in pool:
+        stem = re.sub(r' [IV]+$', '', x['name'])
+        if stem in seen: continue
+        seen.add(stem); out.append(x['name'])
+        if len(out) >= most: break
+    return out
+
+
+def cached_picks(h, skill, most=3):
+    """Best support names from the card cache only; never starts Path of Building."""
+    old = core.read_json(FILE, {})
+    r = old.get('at', {}).get('supports:' + skill) if old.get('for') == h.stamp() else None
+    return picks_from(h, skill, r, most) if r else []
 
 
 def support(h, skill, name=None, again=False):

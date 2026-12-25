@@ -191,6 +191,14 @@ def count_again(again=False):
             tests += [['node:' + r['target'], 'nodes', r['target'], ' '.join(map(str, r['ids'][1:]))] for r in s['routes'][:4]]  # each on its own, against the tree of today
             tests += [['line:' + x, 'stat', x] for x in dict.fromkeys(x for r in s['routes'][:4] for x in lines_of(r))]  # does each line on the way do anything?
             engine.work(act, tests + slots.tests(c, attributes_short(c, n), n), again, ahead)
+            import card
+            open_sockets = {j['key'].partition(':')[2] for j in s['open'] if j['key'].startswith('socket:')}
+            want_supports = [k['name'] for k in s['skills'] if k['name'] in open_sockets and k['kind'] != 'buff']
+            if want_supports:
+                h = card.Hero()
+                for name in want_supports:
+                    try: card.ranked(h, name, again)
+                    except (card.Unknown, engine.Trouble): pass
     except (Exception, SystemExit) as e: return str(e)[:300]
 
 
@@ -235,13 +243,24 @@ def to_do(c, plan, cls, act, ahead, snaps, now_worn, road, area, gains, rated, c
     """The To do list: what is open, what was solved in the last minutes, and what the coach wrote."""
     dropped = {str(x).lower() for k in ('muted', 'later') for x in plan.get(k) or []}  # later: only the line goes, changes to it still count
     goals = [str(g) for g in plan.get('goals') or []]
+    rejected = {str(x).lower() for x in [*core.profile()['build']['rejected'], *muted(plan)]}
 
     def lines(c, both, history, everything):
         n, later = totals.numbers(c, cls, act), totals.numbers(c, cls, ahead)
+        sets = [x for x in n['attributes'] if x['have']]
+        attr_room = {a: min(x['have'][a] - x['supports'][a] for x in sets) for a in SHORT.values()} if sets else {}
+        picks = {}
+        if not everything and any(k['empty'] and k['kind'] != 'buff' for k in both[0]):
+            try:
+                import card
+                h = card.Hero(imports.newest(), c, cls, plan, act, ahead, later)
+                picks = {k['name']: card.cached_picks(h, k['name']) for k in both[0] if k['empty'] and k['kind'] != 'buff'}
+            except Exception: picks = {}
         spent, weak = totals.quest_points(c), None if everything else slots.weakest(rated, c)
         return todo.lines(dict(skills=both[0], gear=both[1], level=c.get('level') or 1, have=attributes_short(c, n), act=act, ahead=ahead, area=area, points=totals.ascension_points(c), ascended=bool(character.ascendancy_of(c)), traps=totals.number_traps(n),
                                owed=max([totals.quest_points(x) for x in history] + [spent]) - spent, lacking=acts.owed_points(act) - spent, weak=weak, base=None if everything or weak and weak['slot'] == 'weapon' else slots.new_base(c, gains),
-                               empty=[] if everything else [r['slot'] for r in rated if r['empty']], res=later['resistances'], missed=acts.missed(c, act, area), road=road, goals=goals, cap=cap, spare=n['spirit']['spare']), everything)
+                               empty=[] if everything else [r['slot'] for r in rated if r['empty']], res=later['resistances'], missed=acts.missed(c, act, area), road=road, goals=goals, cap=cap, spare=n['spirit']['spare'],
+                               picks=picks, attr_room=attr_room, rejected=rejected), everything)
     old = [character.load(p) for p in snaps[-9:]]
     out, done = lines(c, now_worn, old, False), []
     for k in range(max(len(old) - 3, 1), len(old)):  # only what is fresh enough for a tick

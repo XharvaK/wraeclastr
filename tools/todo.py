@@ -11,7 +11,7 @@ kind 'fix'  something is broken: it stays on top until it is solved
 import os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import acts, core, facts, slots, tables  # noqa: E402
+import acts, core, facts, gamelog, slots, tables  # noqa: E402
 from totals import SHORT, attribute_need  # noqa: E402
 
 GEMS_AT_ONCE = 2  # gems to level: the ones used most, not the whole bar
@@ -32,14 +32,39 @@ TRIALS = ((2, 22, 'Trial of the Sekhemas', 'Act 2, with the Barya from the Trait
 def many(n, word): return f"{n} {word}{'s' if n > 1 else ''}"
 
 
-def room(skill, spare):
+def empty_detail(empty, picks):
+    if not picks: return many(empty, 'empty support socket')
+    head, shown, limit = f'{empty} empty: ', [], min(max(empty, 2), 3)
+    for name in picks[:limit]:
+        if shown and len(head + ', '.join([*shown, name])) > 46: break
+        shown.append(name)
+    return head + ', '.join(shown)
+
+
+def room(skill, spare, level=None, attr_room=None, rejected=()):
     """Supports for an empty socket of a buff, cheapest first: (those the free Spirit pays for, the cheapest of all). A support on a buff
     reserves Spirit too, so an empty socket there is only something to do when there is some. None for attacks and spells, theirs are free."""
     t = tables.load(); names = t['fits'].get(skill['name'])
     if skill['kind'] != 'buff' or not names: return None
     has = {t['supports'][s['name']][1] for s in skill['supports'] if s['name'] in t['supports']}
     free = [n for n in names if t['supports'][n][1] not in has]
-    return [n for n in free if t['supports'][n][0] <= spare], min((t['supports'][n][0] for n in free), default=0)
+    tier = lambda n: t['supports'][n][2] if len(t['supports'][n]) > 2 else 1
+    reach = max((x for x, lv in gamelog.SUPPORT_DROPS.items() if lv <= level + 5), default=1) if level is not None else None
+    low = {str(x).lower() for x in rejected}
+    can = []
+    for n in free:
+        if t['supports'][n][0] > spare or n.lower() in low: continue
+        if reach is not None and not (0 < tier(n) <= reach): continue
+        col = t['colour'].get(n)
+        if attr_room and col and col in attr_room and attr_room[col] < 5: continue
+        can.append(n)
+    by_family = {}
+    for n in can:
+        fam = t['supports'][n][1]
+        if fam not in by_family or (tier(n), -t['supports'][n][0], n) > (tier(by_family[fam]), -t['supports'][by_family[fam]][0], by_family[fam]):
+            by_family[fam] = n
+    picks = sorted(by_family.values(), key=lambda n: (t['supports'][n][0], -tier(n), n))
+    return picks, min((t['supports'][n][0] for n in free), default=0)
 
 
 def gem_now(s):
@@ -150,8 +175,10 @@ def lines(s, everything=False):
         name, gain, now = s['base']
         out.append(dict(key='base:' + name, kind='next', where='look', a=f'Look for a {name}' if name[0] not in 'AEIOU' else f'Look for an {name}', b=f'With your modifiers it does {gain}% more' + ('' if now else ', next level'), icon=next((g['icon'] for g in gear if g['weapon']), None)))
     for k in skills:
-        r = room(k, s['spare'])
-        if k['empty'] and (everything or r is None or r[0]): out.append(dict(key=f"socket:{k['name']}", kind='next', a=k['name'], b=many(k['empty'], 'empty support socket'), icon=k['icon']))
+        r = room(k, s['spare'], level, s.get('attr_room'), s.get('rejected', ()))
+        if k['empty'] and (everything or r is None or r[0]):
+            picks = [] if everything else (r[0] if r is not None else (s.get('picks') or {}).get(k['name'], []))
+            out.append(dict(key=f"socket:{k['name']}", kind='next', a=k['name'], b=empty_detail(k['empty'], picks), icon=k['icon']))
     for g in gear:
         if g['open']: out.append(dict(key=f"socket:{g['label']}", kind='next', a=g['label'], b=many(g['open'], 'empty rune socket'), icon=g['icon']))
     for g in gear:  # an anoint gives a notable from anywhere on the tree, without a passive point

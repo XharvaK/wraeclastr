@@ -53,7 +53,7 @@ def watching():
     b = core.profile()['build']; mine = {*b['style'], *b['defences'], *b['damage']}
     if {'melee', 'ranged'} & mine: mine |= {'attack', 'hits'}
     if 'spell' in mine: mine.add('hits')
-    if {'Shield', 'Buckler'} & set(b['offhand']): mine.add('block')
+    if {'Shield', 'Tower Shield', 'Targe', 'Crest Shield', 'Buckler'} & set(b['offhand']): mine.add('block')
     own = [(re.escape(w), f'{w}: your profile says this build cannot stand it', 5) for w in core.profile()['waystones']['watch']]
     return own + [(rx, words, bad) for rx, words, bad, who in WATCH if who is None or who in mine]
 

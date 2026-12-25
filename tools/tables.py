@@ -9,7 +9,7 @@ sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'db')]
 import build, core, reference  # noqa: E402
 
 TIERS = ('Lesser ', '', 'Greater ', 'Perfect ')
-SHAPE = 3  # one more whenever tables.json holds something new, then everybody's is made again
+SHAPE = 4  # one more whenever tables.json holds something new, then everybody's is made again
 ROLLS = ('ModItem.lua', 'ModJewel.lua')  # what drops with it. Jewels have a file of their own
 LATER = ('ModCorrupted.lua', 'ModVeiled.lua')  # what an item can get afterwards
 NUMBER = re.compile(r'[+-]?\(?-?\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?\))?')
@@ -74,13 +74,14 @@ def make(say=print):
     for name, kind, lv, raw in reference.rows("SELECT name, subtype, level, json FROM bases WHERE type = 'Flask'"):
         if kind in ('Life', 'Mana') and name.endswith(f' {kind} Flask'): flasks[kind].append([lv, name, json.loads(raw)['flask'][kind.lower()]])
 
-    supports = {}  # name: [Spirit, family]. Lineage supports are too rare to plan with
+    tiers = {n: tier or 0 for n, tier in reference.rows("SELECT name, tier FROM gems WHERE kind = 'support'")}
+    supports = {}  # name: [Spirit, family, tier]. Lineage supports are too rare to plan with
     for f in build.names('Skills', 'sup_*.lua'):
         for b in re.split(r'\nskills\["', read('Skills', f))[1:]:
             name = re.search(r'\bname = "([^"]+)"', b)
             if not name or 'isLineage = true' in b: continue
             cost, family = re.search(r'spiritReservationFlat = (\d+)', b), re.search(r'gemFamily = \{ ?"([^"]+)"', b)
-            supports[name[1]] = [int(cost[1]) if cost else 0, family[1] if family else name[1]]
+            supports[name[1]] = [int(cost[1]) if cost else 0, family[1] if family else name[1], tiers.get(name[1], 0)]
     fits = {}
     for buff, in reference.rows("SELECT DISTINCT name FROM gems WHERE tags LIKE '%Persistent%' AND kind = 'skill'"):
         fits[buff] = sorted((s for s, in reference.rows('SELECT DISTINCT support FROM support_compat WHERE skill = ?', buff) if s in supports), key=lambda s: (supports[s][0], s))

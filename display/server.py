@@ -23,7 +23,7 @@ from urllib.parse import unquote
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(ROOT, 'tools')]
-import engine as engine_, core, farm, gamelog, hunt, imports, loot_filter, now, prices, roster, sync  # noqa: E402
+import card, engine as engine_, core, farm, gamelog, hunt, imports, loot_filter, now, prices, roster, sync  # noqa: E402
 import hidden, pc  # noqa: E402
 
 PORT = int(os.environ.get('WRAECLASTR_PORT') or core.settings()['display']['port'])
@@ -69,7 +69,7 @@ def state():
     with lock:
         cache['last_ask'] = time.time()
         snaps, a = imports.snapshots(), sync.status(); mine = hidden.others(engine.pid)
-        stamp = (mtime(core.answers()), mtime(core.PLAN) + mtime(core.PROFILE) + mtime(core.SETTINGS), mtime(now.MARKET) + mtime(now.MAPCARD), mtime(now.CLOSED) + mtime(now.AWAY) + mtime(engine_.STATS), snaps[-1] if snaps else '',
+        stamp = (mtime(core.answers()), mtime(core.PLAN) + mtime(core.PROFILE) + mtime(core.SETTINGS), mtime(now.MARKET) + mtime(now.MAPCARD), mtime(now.CLOSED) + mtime(now.AWAY) + mtime(engine_.STATS) + mtime(card.FILE), snaps[-1] if snaps else '',
                  a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER) + mtime(now.PATCH), mtime(WELCOME) + mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.OWN) + mtime(farm.STATE) + mtime(prices.FILE))
         if stamp != cache['stamp']:
             s = now.refresh()
@@ -376,12 +376,27 @@ def address(port): return f'http://127.0.0.1:{port}/'
 def phone_address(port): return f"http://{pc.lan_address() or 'this-pc'}:{port}/{core.settings()['display']['secret']}/" if phone_on() else ''
 
 
+def _detached_windows(cmd):
+    """Start cmd through WMI (WmiPrvSE.exe) so an assistant's shell cleanup cannot kill the display server when its command exits."""
+    if any(k in os.environ for k in ('WRAECLASTR_PLAYER', 'WRAECLASTR_PORT', 'WRAECLASTR_HOST', 'WRAECLASTR_GUARD')): return False
+    ps = lambda s: "'" + s.replace("'", "''") + "'"
+    script = (f"$si=New-CimInstance -ClassName Win32_ProcessStartup -Property @{{ShowWindow=[uint16]0}} -ClientOnly;"
+              f"$r=Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{{CommandLine={ps(subprocess.list2cmdline(cmd))};CurrentDirectory={ps(ROOT)};ProcessStartupInformation=$si}};"
+              f"exit ([int]$r.ReturnValue)")
+    try:
+        r = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', script], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=core.HIDDEN, timeout=10)
+        return r.returncode == 0
+    except (OSError, subprocess.SubprocessError): return False
+
+
 def start_another(*args):
     """The page as a program of its own. It asks the ones that are running to go."""
     exe = sys.executable
     if core.WINDOWS and os.path.exists(w := os.path.join(os.path.dirname(exe), 'pythonw.exe')): exe = w
+    cmd = [exe, os.path.abspath(__file__), *args]
+    if core.WINDOWS and _detached_windows(cmd): return
     how = dict(creationflags=core.HIDDEN | 0x00000200) if core.WINDOWS else dict(start_new_session=True)
-    subprocess.Popen([exe, os.path.abspath(__file__), *args], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **how)
+    subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **how)
 
 
 def start_in_background():

@@ -150,3 +150,56 @@ def test_a_piece_of_gear_is_judged_by_all_main_skills_and_by_the_mana():
     assert damage < 0 and 'Mana no longer holds' in words[0] and words[1:] == ['A +16%', 'B -4%']
     assert facts.whole(6, {'A': 6}, .3, .25) == (6, []), 'who lives from flasks and pauses anyway does not lose by that'
     assert facts.whole(6, {'A': 6}, .5, 1.1) == (6, ['Mana holds in a fight'])
+
+
+def test_empty_detail_formats_suggestions_and_truncates():
+    import todo
+    assert todo.empty_detail(1, []) == '1 empty support socket'
+    assert todo.empty_detail(2, []) == '2 empty support sockets'
+    assert todo.empty_detail(2, ['Second Wind III']) == '2 empty: Second Wind III'
+    assert todo.empty_detail(1, ['Culmination II', 'Heavy Swing', 'Heft']) == '1 empty: Culmination II, Heavy Swing'
+    assert todo.empty_detail(2, ['Very Long Support Name One', 'Very Long Support Name Two']) == '2 empty: Very Long Support Name One'
+    assert todo.empty_detail(3, ['One', 'Two', 'Three', 'Four']) == '3 empty: One, Two, Three'
+
+
+def test_room_deduplicates_and_filters_supports(monkeypatch):
+    import todo
+    fake = dict(
+        fits={'My Buff': ['Alpha I', 'Alpha II', 'Alpha III', 'Beta I', 'Gamma I', 'Delta I', 'Costly']},
+        supports={
+            'Alpha I': [0, 'Alpha', 1],
+            'Alpha II': [0, 'Alpha', 3],
+            'Alpha III': [0, 'Alpha', 5],   # tier 5 too high when level=40
+            'Beta I': [0, 'Beta', 2],       # rejected
+            'Gamma I': [0, 'Gamma', 2],     # blocked by attr_room Strength < 5
+            'Delta I': [10, 'Delta', 2],    # affordable when spare=10
+            'Costly': [30, 'Costly', 1],    # too much Spirit
+        },
+        colour={'Alpha I': 'Dexterity', 'Alpha II': 'Dexterity', 'Alpha III': 'Dexterity', 'Beta I': 'Dexterity', 'Gamma I': 'Strength', 'Delta I': 'Intelligence', 'Costly': 'Strength'},
+    )
+    monkeypatch.setattr(todo.tables, 'load', lambda: fake)
+    picks, cheapest = todo.room(dict(name='My Buff', kind='buff', supports=[]), spare=10, level=40, attr_room={'Strength': 3, 'Dexterity': 10, 'Intelligence': 10}, rejected={'beta i'})
+    assert picks == ['Alpha II', 'Delta I'] and cheapest == 0
+    picks_hi, _ = todo.room(dict(name='My Buff', kind='buff', supports=[dict(name='Alpha I')]), spare=10, level=90, attr_room={'Strength': 10, 'Dexterity': 10, 'Intelligence': 10})
+    assert picks_hi == ['Beta I', 'Gamma I', 'Delta I']
+
+
+def test_picks_from_filters_and_deduplicates():
+    from types import SimpleNamespace
+    import card
+    h = SimpleNamespace(no={'rejected gem'}, n=dict(attributes=[dict(have={})], spirit=dict(spare=50)), drops=lambda: 4, profile=dict(build=dict(openers=[]), fight=dict(full=[])))
+    row = lambda name, gain, tier=3, **kw: dict(dict(name=name, gain=[gain, 0, 0, 0], tier=tier, lineage=False, only=False, cooldown=False, full=False, grown=None, open=[], heavy=[], helps=[], text='', colour=None, spirit=0, over=None), **kw)
+    r = dict(damage=100, now=[], new=[
+        row('Rejected Gem', 40),
+        row('High Tier', 39, tier=5),
+        row('Lineage Gem', 38, lineage=True),
+        row('Conditional Gem', 37, only=True),
+        row('Heavy Gem', 36, heavy=['-50% area']),
+        row('Alpha II', 30, tier=4),
+        row('Alpha I', 25, tier=2),
+        row('Beta', 20, tier=3),
+        row('Tiny', 1.5, tier=1),
+    ])
+    assert card.picks_from(h, 'Wind Blast', r) == ['Alpha II', 'Beta']
+    assert card.picks_from(h, 'Wind Blast', dict(damage=100, now=[], new=[row('Heavy Gem', 20, heavy=['-50% area'])])) == ['Heavy Gem']
+    assert card.picks_from(h, 'Wind Blast', dict(damage=0, now=[], new=[row('Beta', 20)])) == []

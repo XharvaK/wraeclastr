@@ -13,15 +13,16 @@ WEAPONS = {'Quarterstaff': ('Quarterstaff', None, 'weapon.warstaff', True), 'Sta
            'One Hand Sword': ('One Hand Sword', None, 'weapon.onesword', False), 'Two Hand Sword': ('Two Hand Sword', None, 'weapon.twosword', True), 'Flail': ('Flail', None, 'weapon.flail', False), 'Claw': ('Claw', None, 'weapon.claw', False),
            'Dagger': ('Dagger', None, 'weapon.dagger', False), 'Trap': ('Trap', None, 'weapon.trap', True)}
 CASTING = ('Staff', 'Wand', 'Sceptre')  # these hit nobody themselves
-OFFHANDS = {'Shield': 'armour.shield', 'Buckler': 'armour.buckler', 'Focus': 'armour.focus', 'Quiver': 'armour.quiver'}
+SHIELD_TYPES = ('Shield', 'Tower Shield', 'Targe', 'Crest Shield')
+OFFHANDS = {'Shield': 'armour.shield', 'Tower Shield': 'armour.shield', 'Targe': 'armour.shield', 'Crest Shield': 'armour.shield', 'Buckler': 'armour.buckler', 'Focus': 'armour.focus', 'Quiver': 'armour.quiver'}
 # word for a hunt: (slot in the import, type in the database, category on the trade site)
 SLOTS = {'boots': ('Boots', 'Boots', 'armour.boots'), 'gloves': ('Gloves', 'Gloves', 'armour.gloves'), 'helmet': ('Helm', 'Helmet', 'armour.helmet'), 'body armour': ('BodyArmour', 'Body Armour', 'armour.chest'), 'belt': ('Belt', 'Belt', 'accessory.belt'),
          'amulet': ('Amulet', 'Amulet', 'accessory.amulet'), 'ring': ('Ring', 'Ring', 'accessory.ring'), 'second ring': ('Ring2', 'Ring', 'accessory.ring'), 'weapon': ('Weapon', None, None), 'offhand': ('Offhand', None, None), 'jewel': ('PassiveJewels', 'Jewel', 'jewel')}
 OTHER_WORDS = {'body': 'body armour', 'chest': 'body armour', 'helm': 'helmet', 'ring 2': 'second ring', 'shield': 'offhand', 'buckler': 'offhand', 'focus': 'offhand', 'quiver': 'offhand', 'necklace': 'amulet'}
 WORD = {v[0]: k for k, v in SLOTS.items()}
 # type in the database: what the modifiers in tables.json call it
-TAGS = {'Boots': 'boots', 'Gloves': 'gloves', 'Helmet': 'helmet', 'Body Armour': 'body_armour', 'Shield': 'shield', 'Belt': 'belt', 'Amulet': 'amulet', 'Ring': 'ring', 'Quiver': 'quiver', 'Focus': 'focus', 'Jewel': 'jewel'}
-ARMOUR = ('Boots', 'Gloves', 'Helmet', 'Body Armour', 'Shield')
+TAGS = {'Boots': 'boots', 'Gloves': 'gloves', 'Helmet': 'helmet', 'Body Armour': 'body_armour', 'Shield': 'shield', 'Tower Shield': 'shield', 'Targe': 'shield', 'Crest Shield': 'shield', 'Buckler': 'buckler', 'Belt': 'belt', 'Amulet': 'amulet', 'Ring': 'ring', 'Quiver': 'quiver', 'Focus': 'focus', 'Jewel': 'jewel'}
+ARMOUR = ('Boots', 'Gloves', 'Helmet', 'Body Armour', 'Shield', 'Tower Shield', 'Targe', 'Crest Shield', 'Buckler')
 SPECIAL = re.compile(r'^(Runeforged|Runemastered|Rune)\b|Breach|Unset')  # not what drops from an ordinary monster
 
 _bases = {}
@@ -79,7 +80,7 @@ def kinds():
 
 def best_base(kind, level, have, sub=None):
     """The strongest ordinary base of that type somebody of this level can wear."""
-    fit = [b for b in bases().values() if b['type'] == kind and not b['hidden'] and not SPECIAL.search(b['name']) and can_wear(b, level, have) and (sub is None or (b.get('subtype') or '') == sub)]
+    fit = [b for b in bases().values() if (b['type'] in SHIELD_TYPES if kind == 'Shield' else b['type'] == kind) and not b['hidden'] and not SPECIAL.search(b['name']) and can_wear(b, level, have) and (sub is None or (b.get('subtype') or '') == sub)]
     if not fit and sub and '/' in sub: return best_base(kind, level, have, sub.split('/')[0])  # mixed bases start a little later
     return max(fit, key=lambda b: (defence(b), b['level'], b['name']), default=None)
 
