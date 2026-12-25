@@ -7,7 +7,7 @@ import pytest
 
 from conftest import ROOT
 
-MEASURE = '''<script>setTimeout(function look(n){
+MEASURE = '''<script>setTimeout(async function look(n){
   if(!S||!document.querySelector('#orbs h2'))return n>0&&setTimeout(look,200,n-1);
   const o=document.querySelector('#orbs'),end=o.getBoundingClientRect().bottom+1,seen=q=>{const e=document.querySelector(q);return!!e&&e.offsetHeight>0},wide=q=>[...document.querySelectorAll(q)].some(e=>e.scrollWidth>e.clientWidth+1);
   parent.postMessage({view:location.pathname.split('/')[1],page:document.querySelector('#page').className,attr:seen('#attr'),pool:seen('#pool p'),weak:seen('#weak'),orbs:document.querySelectorAll('.orb').length,say:seen('#say'),
@@ -16,7 +16,7 @@ MEASURE = '''<script>setTimeout(function look(n){
     line:document.querySelector('#say').textContent,cards:0,cutoff:[...document.querySelectorAll('.find')].filter(e=>e.scrollHeight>e.clientHeight+1||e.getBoundingClientRect().bottom>document.querySelector('#board').getBoundingClientRect().bottom+1).map(e=>e.textContent),
     watch:[...document.querySelectorAll('.find .watch')].map(e=>e.textContent),finds:document.querySelectorAll('.find').length,on_top:pairs('.find')||pairs('#page>*'),nested:document.querySelectorAll('button button,[role=button] button').length,fix:[...document.querySelectorAll('#todo .fix .slot')].map(e=>e.textContent),
     head:document.querySelector('#orbs h2').textContent,arrows:document.querySelectorAll('[data-act]').length,spirit:[...document.querySelectorAll('#orbs .bad')].filter(e=>e.offsetHeight).length===1,close:!!document.querySelector('.bar [data-post="/close"]'),puts:document.querySelectorAll('#todo .put').length,inert:document.querySelector('#page').inert,
-    small:[...document.querySelectorAll('.act,#help,.bar button,#zoom:not([hidden])')].filter(e=>e.offsetHeight&&(e.offsetHeight<44||e.offsetWidth<44)).map(e=>e.textContent||e.id),...look_at_tour(),...click()},'*')},1500,40);
+    small:[...document.querySelectorAll('.act,#help,.bar button,#zoom:not([hidden])')].filter(e=>e.offsetHeight&&(e.offsetHeight<44||e.offsetWidth<44)).map(e=>e.textContent||e.id),...look_at_tour(),...click(),card:await card()},'*')},1500,40);
   function pairs(q){const r=[...document.querySelectorAll(q)].map(e=>e.getBoundingClientRect()).filter(b=>b.height);return r.some((a,i)=>r.some((b,j)=>j>i&&a.left<b.right-2&&b.left<a.right-2&&a.top<b.bottom-2&&b.top<a.bottom-2))}
   /* a heads-up is put away and offers the way back, a click on the second suggestion shows it, and the button makes the tree bigger and small again */
   function click(){const x={},page=document.querySelector('#page'),no=document.querySelector('#say [data-post^="/away/"]'),pick=document.querySelectorAll('.pick[data-step]')[1],z=()=>document.querySelector('#zoom');
@@ -24,6 +24,8 @@ MEASURE = '''<script>setTimeout(function look(n){
     if(pick&&!page.className){pick.click();x.second=document.querySelectorAll('.pick')[1].className+' '+page.className;document.querySelectorAll('.pick')[1].click();document.querySelectorAll('.pick')[0].click();
       z().click();x.bigger=page.className+z().getAttribute('aria-expanded');z().click();x.smaller=page.className+z().getAttribute('aria-expanded')}
     return x}
+  /* a click on a find opens it in the browser, and the card looks the same after it */
+  async function card(){const c=document.querySelector('.find[data-post]');if(!c)return null;const was=c.innerHTML;c.click();for(let i=0;i<40&&c.disabled;i++)await new Promise(r=>setTimeout(r,50));return c.innerHTML===was&&!c.disabled}
   function look_at_tour(){const t=[...document.querySelectorAll('#tour section')],r=t.map(e=>e.getBoundingClientRect()),before=t.length;
     const x={cards:before,cut:t.filter(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1).map(e=>e.textContent),aside:r.filter(b=>b.left<0||b.right>innerWidth+1).length,
       over:r.some((a,i)=>r.some((b,j)=>j>i&&a.left<b.right-2&&b.left<a.right-2&&a.top<b.bottom-2&&b.top<a.bottom-2))};
@@ -122,6 +124,10 @@ def test_a_find_is_never_cut_off(seen, view):
     """What a card says last is what keeps the player from buying the wrong thing."""
     x = seen[view]; assert x['finds'] == 4 and not x['cutoff'] and not x['on_top'], x
     assert len(x['watch']) == 3 and all('2 Dexterity short' in w for w in x['watch']), x
+
+
+@pytest.mark.parametrize('view', ['market', 'marketwindow'])
+def test_a_find_stays_as_it_is_after_a_click(seen, view): assert seen[view]['card'] is True, 'its pictures and lines were replaced with bare text'
 
 
 @pytest.mark.parametrize('view', ['step', 'stepwindow', 'broken'])

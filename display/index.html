@@ -545,10 +545,10 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act],[data-post]');
   if(b){const card=/^\/open\/(\d)$/.exec(b.dataset.post||'');
     if(card&&PHONE){const url=S.board.cards[card[1]-1].link;if(/^https:\/\/www\.pathofexile\.com\/trade2\//.test(url||''))window.open(url,'_blank','noopener');return} /* the phone has a browser of its own */
-    const was=b.textContent,post=b.dataset.post||'/act/'+b.dataset.act;b.disabled=true;if(/^\/(hunt|filter)/.test(post))b.textContent='One moment'; /* nobody has to wonder whether the click was seen */
+    const was=b.textContent,post=b.dataset.post||'/act/'+b.dataset.act;busy=/^\/(hunt|filter)/.test(post);b.disabled=true;if(busy)b.textContent='One moment'; /* nobody has to wonder whether the click was seen */
     const prevHid=hid,changedHid='undo'in b.dataset||(/^\/away/.test(post)&&!!b.closest('#say'));
     if('undo'in b.dataset)hid=null;else if(changedHid){hid={post,a:b.closest('#say').querySelector('p')?.firstChild?.textContent||'',until:Date.now()+9000};setTimeout(fresh,9200)}
-    send(post).then(ok=>{if(!ok&&changedHid){hid=prevHid;fresh()}if(b.isConnected){b.disabled=false;b.textContent=was}});return}
+    send(post).then(ok=>{if(!ok&&changedHid){hid=prevHid;fresh()}if(b.isConnected){b.disabled=false;if(busy)b.textContent=was /* a market card is more than its text */}});return}
   const li=e.target.closest('#todo .put')?.parentNode;
   if(li){
     const job=S.jobs.find(j=>j.key===li.dataset.key),back=gone&&gone.job.key===li.dataset.key&&!job,prevGone=gone;
