@@ -127,6 +127,7 @@ def only_one(what, wait=100):
 # section: key: (default, what it means). The order is the order in the file.
 SETTINGS_SHAPE = {
     'you': {'name': ('', 'what the coach calls you'),
+            'language': ('en', 'en or tr: the language of setup'),
             'coach': ('claude-code', 'the AI assistant you use: claude-code, codex, gemini, antigravity or other'),
             'time_zone': ('', 'empty for the time of this PC, or a name like "Europe/Paris"'),
             'input': ('keyboard', 'gamepad or keyboard: the coach words steps for it'),
