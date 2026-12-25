@@ -29,6 +29,7 @@
   coach.py profile            draft the build profile again from the last import (after a respec)
   coach.py patch              patch day: what the official notes mean for every character, everything brought up to date, one brief
   coach.py update             after an update of Path of Building
+  coach.py upgrade            update Wraeclastr itself and its Python packages (--check, --code, --deps, --auto on/off)
   coach.py prices, farm, log  what orbs are worth, what is worth picking up, what the game's log says
 
 Every command knows --help. It starts the tool with the Python that setup prepared, so nothing has to be activated first.
@@ -37,7 +38,7 @@ import os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TOOLS = {'start': 'start', 'card': 'card', 'plan': 'plan', 'now': 'now', 'hunt': 'hunt', 'waystone': 'waystone', 'db': 'reference', 'wiki': 'wiki', 'tree': 'tree_scan', 'worth': 'worth', 'numbers': 'engine', 'filter': 'loot_filter', 'resale': 'resale', 'share': 'share',
-         'sync': 'imports', 'login': 'login', 'profile': 'draft', 'update': 'update', 'patch': 'patch', 'art': 'tree_art', 'prices': 'prices', 'farm': 'farm', 'log': 'gamelog', 'characters': 'roster', 'play': 'roster', 'display': '../display/server', 'setup': '../setup'}
+         'sync': 'imports', 'login': 'login', 'profile': 'draft', 'update': 'update', 'upgrade': 'self_update', 'patch': 'patch', 'art': 'tree_art', 'prices': 'prices', 'farm': 'farm', 'log': 'gamelog', 'characters': 'roster', 'play': 'roster', 'display': '../display/server', 'setup': '../setup'}
 
 
 def python():
@@ -51,7 +52,7 @@ def main():
     what = sys.argv[1]
     if what not in TOOLS: print(f"There is no command '{what}'. The commands: {', '.join(TOOLS)}"); return 2
     if sys.version_info < (3, 11): print(f'Wraeclastr needs Python 3.11 or newer, this is {sys.version.split()[0]}.'); return 2
-    more = ['--list'] if what == 'characters' else sys.argv[2:]  # that one only shows, "play" is the one that switches
+    more = ['--list', *sys.argv[2:]] if what == 'characters' else sys.argv[2:]  # that one only shows, "play" is the one that switches
     script = os.path.normpath(os.path.join(ROOT, 'tools', TOOLS[what] + '.py'))
     exe = sys.executable if what == 'setup' else python()
     env = dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONUTF8='1')

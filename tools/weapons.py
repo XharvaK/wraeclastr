@@ -21,7 +21,7 @@ def level_lines(category, level):
     """{line: the levels it can have} for the skill levels a weapon of that kind rolls. The one for all Attack Skills comes from an Essence."""
     mine = gear.tags_in(category)
     out = {t: sorted({int(x[1]) for x in m['tiers'] if x[0] <= level and mine & set(x[3])}) for t, m in tables.load()['mods'].items() if LEVELS.match(t)}
-    return {**{t: n for t, n in out.items() if n}, '+# to Level of all Attack Skills': []}
+    return {**{t: n for t, n in out.items() if n}, '+# to Level of all Attack Skills': [2, 3, 4]}
 
 
 def without(it, lines):
@@ -42,11 +42,16 @@ def weigh(source, act, worn, slot, category, level):
     rate = printed(worn, 'Attacks per Second') if worn else 0
     if not v or not v['dps'] or not rate or worn.get('rarity') == 'Unique': return None
     base, lines = gear.base_of(worn), level_lines(category, level); worn = dict(worn, inventoryId=slot)
+    if not base: return None
     more = lambda x, on: pretend.edited(on, explicitMods=[*(on.get('explicitMods') or []), dict(description=x)])
     count = lambda kinds: sum(int(m[0]) for x in character.lines_of(worn) if re.sub(r'\d+', '#', x) in kinds and (m := re.findall(r'\d+', x)))
     has, bare = count(lines), without(worn, lines)
-    asks = {t: {has, *(n[-3:-1] or n)} - {0} for t, n in lines.items()}  # the very best roll costs a fortune, the search for one less finds it too
-    tries = {'bare': bare, 'crit': more('50% increased Critical Hit Chance', bare), 'Physical': more(f'Adds {ADD} to {ADD} Physical Damage', bare),
+    hit = base.get('weapon') or {}
+    usual = [x['weapon']['CritChanceBase'] for x in gear.in_category(category) if (x.get('weapon') or {}).get('CritChanceBase')]
+    low = statistics.mode(usual) if usual else 0
+    crit_line, step = ('50% increased Critical Hit Chance', .5 * hit.get('CritChanceBase', 0)) if hit.get('CritChanceBase', 0) else (f'+{low:g}% to Critical Hit Chance', low)
+    asks = {t: {count({t}), *(n[-3:-1] or n)} - {0} for t, n in lines.items()}  # the very best roll costs a fortune, the search for one less finds it too
+    tries = {'bare': bare, 'crit': more(crit_line, bare) if step else bare, 'Physical': more(f'Adds {ADD} to {ADD} Physical Damage', bare),
              **{e: more(f'Adds {ADD} to {ADD} {e} Damage', bare) for e in totals.ELEMENTS[:3]}, **{(t, n): more(t.replace('#', str(n)), bare) for t, ns in asks.items() for n in ns | {1}}}
     got = {k: 1 + m['hits'] / 100 for k, m in zip(tries, engine.try_on(source, act, list(tries.values()), True)) if m}
     if set(got) != set(tries) or got['bare'] <= 0: return None
@@ -54,20 +59,21 @@ def weigh(source, act, worn, slot, category, level):
     lines = {t: n for t, n in lines.items() if one[t, 1] > 1.005}  # Projectile Skills do nothing for who hits with the staff
     has = count(lines); word = max(lines, key=lambda t: len(lines[t]), default=None)
     by_level = {0: 1, **({n: one[word, n] for n in asks[word]} if word else {})}
-    hit = base.get('weapon') or {}; flat = [sum(map(float, re.findall(r'\d+', x))) / 2 for x in character.lines_of(worn) if re.fullmatch(r'Adds \d+ to \d+ Physical Damage', x)]
+    flat = [sum(map(float, re.findall(r'\d+', x))) / 2 for x in character.lines_of(worn) if re.fullmatch(r'Adds \d+ to \d+ Physical Damage', x)]
     plain = (hit.get('PhysicalMin', 0) + hit.get('PhysicalMax', 0)) / 2 + sum(flat)
     # What a point of physical and of elemental damage a second brings. Physical grows with the quality and the percentages of the weapon.
     a = (one['Physical'] - 1) / (ADD * v['physical dps'] / plain) if plain and v['physical dps'] else 0
     b = max(one[e] - 1 for e in totals.ELEMENTS[:3]) / (ADD * rate)
     if max(a, b) <= 0: return None
-    kind, unit = ('physical dps', a) if b < .8 * a else ('elemental dps', b) if a < .8 * b else ('dps', max(a, b))
-    enough = (a * v['physical dps'] + b * v['elemental dps']) / unit
-    c, step = printed(worn, 'Critical Hit Chance'), .5 * hit.get('CritChanceBase', 0)
+    if v.get('chaos dps', 0) > .1 * v['dps']:
+        kind, enough = 'dps', v['dps']
+    else:
+        kind, unit = ('physical dps', a) if b < .8 * a else ('elemental dps', b) if a < .8 * b else ('dps', max(a, b))
+        enough = (a * v['physical dps'] + b * v['elemental dps']) / unit
+    c = printed(worn, 'Critical Hit Chance')
     slope = max(one['crit'] - 1, 0) / step if step else 0  # damage for one more percent of Critical Hit Chance
-    usual = [x['weapon']['CritChanceBase'] for x in gear.in_category(category) if (x.get('weapon') or {}).get('CritChanceBase')]
-    low = statistics.mode(usual) if usual else 0
     ask = (low, round(1.3 * low)) if low and 100 * slope * c >= MATTERS else (0,)
-    need = lambda n, x: enough * by_level[has] / by_level[n] / max(1 + slope * ((x or c) - c), .1)
+    need = lambda n, x: enough * by_level.get(has, 1) / by_level[n] / max(1 + slope * ((x or c) - c), .1)
     return dict(kind=kind, enough=round(enough), has=has, levels=by_level, crit=ask, need=need, lines=list(lines), worth=dict(physical=a, elemental=b, crit=slope))
 
 

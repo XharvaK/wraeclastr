@@ -242,12 +242,12 @@ def by_hand(why, steps, what, done):
 LOG_IN = '  1. Click "New", then "Import/Export Build" at the top left.\n  2. The first time: click "Authorize with Path of Exile" and allow it in your browser. That is the website of the game, and nobody here sees it.'
 
 
-def who(s, start):
+def who(s, start, skip_one=False):
     """The name of the character to coach, picked by the player from what Path of Building got from the game's server. Never a guess.
     start() brings Path of Building up in the background and says '' or why it cannot."""
     import login
     path = core.answers(); kind, seen = in_file(path); now = core.character(); wish = (answers or {}).get('character'); again = f'Go on later with:  {core.CMD} setup character'
-    if kind == 'one' and (wish == seen['name'] or not wish and yes('this_character', f"The last import in Path of Building is {about(seen)}. Is that the one?", seen['name'] == now or not now)): return seen['name']
+    if not skip_one and kind == 'one' and (wish == seen['name'] or not wish and yes('this_character', f"The last import in Path of Building is {about(seen)}. Is that the one?", seen['name'] == now or not now)): return seen['name']
     if kind != 'list':
         why = start() or login.characters(say, lambda: True)  # "Go ahead?" was about that too
         if why:
@@ -259,7 +259,7 @@ def who(s, start):
             got = by_hand(why, LOG_IN, 'Waiting for the list of your characters...', listed)
             if not got: raise Later(f'There is no list of your characters yet. {again}')
             kind, seen = got
-            if kind == 'one': return seen['name'] if yes('this_character', f'That was {about(seen)}. Is that the one?') else who(s, start)
+            if kind == 'one': return seen['name'] if yes('this_character', f'That was {about(seen)}. Is that the one?') else who(s, start, skip_one=True)
         else: kind, seen = in_file(path)
         if kind != 'list': raise Later(f'The account you logged in with has no character in Path of Exile 2. {again}')
     order = sorted(seen, key=lambda c: (c['name'] != now, -c['level']))
@@ -376,8 +376,8 @@ def filter_part(s):
     if not core.ready(): raise Later('That needs a character first.')
     if not s['game']['filters']: return say('No folder for loot filters, so there is nothing to do.')
     here = all(os.path.exists(os.path.join(loot_filter.STORE, loot_filter.file_of(k))) for k in range(len(loot_filter.VERSIONS)))
+    if quick and not yes('loot_filter', f"\nA loot filter that follows {core.character()}? It builds on NeverSink's (free, github.com/NeverSinkDev, 2 MB) and is one new file in the game's folder, yours stay as they are."): return say(f'Fine. Later:  {core.CMD} setup filter')
     if not here:
-        if quick and not yes('loot_filter', f"\nA loot filter that follows {core.character()}? It builds on NeverSink's (free, github.com/NeverSinkDev, 2 MB) and is one new file in the game's folder, yours stay as they are."): return say(f'Fine. Later:  {core.CMD} setup filter')
         if not yes('download_filter', "Your loot filter builds on NeverSink's (free, MIT licence). Download it from github.com/NeverSinkDev, about 2 MB?", answers is None): return say(f'Fine. Later:  {core.CMD} filter --get')
         try: loot_filter.get(say)
         except (OSError, ValueError) as e: raise Later(f'That did not work ({e}). Try again later:  {core.CMD} filter --get') from None

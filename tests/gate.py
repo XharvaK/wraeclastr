@@ -11,6 +11,7 @@ import os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIVATE = re.compile(r'(^|/)(player|data|\.venv|characters|imports)/|(^|/)(settings|build)\.toml$|(^|/)(plan|hunt|stash|poe_api_response|last_import)\.json$|(^|/)(?<!templates/)(HANDOFF|LEARNED|NOW)\.md$|\d{4}-\d\d-\d\d_\d{4,6}\.json$')
+BINARY = re.compile(r'\.(mp3|webp|png)$', re.I)
 
 
 def people():
@@ -47,11 +48,14 @@ def main():
         for k, w in enumerate(words, 1):
             if w.search(text): found.append(f'{place}: pattern {k}')
     for name in files:
-        with open(os.path.join(ROOT, name), 'rb') as f: look(f'file {name}', name + '\n' + f.read().decode('utf-8', 'replace'))
+        if BINARY.search(name): look(f'file {name}', name)
+        else:
+            with open(os.path.join(ROOT, name), 'rb') as f: look(f'file {name}', name + '\n' + f.read().decode('utf-8', 'replace'))
     for kind, name, body in objects():
         n += 1
         if kind == 'tree': continue  # names of files come with the files
-        look(f'{kind} {name}', name + '\n' + body.decode('utf-8', 'replace'))
+        if kind == 'blob' and BINARY.search(name): look(f'{kind} {name}', name)
+        else: look(f'{kind} {name}', name + '\n' + body.decode('utf-8', 'replace'))
     for x in dict.fromkeys(found): print(x)
     print(f"{'NOT CLEAN' if found else 'clean'}: {len(files)} files, {n} objects in the history, {len(words)} patterns")
     return 1 if found else 0

@@ -25,7 +25,7 @@ Every command below is `py -3 coach.py ...` in Windows and `python3 coach.py ...
 1. Run `coach.py start`. When it says that **setup has not run**, do what it says: greet the player, let them run setup in a terminal of their
    own (it asks questions), and stay around to help. Everything else waits until then.
 2. When the game runs, it opens the page, waits for a fresh import (up to 75 seconds) and prints who the player is, the character and its folder,
-   `LEARNED.md`, what changed and `NOW.md`. When the player says the game is starting and it is not up yet, add `--open`. For a chat about the project itself it leaves the page alone.
+   `LEARNED.md`, `HANDOFF.md` (when short), what changed and the card for "what now?" (`--all` adds all of `NOW.md` and the farming news). When the player says the game is starting and it is not up yet, add `--open`. For a chat about the project itself it leaves the page alone.
 3. Read `HANDOFF.md` in that folder.
 4. Say something new on the page, `coach.py plan say "..."`: the old line is from last session.
 5. Start your watcher (section 2, "Speak up by yourself").

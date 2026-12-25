@@ -40,11 +40,12 @@ def listed():
 
 def possible(area, jobs):
     """[(score, id, a, b)] of everything that can be done now, best first."""
+    if prices.solo(): return []
     stack, s, out, have = prices.load()['stack'], read(STATE), [], {k for k, n in read(STASH).items() if n}
     for t in listed():
         own = t.get('own') in have
         if not own and not t.get('a') or s.get('no', {}).get(t['id'], 0) >= ENOUGH: continue
-        can = [(stack[n][0], n) for n, lv in t['items'].items() if lv <= area and n in stack]
+        can = [(stack[n][0], n) for n, lv in t['items'].items() if isinstance(lv, (int, float)) and lv <= area and n in stack]
         if not can or max(can)[0] < WORTH: continue
         ex, item = max(can)
         need = bool(t.get('need')) and any(j['key'].startswith('swap:') and t['need'] in j['key'].lower() for j in jobs)
@@ -55,12 +56,12 @@ def possible(area, jobs):
 
 def tips(area, jobs):
     """Today's tips as heads-ups. The same three all day, the least seen ones tomorrow."""
-    all_, s = {t[1]: t for t in possible(area, jobs)}, read(STATE)
+    s = read(STATE)
     if s.get('day') != today():
         shown = s.get('shown', {})
         for i in s.get('ids', []): shown[i] = shown.get(i, 0) + 1
-        s.update(day=today(), ids=[], shown=shown); all_ = {}
-        write(s); all_ = {t[1]: t for t in possible(area, jobs)}
+        s.update(day=today(), ids=[], shown=shown); write(s)
+    all_ = {t[1]: t for t in possible(area, jobs)}
     if all_ and not s.get('ids'): s['ids'] = list(all_)[:A_DAY]; write(s)
     return [dict(key='head:farm:' + i, a=all_[i][2], b=all_[i][3], hunt=None) for i in s.get('ids', []) if i in all_]
 
@@ -91,7 +92,7 @@ def look(force=False):
     else: L += [f'  Maxroll news: {title}  {url}' for url, title in [x for x in found if x[0] not in seen][:5 if first else 8]] or ['  Maxroll news: nothing new.']
     L.append(f'  Your part, two or three minutes: read what looks useful, do one web search for what players farm right now, and put at most three finds in {core.shown(OWN)},\n'
              f'  in the shape of db/farm.json, with source and date. Only 1.0 and later, no boosting sites. Take out what no longer holds. Nothing useful is a fine answer. Do not report this to {core.name()} unless it changes their plans.')
-    s = read(STATE); s.update(looked=today(), seen=sorted(seen | {u for u, _ in found or []})[-600:]); write(s)
+    s = read(STATE); s.update(looked=today(), seen=list(dict.fromkeys([*(s.get('seen') or []), *(u for u, _ in found or [])]))[-600:]); write(s)
     return '\n'.join(L)
 
 

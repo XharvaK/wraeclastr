@@ -12,7 +12,7 @@
 
 Facts come from the import and the game's log. Choices (next passives, goals, messages) come from plan.json, the build from build.toml in the folder of the character.
 """
-import argparse, json, math, os, re, sys, time
+import argparse, hashlib, json, math, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'display')]
@@ -155,7 +155,7 @@ def board(plan, gear):
         p = read_json(PATCH, {}).get('card') or {}  # the short version of a patch brief, for the rest of the evening
         return dict(kind='focus', id=p['id'], title=p['title'], lines=p['lines'][:7]) if p.get('lines') and p['id'] not in closed and time.time() - p.get('at', 0) < 3 * 3600 else None
     if f.get('steps'):  # one step at a time, with a Done button
-        key, all_ = 'steps:' + str(f['title']), [x if isinstance(x, dict) else dict(do=str(x)) for x in f['steps']]
+        key, all_ = 'steps:' + hashlib.sha256(json.dumps(f, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12], [x if isinstance(x, dict) else dict(do=str(x)) for x in f['steps']]
         n = read_json(STEPS, {}); n = n.get('done', 0) if n.get('id') == key else 0
         if key in closed or n >= len(all_): return None
         return dict(kind='step', id=key, title=str(f['title']), n=n + 1, of=len(all_), do=str(all_[n].get('do', '')), how=str(all_[n].get('how', '')))
@@ -163,10 +163,10 @@ def board(plan, gear):
     return dict(kind='focus', id=key, title=str(f['title']), lines=[re.sub(r'^\s*(?:\d+[.)]|[-*\u2022])\s+', '', str(x)) for x in f.get('lines') or []][:7]) if key not in closed else None
 
 
-def pool():
+def pool(act=None):
     """Life, Energy Shield and the biggest hits, worked out by Path of Building's engine. 'old' when a newer import is still being counted, None when there are none."""
     s, source = engine.read(), imports.newest()
-    return dict(s, old=not source or s.get('body') != imports.body(source)) if s.get('life') else None
+    return dict(s, old=not source or s.get('body') != imports.body(source) or (act is not None and s.get('act') != act)) if s.get('life') else None
 
 
 def stats_body():
@@ -392,7 +392,7 @@ def build(note=None):
         need = need + r['points'] if len(wants) > 2 else r['points']
         r['level'] = (c.get('level') or 1) + max(need - spare, 0)
     skills, gear = worn(c, plan); hero = totals.ahead(c)
-    play, hits = playing(hero, session), pool(); gains, seen = (hits or {}).get('gains') or {}, (hits or {}).get('seen') or {}
+    play, hits = playing(hero, session), pool(act); gains, seen = (hits or {}).get('gains') or {}, (hits or {}).get('seen') or {}
     for r in routes:
         key = 'node:' + r['target']; r['gains'] = facts.told(gains.get(key), seen.get(key)); r['gain'] = ', '.join(r['gains'])
         r['waste'] = facts.wasted(seen.get(key)); r['dead'], r['side'] = facts.dead(lines_of(r), gains, seen)
@@ -519,7 +519,9 @@ def uncounted(s):
 
 def report(s, found, effect, since, short=False):
     """The part a coach reads first. short: without what is broken and what is for the coach alone, the card and private() have that."""
-    L = [f'CHANGED SINCE YOU LAST LOOKED (import of {clock(since)}):'] + [f"  - {e['text']}" for e in found] if found else ['NOTHING NEW since you last looked.']
+    same_day = core.local(since).date() == core.local(time.time()).date()
+    stamp = clock(since) if same_day else f"{core.local(since):%b %d}, {clock(since)}"
+    L = [f'CHANGED SINCE YOU LAST LOOKED (import of {stamp}):'] + [f"  - {e['text']}" for e in found] if found else ['NOTHING NEW since you last looked.']
     if effect: L += ['WHAT IT DID:'] + [f'  - {x}' for x in effect]
     if short: return '\n'.join(L + ([f"  - {s['plan_error']}"] if s['plan_error'] else []))
     if s['traps'] or s['tight'] or s['plan_error']: L += ['TRAPS:'] + [f'  - {x}' for x in ([s['plan_error']] if s['plan_error'] else []) + s['traps'] + s['tight']]
@@ -543,7 +545,7 @@ PATIENCE = 420  # seconds something may stay broken before a coach is woken: it 
 def alarms(s):
     """What is broken for longer than a moment and nobody was woken for yet. Everything else is on the page, for free."""
     old, t = read_json(ALARMS, {}), time.time()
-    wrong = {j['key'] if j['key'] == 'points' else 'broken:' + j['a']: j['a'] + (f": {j['b']}" if j['b'] else '') for j in s['jobs'] if j['kind'] == 'fix'}
+    wrong = {j['key']: j['a'] + (f": {j['b']}" if j['b'] else '') for j in s['jobs'] if j['kind'] == 'fix'}
     good, step = old.get('good', []) if old.get('act') == s['act'] else [], 3 if s['act'] >= core.ENDGAME else 10  # a new act lowers everything, that is no alarm
     three = [r for r in s['resistances'] if r['element'] != 'Chaos']
     wrong.update({f"fell:{r['element']}": f"{r['element']} Resistance fell under {'the cap' if r['goal'] >= r['cap'] else 'what this act asks for'}: {r['real']}%" for r in three if r['under'] >= step and r['element'] in good})

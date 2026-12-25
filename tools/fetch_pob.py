@@ -3,7 +3,7 @@
 Setup gets the first copy, patch day a newer one. Only the copy in data/PathOfBuilding is ever touched, never one that the player installed.
 What the player has in it (the login, saved builds) moves along unopened. Standard library only: setup needs this before anything is installed.
 """
-import hashlib, json, os, re, shutil, sys, time, urllib.request, zipfile
+import hashlib, json, os, re, shutil, sys, time, urllib.error, urllib.request, zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core, finder  # noqa: E402
@@ -36,13 +36,20 @@ def fetch(url, dest, total, digest='', say=core.say):
     """A big file, with progress. One that broke off goes on where it stopped. The checksum decides whether it is used."""
     part = dest + '.part'; have = os.path.getsize(part) if os.path.exists(part) else 0
     if have >= total > 0: os.remove(part); have = 0
-    r = urllib.request.urlopen(urllib.request.Request(url, headers=dict(AGENT, **({'Range': f'bytes={have}-'} if have else {}))), timeout=60)
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(url, headers=dict(AGENT, **({'Range': f'bytes={have}-'} if have else {}))), timeout=60)
+    except urllib.error.HTTPError as e:
+        if e.code == 416 and have:
+            os.remove(part); have = 0
+            r = urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=60)
+        else: raise
     if have and r.status != 206: have = 0
     shown = time.time()
     with r, open(part, 'ab' if have else 'wb') as f:
         while chunk := r.read(1 << 20):
             f.write(chunk); have += len(chunk)
             if time.time() - shown > 5: shown = time.time(); say(f'  {size(have)} of {size(total)}')
+    if total > 0 and not digest and have != total: os.remove(part); raise Later('The download size did not match, so I threw it away. Try again.')
     h = hashlib.sha256()
     with open(part, 'rb') as f:
         while chunk := f.read(1 << 20): h.update(chunk)
@@ -59,7 +66,12 @@ def download(d, say=core.say):
     except OSError as e: raise Later(f'The download broke off ({e}). Try again, it goes on where it stopped.') from None
     say('Unpacking...')
     new = finder.MINE + '.new'; shutil.rmtree(new, ignore_errors=True)
-    with zipfile.ZipFile(pack) as z: z.extractall(new)
+    try:
+        with zipfile.ZipFile(pack) as z: z.extractall(new)
+    except (zipfile.BadZipFile, OSError) as e:
+        shutil.rmtree(new, ignore_errors=True)
+        if os.path.exists(pack): os.remove(pack)
+        raise Later(f'The downloaded archive could not be unpacked ({e}). Try again.') from None
     os.remove(pack)
     top = next((base for base, _, files in os.walk(new) if 'Launch.lua' in files), None)
     if not top or finder.good_pob(top): raise Later('What I downloaded does not look like Path of Building for PoE 2. This version of Wraeclastr may need an update.')
@@ -82,7 +94,7 @@ def mend():
     if not os.path.isdir(finder.MINE): return _patient(os.rename, old, finder.MINE)
     there = set(os.listdir(finder.MINE))
     for name in os.listdir(old):
-        if name in there and name not in OWN: continue
+        if name not in (*OWN, 'poe_api_response.json'): continue
         dst = os.path.join(finder.MINE, name)
         if name in there: (shutil.rmtree if os.path.isdir(dst) else os.remove)(dst)
         _patient(shutil.move, os.path.join(old, name), dst)

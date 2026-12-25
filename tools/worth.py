@@ -68,7 +68,7 @@ def stage(c, act, ahead):
     p = core.profile(); main, nodes = p['build']['main_skills'], reference.nodes()
     gems = sorted([g.get('typeLine') or '', sorted(s.get('typeLine') or '' for s in g.get('socketedItems') or [])] for g in c.get('skills') or [] if g.get('typeLine') in main or not main)
     rules = sorted(nodes[i]['name'] for i in character.allocated(c) if i in nodes and nodes[i]['keystone']) + sorted(i.get('name') or '' for i in c.get('equipment') or [] if i.get('rarity') == 'Unique')
-    return dict(gems=gems, rules=rules, fight=sorted(p['fight']['switches']), name=c.get('name'), cls=c.get('class'), level=(c.get('level') or 1) // LEVELS, ahead=ahead, act=act, skills=p['build']['main_skills'][:1], tables=tables.SHAPE, weapon=(gear.base_of(next((i for i in c.get('equipment') or [] if i.get('inventoryId') == 'Weapon'), {})) or {}).get('type'), pob=core.pob_version())
+    return dict(gems=gems, rules=rules, fight=sorted(p['fight']['switches']), worth=sorted(p['worth'].items()), name=c.get('name'), cls=c.get('class'), level=(c.get('level') or 1) // LEVELS, ahead=ahead, act=act, skills=p['build']['main_skills'][:1], tables=tables.SHAPE, weapon=(gear.base_of(next((i for i in c.get('equipment') or [] if i.get('inventoryId') == 'Weapon'), {})) or {}).get('type'), pob=core.pob_version())
 
 
 def lines_to_try(level):
@@ -106,13 +106,19 @@ def load(): return core.read_json(FILE, {})
 def fresh(c, act, ahead): return load().get('stage') == stage(c, act, ahead)
 
 
-def general(line, life=None):
-    """Percent for a line the engine cannot measure, by the player's own [worth] or the general list. None when neither knows it."""
+def custom(line):
+    """The player's own weight for a line under [worth], or None."""
     low = line.lower()
     for words, per in core.profile()['worth'].items():
         if words.lower() in low:
             n = re.search(r'\d+(?:\.\d+)?', line)
             return float(per) * float(n[0] if n else 1)
+    return None
+
+
+def general(line, life=None):
+    """Percent for a line the engine cannot measure, by the player's own [worth] or the general list. None when neither knows it."""
+    if (own := custom(line)) is not None: return own
     for rx, per, *_ in GENERAL:
         m = re.fullmatch(rx, line)
         if not m: continue
@@ -152,6 +158,7 @@ def score(it, per=None, resist=True):
     per, d, s, more = per if per is not None else load().get('per', {}), 0, 0, 0
     for text, n, line in pieces(it):
         if ignored(line): continue
+        if (own := custom(line)) is not None: more += own; continue
         hits = resist_of(text)
         if hits:
             if resist:
@@ -167,7 +174,12 @@ def total(damage, survival): return damage * core.profile()['fight']['damage_wei
 def comfort(it):
     """Percent for what the engine leaves out."""
     per = load().get('per', {})
-    return sum(general(line) or 0 for text, _, line in pieces(it or {}) if text not in per and not resist_of(text) and not ignored(line))
+    out = 0
+    for text, _, line in pieces(it or {}):
+        if ignored(line): continue
+        if (own := custom(line)) is not None: out += own
+        elif text not in per and not resist_of(text): out += general(line) or 0
+    return out
 
 
 def oddities(new, old=None):

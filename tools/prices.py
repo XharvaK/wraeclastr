@@ -20,7 +20,7 @@ UNIQUES = 'UniqueArmours UniqueAccessories UniqueWeapons UniqueJewels UniqueFlas
 
 def league():
     """The league to look prices up in. Solo leagues have no market of their own, their parent league says what things are worth."""
-    return re.sub(r'^SSF\s+|\s+SSF$|\s*\(PL\d+\)$', '', core.profile()['character']['league'] or 'Standard')
+    return re.sub(r'\s+', ' ', re.sub(r'\b(?:Solo Self-Found|SSF)\b|\(PL\d+\)', '', core.profile()['character']['league'] or 'Standard')).strip()
 
 
 def solo(): return bool(re.search(r'\bSSF\b|Solo Self-Found', core.profile()['character']['league'] or ''))
@@ -39,7 +39,7 @@ def fetch():
         try: return kind, t, ask(f"{'exchange/current' if kind == 'stack' else 'stash/current/item'}/overview?league={q}&type={t}")
         except (OSError, ValueError): return kind, t, None
     with ThreadPoolExecutor(4) as pool: got = list(pool.map(one, [('stack', t) for t in STACKS] + [('unique', t) for t in UNIQUES]))
-    rate = next((d['core']['rates']['exalted'] for k, t, d in got if t == 'Currency' and d and (d.get('core') or {}).get('rates')), None)  # one Divine in Exalted
+    rate = next((d['core']['rates'].get('exalted') for k, t, d in got if t == 'Currency' and d and (d.get('core') or {}).get('rates')), None)  # one Divine in Exalted
     if not rate: raise SystemExit(f'poe.ninja has no prices for {league()}. The old list stays.')
     out = dict(at=int(time.time()), league=league(), divine=rate, stack={}, uniques=[], missing=[t for _, t, d in got if not d])
     for kind, t, d in got:
@@ -47,15 +47,26 @@ def fetch():
         if kind == 'stack':
             name = {i['id']: i['name'] for i in d['core']['items'] + d.get('items', [])}
             for x in d['lines']:
-                if x.get('primaryValue') and x['id'] in name: out['stack'][name[x['id']]] = [round(x['primaryValue'] * rate, 2), round(x.get('volumePrimaryValue') or 0, 2), t]
-        else: out['uniques'] += [[x['name'], x['baseType'], round(x['primaryValue'] * rate, 2), x.get('listingCount') or 0] for x in d['lines'] if x.get('primaryValue')]
+                if x.get('primaryValue') and x['id'] in name and (ex := x['primaryValue'] * rate) > 0:
+                    out['stack'][name[x['id']]] = [round(ex, 4 if ex < .01 else 2), round(x.get('volumePrimaryValue') or 0, 2), t]
+        else:
+            for x in d['lines']:
+                if x.get('primaryValue') and x.get('baseType') and (ex := x['primaryValue'] * rate) > 0:
+                    out['uniques'].append([x['name'], x['baseType'], round(ex, 4 if ex < .01 else 2), x.get('listingCount') or 0])
     core.write_json(FILE, out)
     return out
 
 
+_cache = {}
+
+
 def load():
     """The saved list. Prices of another league count for nothing."""
-    d = core.read_json(FILE, {})
+    try: stamp = os.stat(FILE).st_mtime_ns
+    except OSError: return dict(at=0, divine=0, stack={}, uniques=[], missing=[])
+    key = (FILE, stamp)
+    if key not in _cache: _cache.clear(); _cache[key] = core.read_json(FILE, {})
+    d = _cache[key]
     return d if d.get('league') == league() else dict(at=0, divine=0, stack={}, uniques=[], missing=[])
 
 

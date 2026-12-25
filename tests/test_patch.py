@@ -65,7 +65,7 @@ def pc(tmp_path, monkeypatch, data):
     it.steam, it.wrote, it.built, it.out, it.url, it.size = steam, wrote, built, '0.27.0', '', 0
     built('0.27.0', '2026/12/20')
     monkeypatch.setattr(fetch_pob, 'newest', newest); monkeypatch.setattr(update, 'stale', lambda: []); monkeypatch.setattr(update, 'run', lambda *a, **k: ['database'])
-    monkeypatch.setattr(patch, 'numbers', lambda source: dict(it.numbers.get(character.load(source)['name'], dict(damage=100, survival=1000, life=500, es=0, spirit=0, attributes=dict(Strength=3)))))
+    monkeypatch.setattr(patch, 'numbers', lambda source, *_: dict(it.numbers.get(character.load(source)['name'], dict(damage=100, survival=1000, life=500, es=0, spirit=0, attributes=dict(Strength=3)))))
     gamelog.forget(); yield it; gamelog.forget()
 
 
@@ -356,3 +356,27 @@ def test_the_page_lets_go_while_the_folder_changes(tmp_path, monkeypatch):
     t = threading.Thread(target=page); t.start()
     with hidden.aside(10) as why: assert why == '' and hidden.others(), 'to everybody else the folder is taken'
     t.join(); assert not hidden.others() and not hidden.paused()
+
+
+def test_patch_regressions(pc, notes, monkeypatch):
+    begin(pc); pc.steam('101'); read(pc, notes.text); patch.tell(['done'])
+    pc.steam('102'); patch.notice()  # open exists without notes; report() must fall back to game notes
+    assert '1.0.2' in '\n'.join(patch.report(patch.book()))
+    # caught_up keeps behind when every character recount fails
+    d = patch.book(); d['behind'] = dict(label='1.0.3', day='2026-12-27', pob='0.27.0', before={'Testa': dict(file='missing.json', damage=100, survival=100, life=100, es=0, spirit=0, attributes={})})
+    patch.keep(d)
+    monkeypatch.setattr(patch, 'numbers', lambda *a, **k: (_ for _ in ()).throw(RuntimeError('boom')))
+    out = patch.caught_up(d)
+    assert any('keeping the old baseline' in x for x in out) and 'behind' in d
+    # check() never auto-downloads NeverSink's filter
+    import engine, hunt
+    called = []
+    monkeypatch.setattr(loot_filter, 'get', lambda *a, **k: called.append(1))
+    monkeypatch.setattr(core, 'market_on', lambda: True)
+    monkeypatch.setattr(hunt, 'call', lambda *a, **k: dict(result=[dict(entries=[dict(type='Iron Ring')])]))
+    monkeypatch.setattr(hunt, 'search', lambda *a, **k: dict(total=1))
+    monkeypatch.setattr(engine, 'run', lambda *a, **k: dict(strange=[]))
+    fp = pc.tmp / 'f.filter'; fp.write_text('Show\n\tBaseType == "Iron Ring"\n')
+    monkeypatch.setattr(loot_filter, 'target', lambda: str(fp))
+    patch.check()
+    assert not called

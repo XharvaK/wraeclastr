@@ -4,7 +4,7 @@ character you import. Only a full import of the character that is played is ever
 
   coach.py sync           fetch the character now, when Path of Building can, and say what is there
 """
-import hashlib, json, os, re, shutil, sys, time
+import hashlib, json, os, re, shutil, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -52,7 +52,7 @@ def newest():
 
 def copy(source, dest):
     os.makedirs(os.path.dirname(dest), exist_ok=True)
-    tmp = f'{dest}.{os.getpid()}.tmp'
+    tmp = f'{dest}.{os.getpid()}.{threading.get_ident()}.{time.monotonic_ns()}.tmp'
     shutil.copy2(source, tmp)
     for left in range(20, -1, -1):
         try: return os.replace(tmp, dest)

@@ -11,7 +11,7 @@ What was tried for real, and what was not. If an advice sounds wrong, it may be:
 | The first look at the page | Drawn and clicked by a browser without a window, at the size of a TV, a small window and a phone |
 | Small, cheap models as the coach | The commands give them finished answers with the numbers. **Nobody has measured how well they coach** |
 | Advice, words and looks | Another model, Gemini, went through everything on December 24, 2026 and wrote 44 findings. Each was checked, most were right and are fixed |
-| The way it works with one real player | A private forerunner coaches one Monk in Windows. This version shares its ideas and many of its parts, but **nobody has played with it yet** |
+| The way it works with one real player | Tested in live Windows playtesting with a real character (plus the private forerunner Monk setup that shares these ideas and parts) |
 | The automatic import | On GitHub's computers, without a login: Path of Building starts without a window, says that it needs a login, prepares one up to the address for the browser, and closes again. In Windows and in Ubuntu, there with rusty-path-of-building 0.3.7 built with its own LuaJIT. **Nobody has logged in this way yet**, and a real import with this version has not happened. The forerunner imports in Windows every five minutes with the same timer |
 | The Linux port with a real login, the folders under Steam and Proton, a window on a Linux desktop | **Not tested.** Written from documentation. Setup shows what it found and lets you correct it |
 | The phone | Tested with a browser that pretends to be a phone, not with a real one |

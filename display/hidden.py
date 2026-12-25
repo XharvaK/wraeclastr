@@ -123,6 +123,7 @@ class Common:
             end = time.time() + wait
             while self.running() and time.time() < end: time.sleep(0.2)
             if self.running(): self.end()
+        if hasattr(self, 'cleanup'): self.cleanup()
         self.let_go()
 
 
@@ -159,19 +160,27 @@ if core.WINDOWS:
             self.desktop = self.desktop or u32.CreateDesktopW(DESKTOP, None, None, 0, 0x10000000, None)
             if not self.desktop: raise ctypes.WinError(ctypes.get_last_error())
             if not self.job:
-                self.job, limits = k32.CreateJobObjectW(None, None), LIMITS(flags=0x2000)  # closing the job closes Path of Building
-                if not k32.SetInformationJobObject(self.job, 9, ctypes.byref(limits), ctypes.sizeof(limits)): raise ctypes.WinError(ctypes.get_last_error())
+                job, limits = k32.CreateJobObjectW(None, None), LIMITS(flags=0x2000)  # closing the job closes Path of Building
+                if not job: raise ctypes.WinError(ctypes.get_last_error())
+                if not k32.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits)):
+                    err = ctypes.get_last_error(); k32.CloseHandle(job); self.job = None; raise ctypes.WinError(err)
+                self.job = job
             s, p = STARTUP(desktop=DESKTOP), PROCESS()
             s.cb = ctypes.sizeof(s)
             block = ctypes.create_unicode_buffer(''.join(f'{k}={v}\0' for k, v in sorted(environment().items(), key=lambda x: x[0].upper())) + '\0')
             # below normal priority, no console, and it waits with its first step until it belongs to the job
             if not k32.CreateProcessW(line[0], ctypes.create_unicode_buffer(subprocess.list2cmdline(line)), None, None, False, 0x4000 | 0x400 | 0x8000000 | 0x4, block, core.pob_folder(), ctypes.byref(s), ctypes.byref(p)): raise ctypes.WinError(ctypes.get_last_error())
-            k32.AssignProcessToJobObject(self.job, p.process); k32.ResumeThread(p.thread)
+            if not k32.AssignProcessToJobObject(self.job, p.process):
+                err = ctypes.get_last_error(); k32.TerminateProcess(p.process, 0); k32.CloseHandle(p.thread); k32.CloseHandle(p.process); raise ctypes.WinError(err)
+            k32.ResumeThread(p.thread)
             k32.CloseHandle(p.thread)
             if self.process: k32.CloseHandle(self.process)
             self.process, self.pid = p.process, p.pid
 
         def end(self): k32.TerminateProcess(self.process, 0); k32.WaitForSingleObject(self.process, 5000)
+
+        def cleanup(self):
+            if self.process: k32.CloseHandle(self.process); self.process = None; self.pid = 0
 else:
     def links(folder):
         """A folder that looks like Path of Building's own, with the timer in front: its settings, its login and its import file stay the real ones."""
@@ -179,7 +188,7 @@ else:
         os.makedirs(folder); real = core.pob_folder()
         for name in {*os.listdir(real), 'poe_api_response.json', 'Settings.xml'}:  # the last two may not be there yet, a link makes them in the right place
             os.symlink(os.path.join(real, name), os.path.join(folder, 'Launch_pob.lua' if name == 'Launch.lua' else name))
-        if not os.path.exists(os.path.join(folder, 'lua')): os.symlink(core.pob_lua(), os.path.join(folder, 'lua'))
+        if not os.path.lexists(os.path.join(folder, 'lua')): os.symlink(core.pob_lua(), os.path.join(folder, 'lua'))
         shutil.copyfile(TIMER, os.path.join(folder, 'Launch.lua'))
         return folder
 
@@ -207,6 +216,11 @@ else:
                 try: os.killpg(self.pid, how)  # the virtual screen goes with it
                 except ProcessLookupError: return
                 with contextlib.suppress(subprocess.TimeoutExpired): self.process.wait(4); return
+
+        def cleanup(self):
+            if self.process and self.process.stdin:
+                with contextlib.suppress(OSError): self.process.stdin.close()
+            self.process = None; self.pid = 0
 
 
 @contextlib.contextmanager

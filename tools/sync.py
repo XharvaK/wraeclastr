@@ -29,8 +29,9 @@ def _read(name):
 
 
 def _want(**new):
-    d = {**_read('want.txt'), 'character': core.character(), **new, 'every': EVERY}
-    core.write_text(os.path.join(core.AUTO, 'want.txt'), ''.join(f'{k}={v}\n' for k, v in d.items()))
+    with core.only_one('want', wait=5):
+        d = {**_read('want.txt'), **new, 'every': EVERY}
+        core.write_text(os.path.join(core.AUTO, 'want.txt'), ''.join(f'{k}={v}\n' for k, v in d.items()))
 
 
 def by_hand():
@@ -46,7 +47,7 @@ def display_is_open(): _want(alive=int(time.time()))
 
 def ask_soon():
     """An import as soon as Path of Building can, without waiting for it."""
-    _want(request=int(time.time()))
+    _want(request=int(time.time()), character=core.character())
 
 
 def ask_quit():
@@ -74,7 +75,7 @@ def import_now(wait=8.0, fresh_for=45):
     s = status()
     if s['state'] in ('off', 'manual', 'login', 'signing'): return False
     if time.time() - s['last_ok'] < fresh_for: return True
-    asked = int(time.time()); _want(request=asked)
+    asked = int(time.time()); _want(request=asked, character=core.character())
     end = time.time() + wait
     while time.time() < end:
         time.sleep(0.25)

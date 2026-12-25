@@ -96,7 +96,7 @@ def missed(c, act, area=None):
     Certain for the acts that are done. In the act of today only what lies two area levels or more behind."""
     have = set((c.get('passives') or {}).get('hashes') or [])
     if not have: return []
-    out = [r[0:1] + r[2:5] for r in REWARDS if not have & set(r[5]) and (r[0] < act or r[0] == act and area and act < core.ENDGAME and area >= r[1] + 2)]
+    out = [r[0:1] + r[2:5] for r in REWARDS if not set(r[5]) <= have and (r[0] < act or r[0] == act and area and act < core.ENDGAME and area >= r[1] + 2)]
     rank = lambda r: next((k for k, w in enumerate(('Spirit', 'Resistance', 'Charm', 'Life', 'resistance')) if w in r[3]), 9)
     return sorted(out, key=rank)
 

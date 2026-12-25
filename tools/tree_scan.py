@@ -96,9 +96,17 @@ def suggest(source, act, ahead, most=5):
 
 def by_line(source, act, ahead, order, alloc, cls, names):
     """Every stat line on the way to these notables, by itself. A way is only worth its points when its lines do something for this character."""
-    ids = {reference.display(i, cls)[0].lower(): i for i, n in reference.nodes().items() if n['notable'] and not n['ascendancy_id'] and not n['mastery']}
-    if wrong := [n for n in names if n.lower() not in ids]: raise SystemExit(f"There is no notable called {', '.join(wrong)} for a {cls}.")
-    ways = {ids[n.lower()]: reference.path(alloc, ids[n.lower()], cls) or [] for n in names}
+    ids = {}
+    for n in names:
+        hits = [i for i in reference.find(n, cls) if (reference.nodes()[i]['notable'] or reference.nodes()[i]['keystone']) and not reference.nodes()[i]['ascendancy_id'] and not reference.nodes()[i]['mastery']]
+        if not hits: continue
+        owned = next((i for i in hits if i in alloc), None)
+        if owned is not None: ids[n.lower()] = (owned, []); continue
+        ways_ = [(reference.path(alloc, i, cls), i) for i in hits]
+        best = min((p for p in ways_ if p[0]), key=lambda t: len(t[0]), default=(None, hits[0]))
+        ids[n.lower()] = (best[1], best[0] or [])
+    if wrong := [n for n in names if n.lower() not in ids]: raise SystemExit(f"There is no notable or keystone called {', '.join(wrong)} for a {cls}.")
+    ways = {ids[n.lower()][0]: ids[n.lower()][1] for n in names}
     texts = list(dict.fromkeys(x for w in ways.values() for x in on_the_way(w, cls))); runs = {}
     tests = [[str(i), 'nodes', '', ' '.join(map(str, w))] for i, w in ways.items() if w] + [['line:' + x, 'stat', x] for x in texts]
     for s in order[:2] or [None]:

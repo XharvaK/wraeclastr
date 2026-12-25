@@ -83,11 +83,12 @@ class Stall:
 
     def fits(self, x, q):
         it, f, price = x['item'], {k: v['filters'] for k, v in q['filters'].items()}, x['listing']['price']
-        if any(k not in ('type_filters', 'trade_filters', 'req_filters', 'equipment_filters') for k in f): raise AssertionError(f'the site has no such filters: {list(f)}')
+        if any(k not in ('type_filters', 'trade_filters', 'req_filters', 'equipment_filters', 'misc_filters') for k in f): raise AssertionError(f'the site has no such filters: {list(f)}')
         kind = f.get('type_filters', {})
         if 'category' in kind and kind['category']['option'] != x['category'] or 'type' in q and q['type'] != it['baseType'] or 'name' in q and q['name'] != it['name']: return False
         if 'option' in f['trade_filters']['price'] and f['trade_filters']['price']['option'] != price['currency'] or not within(price['amount'], {k: v for k, v in f['trade_filters']['price'].items() if k != 'option'}): return False
         if not all(within(printed(it, k), v) for k, v in f.get('equipment_filters', {}).items()): return False
+        if 'corrupted' in f.get('misc_filters', {}) and bool(it.get('corrupted')) != (f['misc_filters']['corrupted']['option'] == 'true'): return False
         asks = {r['name'].lower().replace('level', 'lvl'): int(r['values'][0][0]) for r in it['requirements']}
         limits = f.get('req_filters', {})
         if {'str', 'dex', 'int'} & set(limits) and not {'str', 'dex', 'int'} & set(asks): return False  # what asks for no Attribute at all is hidden by such a limit: every ring

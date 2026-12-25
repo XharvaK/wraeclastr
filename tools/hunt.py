@@ -83,15 +83,17 @@ def wait_for(calls):
 def turn(method):
     """Wait until one more call is fine. Remembered on disk, so hunts right after each other count together."""
     while True:
-        d, t = read_json(CALLS, {}), time.time()
-        wait, done = wait_for(1), [x for x in d.get(method, []) if t - x < 300]
-        for calls, seconds in LIMITS[method]:
-            recent = [x for x in done if t - x < seconds]
-            if len(recent) >= calls: wait = max(wait, recent[-calls] + seconds - t + 0.1)
-        if wait <= 0: break
+        with core.only_one('market_calls', wait=5):
+            d, t = read_json(CALLS, {}), time.time()
+            wait, done = wait_for(1), [x for x in d.get(method, []) if t - x < 300]
+            for calls, seconds in LIMITS[method]:
+                recent = [x for x in done if t - x < seconds]
+                if len(recent) >= calls: wait = max(wait, recent[-calls] + seconds - t + 0.1)
+            if wait <= 0:
+                write_json(CALLS, {**d, method: done + [t]})
+                return
         if wait > 20: raise pause(wait)
         time.sleep(wait)
-    write_json(CALLS, {**d, method: done + [t]})
 
 
 def call(method, path, body=None):
@@ -101,8 +103,11 @@ def call(method, path, body=None):
         with urllib.request.urlopen(r, timeout=25) as a: return json.loads(a.read())
     except urllib.error.HTTPError as e:
         if e.code == 429:
-            wait = int(e.headers.get('Retry-After') or 60)
-            write_json(CALLS, {**read_json(CALLS, {}), 'blocked': time.time() + wait, 'why': {k: v for k, v in e.headers.items() if k.lower().startswith(('x-rate-limit', 'retry-after'))}})
+            raw_wait = e.headers.get('Retry-After')
+            try: wait = max(math.ceil(float(raw_wait)), 1) if raw_wait else 60
+            except ValueError: wait = 60
+            with core.only_one('market_calls', wait=5):
+                write_json(CALLS, {**read_json(CALLS, {}), 'blocked': time.time() + wait, 'why': {k: v for k, v in e.headers.items() if k.lower().startswith(('x-rate-limit', 'retry-after'))}})
             raise pause(wait)
         if e.code in (502, 503, 504): raise Stop('The market is down right now, mostly that is a patch or a restart. Try again in a few minutes.')
         raise Stop(f'The market refused the search ({e.code}): {e.read().decode(errors="replace")[:200]}')
@@ -184,7 +189,8 @@ def judge(c, cls, act, before, worn, it, slot, spec):
 
 # ---------- queries ----------
 
-ORBS = {'chaos': 'Chaos Orb', 'regal': 'Regal Orb', 'alch': 'Orb of Alchemy', 'vaal': 'Vaal Orb', 'annul': 'Orb of Annulment', 'chance': 'Orb of Chance', 'aug': 'Orb of Augmentation', 'transmute': 'Orb of Transmutation', 'mirror': 'Mirror of Kalandra'}
+ORBS = {'chaos': 'Chaos Orb', 'regal': 'Regal Orb', 'alch': 'Orb of Alchemy', 'vaal': 'Vaal Orb', 'annul': 'Orb of Annulment', 'chance': 'Orb of Chance', 'aug': 'Orb of Augmentation', 'transmute': 'Orb of Transmutation', 'mirror': 'Mirror of Kalandra',
+        'gcp': "Gemcutter's Prism", 'artificers': "Artificer's Orb", 'greater-exalted': 'Greater Exalted Orb', 'perfect-exalted': 'Perfect Exalted Orb', 'greater-chaos': 'Greater Chaos Orb', 'perfect-chaos': 'Perfect Chaos Orb'}
 
 
 def in_exalted(price):
@@ -203,9 +209,11 @@ def floors(c, cls, act, before, worn, slot, category):
     if act >= core.ENDGAME: out['chaos'] = min(v['chaos'], next(r['under'] for r in off['resistances'] if r['element'] == 'Chaos')) - 4  # a little less is fine when there is Life for it, the engine decides
     if off['spirit']['spare'] < 0: out['spirit'] = min(v['spirit'], -off['spirit']['spare'])
     if v['movement']: out['movement'] = v['movement']
-    out.update({k: round(0.7 * v[k]) for k in ('evasion', 'energy shield', 'armour') if k in core.profile()['build']['defences'] and market.printed_on(k, category)})
+    defences = {d.lower() for d in core.profile()['build']['defences']}
+    out.update({k: round(0.7 * v[k]) for k in ('evasion', 'energy shield', 'armour', 'runic ward') if k in defences and market.printed_on(k, category)})
     had = totals.shortages(before)
     gap = {a.lower(): n - had.get(a, 0) for a, n in totals.shortages(off).items() if n > had.get(a, 0)}  # one travel passive closes ONE_NODE of it, judge() throws out what lacks more
+    gap = {a: n for a, n in gap.items() if where(a, category)}
     out.update({a: n - ONE_NODE for a, n in gap.items()})
     if sum(gap.values()) > ONE_NODE and len(gap) > 1:  # several at once: how many of them it has to carry at the very least, otherwise most of what is read cannot be worn
         big = sorted(gap.values(), reverse=True)
@@ -294,7 +302,8 @@ def exact_link(r):
     """(a search that finds this one listing and nothing else, how many it finds). A jewel is nothing but its lines, so ten with the same lines for the
     same price are one and the same thing, and any of them will do."""
     it, price = r['item'], r['listing']['price']
-    f = {'trade_filters': {'filters': {'price': {'min': price['amount'], 'max': price['amount'], 'option': price['currency']}}}}
+    f = {'trade_filters': {'filters': {'price': {'min': price['amount'], 'max': price['amount'], 'option': price['currency']}}},
+         'misc_filters': {'filters': {'corrupted': {'option': 'true' if it.get('corrupted') else 'false'}}}}
     q = {'status': {'option': 'securable'}, 'type': it.get('baseType') or it['typeLine'], 'filters': f, 'stats': [{'type': 'and', 'filters': []}]}
     if it.get('rarity') == 'Unique': q['name'] = it['name']
     else: f['type_filters'] = {'filters': {'rarity': {'option': (it.get('rarity') or 'Rare').lower()}}}
@@ -302,7 +311,7 @@ def exact_link(r):
     for k in ('explicitMods', 'fracturedMods', 'craftedMods', 'desecratedMods', 'implicitMods'):
         for m in it.get(k) or []:
             if not isinstance(m, dict) or not m.get('hash'): continue
-            text = character.clean(m['description']); nums = [float(x) for x in re.findall(r'\d+(?:\.\d+)?', text)]
+            text = character.clean(m['description']); nums = [float(x) for x in re.findall(r'-?\d+(?:\.\d+)?', text)]
             # The market stores "adds 7 to 9" as the average, "35% reduced" as -35 and rounds 8.76, so those only have to be there.
             pins.append({'id': m['hash'].replace('stat.', '', 1), **({'value': {'min': nums[0], 'max': nums[0]}} if len(nums) == 1 and nums[0] == int(nums[0]) and ' reduced ' not in text else {})})
     d = search({'query': q, 'sort': {'price': 'asc'}})
@@ -310,7 +319,7 @@ def exact_link(r):
         for x in pins: x.pop('value', None)
         d = search({'query': q, 'sort': {'price': 'asc'}})
         if r['id'] not in d.get('result', []): return None, 0
-    twins = r['item'].get('baseType') in {b['name'] for b in gear.in_category('jewel')} and pins and all('value' in x for x in pins)
+    twins = bool(d.get('result')) and r['item'].get('baseType') in {b['name'] for b in gear.in_category('jewel')} and pins and all('value' in x for x in pins)
     return page() + d['id'], 1 if twins else d.get('total', 0)
 
 
@@ -334,10 +343,23 @@ def read_spec(s=None, c=None, act=1):
     s['budget'] = s.get('budget') or plan.get('budget') or acts.budget(act)
     if not isinstance(s['budget'], (int, float)) or s['budget'] <= 0: raise Stop('Give a budget in Exalted, for example "budget": 10.')
     limit = s.get('max') or plan.get('budget_max') or most or ('1 Divine' if act >= core.ENDGAME else 3 * s['budget'])
-    divine = re.fullmatch(r'([\d.]+) *divines?', str(limit).strip().lower())
-    # Better gear is priced in whole Divines, so a limit in Divine gets a little air for the market's own rate.
-    s['max'] = max(float(divine[1]) * prices.load()['divine'] if divine else float(limit), s['budget'])
-    s['top'], s['ask'] = (f'{float(divine[1]):g} Divine', math.ceil(s['max'] * 1.04)) if divine and s['max'] > s['budget'] else (f"{s['max']:g} Exalted", s['max'])
+    raw = str(limit).strip().lower()
+    divine = re.fullmatch(r'([\d.]+) *divines?', raw)
+    chaos = re.fullmatch(r'([\d.]+) *chaos(?: *orbs?)?', raw)
+    exalted = re.fullmatch(r'([\d.]+) *(?:ex|exalts?|exalted(?: *orbs?)?)?', raw)
+    book = prices.load()
+    try:
+        if divine: val, top_word = float(divine[1]) * book['divine'], f'{float(divine[1]):g} Divine'
+        elif chaos:
+            c_ex = (book['stack'].get('Chaos Orb') or [0])[0]
+            if c_ex <= 0: raise Stop('Chaos Orb has no known price right now, so give max in Exalted or Divine.')
+            val, top_word = float(chaos[1]) * c_ex, f'{float(chaos[1]):g} Chaos'
+        elif exalted: val, top_word = float(exalted[1]), f'{float(exalted[1]):g} Exalted'
+        else: raise ValueError(limit)
+    except ValueError: raise Stop(f'"{limit}" is not a valid max budget. Use a number of Exalted, "50 Chaos" or "1 Divine".') from None
+    if val <= 0: raise Stop('Give a positive max budget.')
+    s['max'] = max(val, s['budget'])
+    s['top'], s['ask'] = (top_word, math.ceil(s['max'] * 1.04)) if divine and s['max'] > s['budget'] else (top_word if s['max'] > s['budget'] else f"{s['max']:g} Exalted", s['max'])
     if s.get('unique'): s['unique'], s['base'] = unique(s['unique'], s.get('base'), s['category'])
     return s
 
@@ -374,7 +396,7 @@ def wishes(c, slot, later):
     if base and gear.weapon_type(base) and gear.dps(base) and gear.weapon_type(base) not in gear.CASTING: return ['dps']
     rolls = {t for t, *_ in gear.rolls(base, c.get('level') or 1)} if base else set()
     short = [r['element'].lower() for r in sorted(later['resistances'][:3], key=lambda r: -r['under']) if r['under'] >= 10 and f"+#% to {r['element']} Resistance" in rolls][:2]
-    lines = [market.SHORT.get(t) or next((e.lower() for e in worth.resist_of(t)[:1]), None) or t for _, t, *_ in (worth.best_lines(base, c.get('level') or 1) if base else [])[:4]]
+    lines = [market.SHORT.get(t) or (lambda rs: 'elemental' if len(rs) >= 3 else rs[0].lower() if rs else None)(worth.resist_of(t)) or t for _, t, *_ in (worth.best_lines(base, c.get('level') or 1) if base else [])[:4]]
     return list(dict.fromkeys(short + lines))[:3] or ['life']
 
 
@@ -455,18 +477,21 @@ def settle(spec, worn, before, rated):
     cards, unlinked = [], []
     for r, j, qid, cost in good[:5]:
         if len(cards) == 3: break
-        link, hits = exact_link(r)
-        if link and hits == 1: cards.append(dict(card(r, j, link, qid), total=round(total_of(j), 1), hits=j['tried']['damage'], paid=cost))
+        try: link, matched = exact_link(r)
+        except Stop:
+            if cards: break
+            raise
+        if link and matched == 1: cards.append(dict(card(r, j, link, qid), total=round(total_of(j), 1), hits=j['tried']['damage'], paid=cost))
         else: unlinked.append(f"{r['item'].get('name')} for {r['listing']['price']['amount']:g} {r['listing']['price']['currency'].capitalize()}")
     if len(cards) > 1:  # why each one is there
         for k in cards: k['why'] = 'In between'
         for name, k in (('Cheapest', min(cards, key=lambda k: k['paid'])), ('Strongest', max(cards, key=lambda k: k['total'])), *([('Most damage', max(cards, key=lambda k: k['hits']))] if hits else []), ('Best for the money', cards[0])): k['why'] = name
     top, low = spec['top'], f"{spec['budget']:g} Exalted"
-    best = min((x for x in rated if x[1]['gap'] <= ONE_NODE), key=lambda x: asks(x[3], spec['max']) - total_of(x[1]), default=None)
+    best = min((x for x in rated if x[1]['gap'] <= ONE_NODE and not any('drops under' in w for w in x[1]['warn'])), key=lambda x: asks(x[3], spec['max']) - total_of(x[1]), default=None)
     if not cards and unlinked: note = f'Found {unlinked[0]}, but no clean link to it. Ask your coach.'
     elif not cards:
         near = total_of(best[1]) if best else 0
-        note = f'No clear upgrade up to {top}' + (f", the best brings {', '.join(best[1]['facts'][:2])} for {best[3]:.0f}" if near >= 1 and best[1]['facts'] else '') + (f". Keep your {spec['slot']}." if worn else '.')
+        note = f'No clear upgrade up to {top}' + (f", the best brings {', '.join(best[1]['facts'][:2])} for {best[3]:.0f} Exalted" if near >= 1 and best[1]['facts'] else '') + (f". Keep your {spec['slot']}." if worn else '.')
     elif spec['max'] > spec['budget'] and min(x[3] for x in good) > spec['budget'] + 0.5: note = f'Nothing up to {low} is a clear upgrade, so I looked up to {top}'
     else: note = f'The best for the money up to {top}'
     return dict(spec=spec, worn=worn, before=before, cards=cards, note=note, best=best, tried=len(rated), good=len(good), unlinked=unlinked, rated=rated)

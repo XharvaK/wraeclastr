@@ -45,7 +45,9 @@ class Art:
             import zstandard
             with open(source(f), 'rb') as h: d = zstandard.ZstdDecompressor().stream_reader(h).read()
             high, wide = struct.unpack('<II', d[12:20]); mips = max(struct.unpack('<I', d[28:32])[0], 1); kind, _, _, count = struct.unpack('<IIII', d[128:144])
-            block = {71: 8, 72: 8, 98: 16, 99: 16}[kind]; total, first, a, b = 0, 0, wide, high
+            block = {71: 8, 72: 8, 98: 16, 99: 16}.get(kind)
+            if not block: raise SystemExit(f'{f} uses an unknown DXGI format ({kind}). Path of Building changed its art files, so Wraeclastr needs an update.')
+            total, first, a, b = 0, 0, wide, high
             for _ in range(mips):
                 s = max(1, (a + 3) // 4) * max(1, (b + 3) // 4) * block
                 first = first or s; total += s; a, b = max(a // 2, 1), max(b // 2, 1)
@@ -64,7 +66,8 @@ def sheet(pictures, cell, name, quality):
     cols = math.ceil(math.sqrt(len(pictures)))
     out = Image.new('RGBA', (cols * cell, math.ceil(len(pictures) / cols) * cell))
     for k, im in enumerate(pictures): out.paste(im.resize((cell, cell), Image.LANCZOS), (k % cols * cell, k // cols * cell))
-    out.save(os.path.join(TO, name), quality=quality, method=4)
+    out_path = os.path.join(TO, name); tmp = out_path + '.tmp'
+    out.save(tmp, format='WEBP', quality=quality, method=4); os.replace(tmp, out_path)
     return dict(cell=cell, cols=cols)
 
 
@@ -81,7 +84,7 @@ def hero(coords):
     side, down = Image.new('L', (w, 1)), Image.new('L', (1, h))
     side.putdata([round(255 * ease((x / w - .02) / .5)) for x in range(w)]); down.putdata([round(255 * ease((1 - y / h) / .45)) for y in range(h)])
     im.putalpha(ImageChops.multiply(im.getchannel('A'), ImageChops.multiply(side.resize((w, h)), down.resize((w, h)))))
-    im.save(path, quality=88, method=4)
+    tmp = path + '.tmp'; im.save(tmp, format='WEBP', quality=88, method=4); os.replace(tmp, path)
 
 
 def medals(skills):
@@ -97,7 +100,8 @@ def medals(skills):
             hue, more = TINT[name]; _, s, v = im.convert('HSV').split()
             im = Image.merge('HSV', (Image.new('L', im.size, hue), s.point(lambda x: min(round(x * more), 255)), v)).convert('RGB')
         out.paste(im, (128 * k, 0), mask)
-    out.save(os.path.join(TO, 'medals.webp'), quality=92, method=4)
+    out_path = os.path.join(TO, 'medals.webp'); tmp = out_path + '.tmp'
+    out.save(tmp, format='WEBP', quality=92, method=4); os.replace(tmp, out_path)
 
 
 def curve(a, b, n, m, orbit, c, groups):
@@ -166,8 +170,10 @@ def make(say=print):
             seen.add(pair)
             bend = curve(spot[k], spot[j], n, keep[j], q.get('orbit') or 0, c, groups)
             lines.append([int(k), int(j)] + (bend or []))
+    frame_imgs = [frames.get(f) for f in FRAMES]
+    if missing := [f for f, im in zip(FRAMES, frame_imgs) if im is None]: raise SystemExit(f"Path of Building is missing passive tree frame art: {', '.join(missing)}.")
     hero(t['ddsCoords']); medals(skills)
-    art = dict(icons=sheet(icons, ICON, 'icons.webp', 86), glows=sheet(shine, GLOW, 'glows.webp', 80), frames=sheet([frames.get(f) for f in FRAMES], 172, 'frames.webp', 92))
+    art = dict(icons=sheet(icons, ICON, 'icons.webp', 86), glows=sheet(shine, GLOW, 'glows.webp', 80), frames=sheet(frame_imgs, 172, 'frames.webp', 92))
     core.write_json(os.path.join(TO, 'tree.json'), dict(art=art, picks=picks, nodes=nodes, lines=lines), separators=(',', ':'))
     core.write_json(os.path.join(TO, 'about.json'), who())
     say(f'Pictures: {len(nodes)} passives, {len(lines)} connections, {len(icons)} icons, {sum(os.path.getsize(os.path.join(TO, f)) for f in os.listdir(TO)) // 1024} KB.')

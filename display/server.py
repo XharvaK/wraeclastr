@@ -15,7 +15,7 @@ secret in the link. Without it the server answers nothing at all. Buttons on the
 Path of Building, search the market for a line that offers it, write the loot filter, or open a market link. Nothing reaches the game.
 It ends a few minutes after the page was closed.
 """
-import argparse, glob, hashlib, hmac, http.client, json, os, re, socket, subprocess, sys, threading, time, urllib.error, urllib.request
+import argparse, contextlib, glob, hashlib, hmac, http.client, json, os, re, socket, subprocess, sys, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
@@ -45,7 +45,7 @@ def version():
 
 
 HELLO = f'wraeclastr {version()}'
-lock, signing = threading.Lock(), threading.Lock()
+lock, signing, engine_lock = threading.Lock(), threading.Lock(), threading.Lock()
 engine, stop = hidden.Hidden(), threading.Event()
 cache = dict(stamp=None, body=b'', last_ask=time.time(), page='')
 
@@ -102,6 +102,7 @@ def tell(text, busy=False, **more): core.write_json(now.HUNTING, dict(dict(at=ti
 
 def search_market(key):
     """The search behind a "Find one" button. One at a time, within the limits hunt.py keeps."""
+    if not core.market_on(): return
     s = now.build()
     line = next((x for x in s['heads'] + s['jobs'] if x['key'] == key and x.get('hunt')), None)
     if not line or (s['hunting'] or {}).get('busy'): return
@@ -109,7 +110,9 @@ def search_market(key):
     def go():
         try:
             found = hunt.hunt(line['hunt'])
-            if found['cards']: hunt.show(found); os.remove(now.HUNTING)
+            if found['cards']:
+                hunt.show(found)
+                with contextlib.suppress(OSError): os.remove(now.HUNTING)
             else: tell(found['note'])
         except hunt.Stop as e: tell(str(e))
         except Exception as e: log(f'market: {type(e).__name__}: {e}'); tell('The market search failed. Try again in a few minutes.')
@@ -177,7 +180,7 @@ def put_away(key):
 # ---------- who may ask what ----------
 
 TREE = {'tree/tree.json': 'application/json', **{f'tree/{n}.webp': 'image/webp' for n in ('icons', 'glows', 'frames', 'hero', 'medals')}}  # made by tools/tree_art.py
-POST = re.compile(r"(?:act/([1-7])|open/([1-3])|(close|pob|login|quit|filter|seen)|(away|hunt)/([\w%.:~!*()'-]{1,400})|step/(\d{1,2}))")
+POST = re.compile(r"(?:act/([1-7])|open/([1-3])|(close|pob|login|quit|filter|seen)|(away|hunt)/([\w%.:~!*()'-]{1,1200})|step/(\d{1,2}))")
 
 
 def phone_on():
@@ -201,14 +204,21 @@ class Handler(BaseHTTPRequestHandler):
         path, here = self.path.split('?')[0].lstrip('/'), self.client_address[0] in ('127.0.0.1', '::1')
         if here and self.headers.get('Host', '') in (f'127.0.0.1:{PORT}', f'localhost:{PORT}'): return path, False
         secret, slash, rest = path.partition('/')
-        if slash and phone_on() and hmac.compare_digest(secret.encode(), str(core.settings()['display']['secret']).encode()): return rest, True
+        if phone_on() and hmac.compare_digest(secret.encode(), str(core.settings()['display']['secret']).encode()): return (rest, True) if slash else ('__redirect__', True)
         return None
 
     def do_GET(self):
-        who = self.who()
-        if not who: return self.drop()
-        path = who[0]
         try:
+            who = self.who()
+            if not who: return self.drop()
+            path = who[0]
+            if path == '__redirect__':
+                self.send_response(301)
+                self.send_header('Location', '/' + str(core.settings()['display']['secret']) + '/')
+                self.send_header('Content-Length', '0')
+                self.send_header('Cache-Control', 'no-store')
+                self.end_headers()
+                return
             if path == '':
                 with open(os.path.join(HERE, 'index.html'), 'rb') as f: return self.reply(200, f.read(), 'text/html; charset=utf-8')
             if path == 'state.json':
@@ -221,7 +231,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404)
         except FileNotFoundError: self.reply(404)
         except (Exception, SystemExit) as e:  # the page keeps its last good picture
-            log(f'{path}: {type(e).__name__}: {e}')
+            log(f'{self.path}: {type(e).__name__}: {e}')
             self.reply(500, json.dumps({'error': str(e)}).encode('utf-8'))
 
     def drop(self):
@@ -229,15 +239,16 @@ class Handler(BaseHTTPRequestHandler):
         self.close_connection = True
 
     def do_POST(self):
-        who = self.who()
-        if not who: return self.drop()
-        if self.headers.get('X-Display') != '1': return self.reply(403)  # the header keeps other websites from pressing buttons here
-        m = POST.fullmatch(who[0])
-        if not m or who[1] and (m[2] or m[3] in ('quit', 'pob', 'login')): return self.reply(404)  # those four are for this PC
         try:
+            who = self.who()
+            if not who: return self.drop()
+            if self.headers.get('X-Display') != '1': return self.reply(403)  # the header keeps other websites from pressing buttons here
+            m = POST.fullmatch(who[0]) if who[0] != '__redirect__' else None
+            if not m or who[1] and (m[2] or m[3] in ('quit', 'pob', 'login')): return self.reply(404)  # those four are for this PC
             if m[3] == 'quit': stop.set(); return self.reply(200, b'{}')  # a newer page takes over
             if m[3] == 'pob':
-                if sync.automatic(): engine.start()
+                if sync.automatic():
+                    with engine_lock: engine.start()
             elif m[3] == 'seen': core.write_json(WELCOME, dict(at=time.time()))
             elif m[3] == 'login': threading.Thread(target=log_in, daemon=True).start()
             else:
@@ -251,7 +262,7 @@ class Handler(BaseHTTPRequestHandler):
                     else: put_away(unquote(m[5]))
             self.reply(200, state())
         except (Exception, SystemExit) as e:
-            log(f'{who[0]}: {type(e).__name__}: {e}')
+            log(f'{self.path}: {type(e).__name__}: {e}')
             self.reply(500)
 
     def log_message(self, *a): pass
@@ -262,32 +273,41 @@ class Handler(BaseHTTPRequestHandler):
 def keep_syncing(turn):
     """Keep the hidden Path of Building running and step aside for any other of the same folder. turn remembers when to try again."""
     if not sync.automatic(): return
-    if hidden.others(engine.pid):
-        if engine.running(): log('Another Path of Building was opened from this folder, so the hidden one closes'); engine.stop(sync.ask_quit)
-    elif engine.running():
-        if time.time() - engine.since > ANSWERS and sync.status()['state'] == 'off':  # it runs, but the timer inside never spoke
-            engine.stop(sync.ask_quit); turn['silent'] += 1
-            log(f"the hidden Path of Building does not answer ({turn['silent']})")
-            said = sync.last_words(engine.since)
+    with engine_lock:
+        if hidden.others(engine.pid):
+            if engine.running(): log('Another Path of Building was opened from this folder, so the hidden one closes'); engine.stop(sync.ask_quit); turn['started'] = 0
+        elif engine.running():
+            if time.time() - engine.since > ANSWERS and sync.status()['state'] == 'off':  # it runs, but the timer inside never spoke
+                engine.stop(sync.ask_quit); turn['silent'] += 1; turn['started'] = 0
+                log(f"the hidden Path of Building does not answer ({turn['silent']})")
+                said = sync.last_words(engine.since)
+                if turn['silent'] >= 2: sync.give_up(f"Path of Building does not answer without a window here{f' ({said})' if said else ''}")
+        elif turn.get('started') and sync.status()['beat'] < int(turn['started']):
+            turn['silent'] += 1; said = sync.last_words(turn['started']); turn['started'] = 0
+            log(f"the hidden Path of Building exited before answering ({turn['silent']})")
             if turn['silent'] >= 2: sync.give_up(f"Path of Building does not answer without a window here{f' ({said})' if said else ''}")
-    elif time.time() > turn['again']:
-        turn['again'] = time.time() + 60
-        why = hidden.why_not()
-        if why: sync.give_up(why); return log(f'imports go by hand: {why}')
-        if engine.start(): log('started Path of Building without a window')
+        elif time.time() > turn['again']:
+            if turn.get('started'): turn['silent'] = 0; turn['started'] = 0
+            turn['again'] = time.time() + 60
+            why = hidden.why_not()
+            if why: sync.give_up(why); return log(f'imports go by hand: {why}')
+            if engine.start(): turn['started'] = engine.since; log('started Path of Building without a window')
 
 
 def keep_going():
     """Sync, count again after an import, look at the filter, and see whether market finds are still for sale."""
-    beat, looked, counted, rest, dressed, turn = 0, time.time(), None, 0, None, dict(again=0, silent=0)
-    while not stop.is_set():
-        time.sleep(3)
+    beat, looked, counted, rest, dressed, turn = 0, time.time(), None, 0, None, dict(again=0, silent=0, started=0)
+    while not stop.wait(3):
         try:
-            if hidden.paused() and engine.running(): log('Path of Building gets a new version, so the hidden one closes'); engine.stop(sync.ask_quit)
+            with engine_lock:
+                if hidden.paused() and engine.running(): log('Path of Building gets a new version, so the hidden one closes'); engine.stop(sync.ask_quit); turn['started'] = 0
             if time.time() - cache['last_ask'] > 30: continue
             if time.time() - beat > 20: sync.display_is_open(); beat = time.time()
             keep_syncing(turn)
-            stand = (mtime(imports.LAST), mtime(core.PROFILE), mtime(now.AWAY), core.read_json(core.PLAN, {}).get('act'), len(gamelog._state['events']))
+            plan_ = core.read_json(core.PLAN, {})
+            stand = (mtime(imports.LAST), mtime(core.PROFILE), mtime(now.AWAY), plan_.get('act'),
+                     tuple(w.get('target') for w in plan_.get('next_passives') or [] if isinstance(w, dict)),
+                     tuple(plan_.get('muted') or []), len(gamelog._state['events']))
             if stand != counted and time.time() > rest and imports.newest() and not roster.switched():  # does nothing when only XP changed. Nor for somebody who is not played any more: the next page waits for this one to end
                 trouble = now.count_again()
                 if trouble: log(f'the numbers: {trouble}'); rest = time.time() + 300
@@ -296,7 +316,7 @@ def keep_going():
             if who != dressed and imports.newest(): dressed = who; look_at_filter()
             if time.time() - looked > 150: looked = time.time(); check_market()
         except (Exception, SystemExit) as e: log(f'keep_going: {type(e).__name__}: {e}')
-    engine.stop(sync.ask_quit)
+    with engine_lock: engine.stop(sync.ask_quit)
 
 
 def check_market():
@@ -414,7 +434,9 @@ def serve(window=True):
         time.sleep(1)
         if time.time() > again and roster.switched():  # everything in memory is about the one before, so a new page takes over, on the same port
             again = time.time() + 60; log(f"{core.settings()['you']['playing']} is played now"); start_another(*([] if window else ['--no-window']))
-    stop.set(); keeper.join(12)
+    stop.set()
+    with engine_lock: engine.stop(sync.ask_quit)
+    keeper.join(12)
     server.shutdown()
 
 

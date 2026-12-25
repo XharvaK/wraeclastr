@@ -1,7 +1,7 @@
 """What the page needs from the PC it runs on: is the game open, where are the screens, how does a small window open without getting in the way
 of the game. It looks at window titles and at the names of running programs, nothing else. It presses no key and clicks nothing.
 """
-import glob, os, shutil, subprocess, sys, time, webbrowser
+import glob, os, shutil, signal, subprocess, sys, time, webbrowser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
@@ -18,9 +18,26 @@ if core.WINDOWS:
     import ctypes
     from ctypes import wintypes
 
+    _u32 = ctypes.windll.user32
+    _u32.IsWindowVisible.argtypes = [wintypes.HWND]; _u32.IsWindowVisible.restype = wintypes.BOOL
+    _u32.IsWindow.argtypes = [wintypes.HWND]; _u32.IsWindow.restype = wintypes.BOOL
+    _u32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]; _u32.GetWindowTextW.restype = ctypes.c_int
+    _u32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]; _u32.GetClassNameW.restype = ctypes.c_int
+    _u32.EnumWindows.argtypes = [ctypes.c_void_p, wintypes.LPARAM]; _u32.EnumWindows.restype = wintypes.BOOL
+    _u32.GetForegroundWindow.argtypes = []; _u32.GetForegroundWindow.restype = wintypes.HWND
+    _u32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]; _u32.GetWindowThreadProcessId.restype = wintypes.DWORD
+    _u32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]; _u32.AttachThreadInput.restype = wintypes.BOOL
+    _u32.SetForegroundWindow.argtypes = [wintypes.HWND]; _u32.SetForegroundWindow.restype = wintypes.BOOL
+    _u32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]; _u32.GetWindowRect.restype = wintypes.BOOL
+    _u32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]; _u32.SetWindowPos.restype = wintypes.BOOL
+    _u32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]; _u32.PostMessageW.restype = wintypes.BOOL
+    _u32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.c_void_p]; _u32.GetMonitorInfoW.restype = wintypes.BOOL
+    _u32.EnumDisplayMonitors.argtypes = [wintypes.HDC, ctypes.POINTER(wintypes.RECT), ctypes.c_void_p, wintypes.LPARAM]; _u32.EnumDisplayMonitors.restype = wintypes.BOOL
+    ctypes.windll.kernel32.GetCurrentThreadId.argtypes = []; ctypes.windll.kernel32.GetCurrentThreadId.restype = wintypes.DWORD
+
     def windows():
         """[(handle, title, class)] of everything visible."""
-        u, out = ctypes.windll.user32, []
+        u, out = _u32, []
         kind = ctypes.WINFUNCTYPE(ctypes.c_int, wintypes.HWND, wintypes.LPARAM)
 
         def each(h, _):
@@ -41,10 +58,13 @@ if core.WINDOWS:
     def running(exe):
         """The process numbers of a program, by its full path. On every desktop, with a window or without."""
         k, out, e = ctypes.WinDLL('kernel32', use_last_error=True), [], ENTRY(size=ctypes.sizeof(ENTRY)); same = lambda p: os.path.normcase(os.path.realpath(p))
-        k.CreateToolhelp32Snapshot.restype = k.OpenProcess.restype = wintypes.HANDLE
+        k.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]; k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+        k.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]; k.OpenProcess.restype = wintypes.HANDLE
         k.CloseHandle.argtypes = [wintypes.HANDLE]; k.Process32FirstW.argtypes = k.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(ENTRY)]
         k.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
-        all_ = k.CreateToolhelp32Snapshot(2, 0); more = k.Process32FirstW(all_, ctypes.byref(e))
+        all_ = k.CreateToolhelp32Snapshot(2, 0)
+        if all_ in (None, 0, ctypes.c_void_p(-1).value, wintypes.HANDLE(-1).value): return []
+        more = k.Process32FirstW(all_, ctypes.byref(e))
         while more:
             if e.name.lower() == os.path.basename(exe).lower():
                 h, path, n = k.OpenProcess(0x1000, False, e.pid), ctypes.create_unicode_buffer(1000), wintypes.DWORD(1000)
@@ -149,7 +169,7 @@ def _settle(before, want, full, log):
     time.sleep(1)
     _give_back(before, h)  # going full screen can take it a second time
     u.GetWindowRect(handle, ctypes.byref(box))
-    if full and (box.left, box.top, box.right, box.bottom) != want: u.SetWindowPos(handle, None, l, t, r - l, b - t, 0x0004 | 0x0010)  # opened on another screen: move it over
+    if (box.left, box.top, box.right, box.bottom) != want: u.SetWindowPos(handle, None if full else wintypes.HWND(1), l, t, r - l, b - t, 0x0004 | 0x0010)  # opened on another screen or wrong size: move it over
     log(f"the page is on {l},{t} to {r},{b}{', full screen' if full else ''}")
 
 
@@ -165,12 +185,20 @@ def _give_back(before, h):
 
 def close_window():
     """Only our own page, by asking it to close."""
-    if core.WINDOWS and (h := our_window()): ctypes.windll.user32.PostMessageW(wintypes.HWND(h), 0x0010, 0, 0)
+    if core.WINDOWS:
+        if h := our_window(): ctypes.windll.user32.PostMessageW(wintypes.HWND(h), 0x0010, 0, 0)
+        return
+    for pid, line in programs():
+        if BROWSER in line:
+            try: os.kill(pid, signal.SIGTERM)
+            except OSError: pass
 
 
 def lan_address():
     """The address of this PC on the home network. Nothing is sent: the system only says which way it would go."""
     import socket
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        try: s.connect(('192.168.255.255', 9)); return s.getsockname()[0]
-        except OSError: return ''
+    for target in (('1.1.1.1', 80), ('192.168.1.1', 9)):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            try: s.connect(target); return s.getsockname()[0]
+            except OSError: continue
+    return ''

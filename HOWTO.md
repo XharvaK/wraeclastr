@@ -169,8 +169,8 @@ Areas far above the character's level belong to another character and do not cou
 `coach.py filter` writes `Wraeclastr <character>.filter` into the game's folder: NeverSink's filter with a layer on top for this character. In the acts it starts from the softest version, in maps it gets stricter with the level. `[filter]` in
 `build.toml` changes it: `strictness`, `show`, `hide` (classes or names), `own_gear`, `only_mine`, `name` (what it is called in the game), `least`. The game loads it after Options, Game, Item Filter, reload. The page offers an update when the character has outgrown it, and writes it only after a click.
 
-**The look** (`tools/looks.py`): the colour says what a thing is, the brightness what it is worth. Step 4 is a Divine or more, 3 is five times `least`, 2 is `least`, 1 and 0 are less. Pink is only for what this character needs, green for quests
-and what the filter does not know. Every step from 2 up has a beam and a sound. The sounds are in `assets/sounds`, `make.py` there makes them again. They are copied next to the filter, and the game's own sound plays when one is missing.
+**The look** (`tools/looks.py`): the colour says what a thing is, the brightness what it is worth. Step 4 is a Divine or more, 3 is five times `least`, 2 is `least`, 1 and 0 are less. Orbs go from blood red to pink on the way down, with a pink beam: a red beam is only for a jackpot. Green is what this character needs, quests,
+and what the filter does not know. Every step from 2 up has a beam and a sound. The sounds are in `assets/sounds`: Bach's Toccata in D minor for a jackpot (13 seconds) and shorter pieces around it, the less worth the deeper the choir. `make.py` there makes them from nothing, no recording is in them (it needs numpy, scipy and ffmpeg). They are copied next to the filter, and the game's own sound plays when one is missing.
 
 **`least = "1 chaos"`** hides gear in maps that nobody pays that much for:
 
@@ -204,7 +204,14 @@ The steps for the coach are under "Patch day" in the rules, and `coach.py patch`
   the last two are left out. The first check has no older list to compare with, so it only names what looks odd.
 - **"Data is older than the game"**: the installed Path of Building came out before the patch. `start` looks for a new one every three hours at most. When it is there, every
   character is counted again with the same import as before. More than 3% in damage, survival, Life or Energy Shield, or any change in Spirit or an Attribute, is worth a second brief.
-- When a tool says that Path of Building changed its files, this project needs an update: `git pull`, or ask whoever gave it to you.
+- When a tool says that Path of Building changed its files, this project needs an update: `coach.py upgrade`, `git pull`, or ask whoever gave it to you.
+
+### Auto-updater (`coach.py upgrade`)
+
+- `coach.py upgrade --check` checks Wraeclastr's git branch (or GitHub archive for ZIP installs, configured via `[update] repo` in `player/settings.toml` when there is no git remote) and outdated Python packages listed in `requirements.txt`.
+- `coach.py upgrade --code` runs `git pull --ff-only` (refusing cleanly when there are local edits) or extracts a verified GitHub archive while skipping `player/`, `data/`, `.venv/`, `.git/`, and `review/` and backing up overwritten files to `player/backups/`.
+- `coach.py upgrade --deps` upgrades packages from `requirements.txt` inside `.venv`.
+- `coach.py upgrade --auto on|off` sets `[update] auto` in `player/settings.toml`. When empty, `coach.py start` checks quietly at most once every 6 hours and asks once if an update is available. When `yes`, it waits while the game runs and applies clean updates automatically at start otherwise.
 
 ## 10. When something is wrong
 
@@ -213,7 +220,7 @@ The steps for the coach are under "Patch day" in the rules, and `coach.py patch`
 | "Setup has not run here yet" | `coach.py setup` |
 | The page says "Start the sync" | Click it. When nothing happens within a minute: `player/auto/display.log` |
 | "Path of Building is open, sync waits" | One runs from the same folder, with a window or without. When it is closed, the sync comes back by itself |
-| The act is wrong | It follows the game's log. Wrong log: `coach.py setup game`. Otherwise `"act": 3` in `plan.json` |
+| The act is wrong | It follows the game's log. Wrong log: `coach.py setup game`. Otherwise `coach.py plan act 3` |
 | Levels and deaths do not show up | They are read from English log lines. With the game in another language only areas are seen |
 | "the last import was X, not Y" | Import the right character in Path of Building, or `coach.py setup character` |
 | A setting cannot be read | The message names file and line. A text in quotes is missing one most of the time |

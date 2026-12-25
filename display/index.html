@@ -110,6 +110,7 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 /* Strength, Dexterity, Intelligence as traffic lights: room to spare, enough but full, needs more. Small behind them: how many more, or in town what is spare */
 #attr{display:flex;justify-content:space-between;margin-top:.3rem;line-height:1.1;white-space:nowrap;color:var(--ash)}
 #attr b{font-family:var(--big);font-size:1.5rem;color:var(--c);margin-left:.35rem}#attr em{font-style:normal;font-size:1.08rem;margin-left:.2rem}#attr .up em{color:var(--c)}
+#orbs.tight-pool h2 .bad{display:block}#orbs.tight-pool h2:has(.bad) span:not(.bad){display:none}
 .big #row{margin-top:.25rem}.big #pool{display:none}#orbs h2 .bad{display:none;color:var(--warn)}.big #orbs h2 .bad{display:block}.big #orbs h2:has(.bad) span:not(.bad){display:none}.big #weak{margin-top:.2rem}.big #weak b{font-size:2.3rem}.big .orb{--m:2.15rem}.big .orb b{font-size:1.5rem}.big #attr{margin-top:.2rem}.big #attr b{font-size:1.4rem}
 
 /* one line that wants to be read: a death, a heads-up, or the coach */
@@ -145,7 +146,7 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 .shop #next,.shop #work,.shop #say.coach{display:none}#page.shop>#plan{height:auto;grid-template-columns:minmax(0,1fr);flex:1 1 0}.shop #left.board{grid-area:1/1;padding:0}.shop #left.board::before{display:none}
 .shop .bar h2{font-size:2rem}.shop .bar p{font-size:1.25rem}
 #finds{flex:1;min-height:0;display:grid;grid-template-columns:16.4rem repeat(var(--n),minmax(0,24rem));justify-content:center;gap:.9rem}
-.find{--m:2.75rem;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:.12rem;min-height:0;overflow:hidden;text-align:center;padding:.7rem .7rem .6rem;border:1px solid color-mix(in srgb,var(--c),transparent 62%);border-radius:.25rem;background:radial-gradient(110% 9rem at 50% 0,color-mix(in srgb,var(--c),transparent 78%),transparent),linear-gradient(#18212f,#0a0e15);font-size:1.4rem;line-height:1.22}
+.find{--m:2.75rem;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:.12rem;min-height:0;overflow:hidden auto;text-align:center;padding:.7rem .7rem .6rem;border:1px solid color-mix(in srgb,var(--c),transparent 62%);border-radius:.25rem;background:radial-gradient(110% 9rem at 50% 0,color-mix(in srgb,var(--c),transparent 78%),transparent),linear-gradient(#18212f,#0a0e15);font-size:1.4rem;line-height:1.22}
 button.find:hover,button.find:focus-visible{border-color:var(--gold-hi)}
 .find.worn{--m:2.3rem;padding-inline:.2rem;border-color:transparent;background:none;opacity:.8}#finds.few button{--m:3.3rem}
 .find .pic{height:5.4rem;display:grid;place-items:center}.find .pic:empty{height:0}.find .pic img{max-height:5.4rem;max-width:9rem}
@@ -228,10 +229,10 @@ const plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`,num=n=>n.toLocaleString('en-US');
 let S=null,raw='',misses=0,newsTimer;
 
 function panel(id,html){const e=$(id);if(e._html===html)return;const key=e.contains(document.activeElement)&&document.activeElement.closest('[data-key]')?.dataset.key; /* who works with the keyboard stays on the line */
-  e._html=html;e.innerHTML=html;fit(id);if(key)[...e.querySelectorAll('[data-key]')].find(x=>x.dataset.key===key)?.querySelector('.put')?.focus({preventScroll:true})}
+  e._html=html;e.innerHTML=html;if(id==='orbs')e.classList.remove('tight-pool');fit(id);if(key)[...e.querySelectorAll('[data-key]')].find(x=>x.dataset.key===key)?.querySelector('.put')?.focus({preventScroll:true})}
 /* a list never runs out of its panel: the last lines go, and they are the ones that matter least */
 function fit(id){const e=$(id),over=()=>{const end=e.getBoundingClientRect().bottom-parseFloat(getComputedStyle(e).paddingBottom)+2;return[...e.children].some(x=>!x.matches('.art')&&[x,...x.children].some(y=>y.getBoundingClientRect().bottom>end))};
-  if(id==='orbs')for(const x of['#pool','#attr'])if(over())e.querySelector(x)?.remove();
+  if(id==='orbs')for(const x of['#pool','#attr'])if(over()){const el=e.querySelector(x);if(el){el.remove();if(x==='#pool')e.classList.add('tight-pool')}}
   if(id==='board'&&innerWidth>innerHeight)for(const f of e.querySelectorAll('.find'))for(const x of['.also','.worth span:nth-child(3)','.pic','.worth span:nth-child(2)','.minis'])if(f.scrollHeight>f.clientHeight+1)f.querySelector(x)?.remove(); /* what is missing for it stays, whatever goes */
   if(id==='todo')for(let n=0;n<8&&over();n++){const l=[...e.querySelectorAll('ul')].sort((a,b)=>b.getBoundingClientRect().bottom-a.getBoundingClientRect().bottom)[0];if(!l||l.children.length<2)break;l.lastChild.remove()}
   if(id==='next')for(let n=0;n<8&&over();n++){const l=e.querySelector('.then');if(!l)break;for(let k=0;k<3;k++)l.lastChild.remove();if(!l.children.length)l.remove()}}
@@ -248,7 +249,8 @@ const inGame=()=>S.game!==false&&!!S.session?.here,PHONE=!['127.0.0.1','localhos
 function fresh(){
   if(!S)return;
   const p=S.session,h=p?.here,t=Date.now()/1000;
-  put('here',inGame()?`<b>${esc(h.name)}</b>${h.town?'':`, area level ${h.level}, ${span(t-(h.began??h.since))}`}${!h.town&&h.deaths?`<em>${plural(h.deaths,'death')} here</em>`:''}`:`${S.session?'':`<b>${esc(S.character.ascendancy||S.character.cls||'')}</b>, ${S.act===7?'the endgame':'Act '+S.act}`}${S.game===false?`${S.session?'The':', the'} game is not running${t-S.import_time>900?`, last import ${ago(S.import_time)}`:''}`:''}`);
+  const noHere=S.game!==false&&S.session&&!S.session.here;
+  put('here',inGame()?`<b>${esc(h.name)}</b>${h.town?'':`, area level ${h.level}, ${span(t-(h.began??h.since))}`}${!h.town&&h.deaths?`<em>${plural(h.deaths,'death')} here</em>`:''}`:`${!S.session||noHere?`<b>${esc(S.character.ascendancy||S.character.cls||'')}</b>, ${S.act===7?'the endgame':'Act '+S.act}`:''}${S.game===false?`${S.session?'The':', the'} game is not running${t-S.import_time>900?`, last import ${ago(S.import_time)}`:''}`:''}`);
   const late=t-S.import_time,a=S.auto.state; /* one failed try is nothing to see: the next one comes in minutes */
   const sync=S.pob==='open'&&a!=='manual'?'Path of Building is open, sync waits'
     :a==='login'?(PHONE?'The import needs a login, on your PC':'<button data-post="/login">Log in for the import</button>')
@@ -414,7 +416,7 @@ function paint(){
   const lv=r=>r.level<=c.level?(S.act<7?'this act':'now'):r.level>100?'after 100':'level '+r.level;
   const road=S.routes.length>2,later=road?S.routes.slice(1):[],rows=Math.min(later.length,big?6:3);
   panel('next',`<h2 class="head">${road?'Your road':S.routes[0]?.suggested?'Worth your next points':S.routes.length>1?'Next passive, your pick':'Next passive'}${S.routes[0]?`<span>${lv(S.routes[0]).replace('this act','within this act').replace(/^level/,'by level')}</span>`:''}</h2>`+(S.routes.slice(0,road?1:2).map(r=>
-    `<div class="pick ${on(r)}" ${nth(r)}><b class="caps">${esc(r.target)}</b><p class="gets">${plural(r.points,'point')}${r.gain?`, <span>${esc(gets(r))}</span>`:''}</p><p>${esc(r.gain?r.where[0]?.toUpperCase()+r.where.slice(1):r.why||r.where)}</p>${r.dead?.length||r.waste?.length?`<p class="idle">${esc([r.dead?.length&&'Does nothing for you: '+r.dead[0]+(r.dead.length>1?` and ${r.dead.length-1} more`:''),r.waste?.length&&'Over the cap: '+r.waste.join(', ')].filter(Boolean).join('. '))}</p>`:''}</div>`).join('')
+    `<div class="pick ${on(r)}" ${nth(r)}><b class="caps">${esc(r.target)}</b><p class="gets">${plural(r.points,'point')}${r.gain?`, <span>${esc(gets(r))}</span>`:''}</p><p>${esc(r.gain&&r.where?r.where[0].toUpperCase()+r.where.slice(1):r.why||r.where||'')}</p>${r.dead?.length||r.waste?.length?`<p class="idle">${esc([r.dead?.length&&'Does nothing for you: '+r.dead[0]+(r.dead.length>1?` and ${r.dead.length-1} more`:''),r.waste?.length&&'Over the cap: '+r.waste.join(', ')].filter(Boolean).join('. '))}</p>`:''}</div>`).join('')
     ||'<p style="margin-top:.8rem;font-size:1.4rem">No target set. Ask your coach what to take next.</p>')
     +(road?'<div class="then">'+later.slice(0,rows).map(r=>`<span>${r.points}</span><span class="${on(r)}" ${nth(r)}>${esc(r.target)}</span><span>${lv(r)}</span>`).join('')+'</div>':''));
   const act=S.act===7?'':`Act ${S.act}`,sp=S.spirit,arrow=(n,l,s)=>S.session||S.log?'':n<1||n>7?'<i></i>':`<button data-act="${n}" aria-label="${l}">${s}</button>`,w=weakest(); /* the arrows are for somebody without the log of the game */
@@ -468,7 +470,7 @@ const wantsTour=()=>S&&mode!=='shop'&&(asked||S.tour);
 function tour(){
   const e=$('tour'),on=wantsTour();if(!on&&e.contains(document.activeElement))setTimeout(()=>$('help').focus({preventScroll:true}));$('page').inert=on;e.classList.toggle('on',on);if(!on){since=0;return}
   const pad=!PHONE&&S.input==='gamepad',how=PHONE?'Tap':'Click';
-  since||=Date.now();const c=S.character,at=(id,cls,html)=>{const r=$(id).getBoundingClientRect(),o=$('page').getBoundingClientRect();
+  since||=Date.now();const c=S.character,at=(id,cls,html)=>{const r=$(id).getBoundingClientRect();
     return`<section class="${cls}" style="left:${r.left}px;top:${r.top+scrollY}px;width:${r.width}px;height:${r.height}px">${html}</section>`};
   const html=at('next','','<h2><i>1</i>Your next points</h2><p>The passives worth taking next, what they bring, and the way there.</p>')
     +at('left',$('left').offsetWidth>$('next').offsetWidth*1.5?'hello half':'hello',`<h2>Hello, ${esc(c.name)}</h2><p>This page follows your game by itself. Just play, and glance at it. For everything else say hi to your coach: <b>what now?</b> or <b>should I wear this?</b></p><button class="act" data-tour>Got it</button>${pad?'<small>Or just play on: this goes away by itself.</small>':''}`)
@@ -532,7 +534,7 @@ async function ask(){
   catch{if(++misses>5)$('lost').classList.add('on')}
   setTimeout(ask,2500);
 }
-const send=async url=>{try{const r=await fetch(url.replace(/^\//,''),{method:'POST',headers:{'X-Display':'1'}});if(r.ok)take(await r.text(),true)}catch{}};
+const send=async url=>{try{const r=await fetch(url.replace(/^\//,''),{method:'POST',headers:{'X-Display':'1'}});if(r.ok){take(await r.text(),true);return true}}catch{}return false};
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape')leave();
   else if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button]')){e.preventDefault();e.target.click()}
@@ -542,15 +544,16 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#help')){asked=!wantsTour();if(!asked)leave();return tour()}
   const b=e.target.closest('[data-act],[data-post]');
   if(b){const card=/^\/open\/(\d)$/.exec(b.dataset.post||'');
-    if(card&&PHONE)return void window.open(S.board.cards[card[1]-1].link,'_blank','noopener'); /* the phone has a browser of its own */
+    if(card&&PHONE){const url=S.board.cards[card[1]-1].link;if(/^https:\/\/www\.pathofexile\.com\/trade2\//.test(url||''))window.open(url,'_blank','noopener');return} /* the phone has a browser of its own */
     const was=b.textContent,post=b.dataset.post||'/act/'+b.dataset.act;b.disabled=true;if(/^\/(hunt|filter)/.test(post))b.textContent='One moment'; /* nobody has to wonder whether the click was seen */
-    if('undo'in b.dataset)hid=null;else if(/^\/away/.test(post)&&b.closest('#say')){hid={post,a:b.closest('#say').querySelector('p')?.firstChild?.textContent||'',until:Date.now()+9000};setTimeout(fresh,9200)}
-    send(post).then(()=>{if(b.isConnected){b.disabled=false;b.textContent=was}});return}
+    const prevHid=hid,changedHid='undo'in b.dataset||(/^\/away/.test(post)&&!!b.closest('#say'));
+    if('undo'in b.dataset)hid=null;else if(changedHid){hid={post,a:b.closest('#say').querySelector('p')?.firstChild?.textContent||'',until:Date.now()+9000};setTimeout(fresh,9200)}
+    send(post).then(ok=>{if(!ok&&changedHid){hid=prevHid;fresh()}if(b.isConnected){b.disabled=false;b.textContent=was}});return}
   const li=e.target.closest('#todo .put')?.parentNode;
   if(li){
-    const job=S.jobs.find(j=>j.key===li.dataset.key),back=gone&&gone.job.key===li.dataset.key&&!job;
+    const job=S.jobs.find(j=>j.key===li.dataset.key),back=gone&&gone.job.key===li.dataset.key&&!job,prevGone=gone;
     gone=job?{job,until:Date.now()+10000}:null;if(!job&&!back)return todo();
-    send('/away/'+encodeURIComponent(li.dataset.key));return;
+    send('/away/'+encodeURIComponent(li.dataset.key)).then(ok=>{if(!ok){gone=prevGone;todo()}});return;
   }
   const go=e.target.closest('[data-step]');if(go){step=step===+go.dataset.step?0:+go.dataset.step;back=Date.now()+90000;draw();return}
   if(e.target.closest('#map')){look=big?0:Date.now()+90000;step=0;draw();tree()}

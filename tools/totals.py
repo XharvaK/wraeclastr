@@ -66,10 +66,10 @@ def spirit(c, cls, weapon_set=1):
     sceptre = [i for i in worn_items(c, weapon_set) if number_of(i, 'Spirit')]
     lines = mod_lines({**c, 'equipment': [i for i in c.get('equipment') or [] if i not in sceptre]}, cls, weapon_set)
     for line in lines:
-        m = re.fullmatch(r'\+(\d+) to Spirit', line.strip())
+        m = re.fullmatch(r'([+-]\d+) to Spirit', line.strip())
         if m: flat += int(m[1])
-        m = re.fullmatch(r'(\d+)% increased Spirit', line.strip())
-        if m: inc += int(m[1])
+        m = re.fullmatch(r'(\d+)% (increased|reduced) Spirit', line.strip())
+        if m: inc += int(m[1]) * (1 if m[2] == 'increased' else -1)
     total = (flat + sum(number_of(i, 'Spirit') for i in sceptre)) * (100 + inc) // 100
     used = sum(reserved(g) for g in c.get('skills') or [])
     return dict(total=total, reserved=used, spare=total - used)
@@ -91,11 +91,12 @@ def attributes(lines, cls):
     total = dict(Strength=base['str'], Dexterity=base['dex'], Intelligence=base['int'])
     more = dict.fromkeys(total, 0)
     for line in lines:
-        m = re.fullmatch(r'\+(\d+) to (.+)', line.strip())
-        n = m or re.fullmatch(r'(\d+)% increased (.+)', line.strip())
+        m = re.fullmatch(r'([+-]\d+) to (.+)', line.strip())
+        n = m or re.fullmatch(r'(\d+)% (increased|reduced) (.+)', line.strip())
         if not n: continue
+        target, val = (m[2], int(m[1])) if m else (n[3], int(n[1]) * (1 if n[2] == 'increased' else -1))
         for k in total:
-            if n[2] in ('all Attributes', 'Attributes') or re.fullmatch(r'(?:\w+(?:, | and ))*' + k + r'(?:(?:, | and )\w+)*', n[2]): (total if m else more)[k] += int(n[1])
+            if target in ('all Attributes', 'Attributes') or re.fullmatch(r'(?:\w+(?:, | and ))*' + k + r'(?:(?:, | and )\w+)*', target): (total if m else more)[k] += val
     return {k: int(v * (100 + more[k]) / 100 + .5) for k, v in total.items()}  # rounded the way Path of Building does
 
 

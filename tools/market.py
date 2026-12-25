@@ -56,7 +56,7 @@ def amount(it, line):
     want, other, out = bare(line), bare(turned(line)), 0
     for x in character.lines_of(it or {}):
         if bare(x) not in (want, other): continue
-        n = [float(k) for k in re.findall(r'\d+(?:\.\d+)?', x)]
+        n = [float(k) for k in re.findall(r'-?\d+(?:\.\d+)?', x)]
         out += (sum(n) / len(n) if n else 1) * (1 if bare(x) == want else -1)
     return round(out, 2)
 
@@ -64,7 +64,7 @@ def amount(it, line):
 def said(line, n, *items):
     """That line as the game writes it, with n for its number. The words come from the first of the items that has it."""
     x = next((x for it in items for x in character.lines_of(it or {}) if bare(x) in (bare(line), bare(turned(line)))), line)
-    return re.sub(r'\+?(?:#|\d+(?:\.\d+)?(?: to \d+(?:\.\d+)?)?)', f'{abs(n):g}', x, count=1)
+    return re.sub(r'\+?(?:# to #|#|\d+(?:\.\d+)?(?: to \d+(?:\.\d+)?)?)', f'{abs(n):g}', x, count=1)
 
 
 # ---------- what an item has ----------
@@ -93,10 +93,14 @@ def value(it):
     if totals.number_of(it, 'Spirit'): v['spirit'] = totals.number_of(it, 'Spirit')  # a sceptre has its own lines in it already
     v['block'] = totals.number_of(it, 'Block chance')
     v['dps'] = now.weapon_dps(it) or 0
-    printed = {character.clean(p.get('name')): str(p['values'][0][0]) for p in it.get('properties') or [] if p.get('values')}
-    hit = re.fullmatch(r'(\d+)-(\d+)', printed.get('Physical Damage', ''))
-    v['physical dps'] = round((int(hit[1]) + int(hit[2])) / 2 * float(printed.get('Attacks per Second', 0)), 1) if hit else 0
-    v['elemental dps'] = max(v['dps'] - v['physical dps'], 0)
+    props = {character.clean(p.get('name')): [str(val[0]) for val in p['values']] for p in it.get('properties') or [] if p.get('values')}
+    rate = float(props['Attacks per Second'][0]) if props.get('Attacks per Second') else 0
+    def dmg_dps(label):
+        total_avg = sum((int(m[1]) + int(m[2])) / 2 for s in props.get(label, ()) if (m := re.fullmatch(r'(\d+)-(\d+)', s)))
+        return round(total_avg * rate, 1) if rate else 0
+    v['physical dps'] = dmg_dps('Physical Damage')
+    v['elemental dps'] = dmg_dps('Elemental Damage')
+    v['chaos dps'] = dmg_dps('Chaos Damage')
     return v
 
 

@@ -63,6 +63,22 @@ def test_no_other_website_and_no_neighbour(page):
     assert ask(page, '/wrong-secret-of-some-length/state.json', host=phone)[0] == 0
     assert ask(page, f'/{SECRET}/state.json', host=phone)[0] == 200
     assert ask(page, f'/{SECRET}/quit', 'POST', host=phone)[0] == 404 and ask(page, f'/{SECRET}/pob', 'POST', host=phone)[0] == 404 and ask(page, f'/{SECRET}/login', 'POST', host=phone)[0] == 404, 'a phone cannot start or stop programs or open a login'
+    # exact /<secret> redirects to trailing slash
+    conn = http.client.HTTPConnection('127.0.0.1', page, timeout=10)
+    conn.request('GET', f'/{SECRET}', headers={'Host': phone}); resp = conn.getresponse(); resp.read(); conn.close()
+    assert resp.status == 301 and resp.getheader('Location') == f'/{SECRET}/'
+
+
+def test_plan_and_now_regressions(tmp_path, monkeypatch):
+    import core, now, plan
+    with pytest.raises(SystemExit): plan.change({}, 'budget', ['nan'])
+    with pytest.raises(SystemExit): plan.change({}, 'budget', ['inf'])
+    with pytest.raises(SystemExit): plan.change({}, 'steps', ['T', '| missing action'])
+    monkeypatch.setattr(now, 'CLOSED', str(tmp_path / 'closed.json'))
+    monkeypatch.setattr(now, 'STEPS', str(tmp_path / 'steps.json'))
+    a = now.board(dict(focus=dict(title='Setup', steps=[dict(do='One')])), [])
+    b = now.board(dict(focus=dict(title='Setup', steps=[dict(do='Two')])), [])
+    assert a['id'] != b['id']
 
 
 def test_the_login_button_without_need(page):

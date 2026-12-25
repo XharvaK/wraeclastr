@@ -209,7 +209,7 @@ def ranked(h, skill, again=False, engines=2):
         def row(x):
             s = x['seen']; need = x.get('needs') or [0, 0, 0]; b = x.get('grown') or {}
             say = lambda s: dict(gain=[round(100 * v, 1) for v in s['gain']], told=facts.told(None, dict(s, moved=s['moved'] or {}), 1, True), heavy=facts.heavy(s), helps=facts.helps(s))
-            return dict(say(s), name=x['name'], blank=bool(x.get('blank')), side=bool(x.get('side')), grown=dict(what=b['what'], most=round(b['most']), all=round(100 * b['all'], 1) if b.get('all') is not None else None, at=[dict(say(y['seen']), n=y['n']) for y in b['at'] or []]) if b.get('at') else None, over=x.get('over'), spirit=s['spirit'], colour=list(totals.SHORT.values())[need.index(max(need))] if any(need) else None,
+            return dict(say(s), name=x['name'], blank=bool(x.get('blank')), side=bool(x.get('side')), grown=dict(what=b['what'], most=round(b['most']), all=round(100 * b['all'], 1) if b.get('all') is not None else None, full=say(b['full']) if b.get('full') else None, at=[dict(say(y['seen']), n=y['n']) for y in b['at'] or []]) if b.get('at') else None, over=x.get('over'), spirit=s['spirit'], colour=list(totals.SHORT.values())[need.index(max(need))] if any(need) else None,
                         open=[facts.condition(o) for o in s.get('open') or []], full=bool(x.get('full')), only=bool(x.get('usage') or x.get('cooldown')), cooldown=bool(x.get('cooldown')), lineage=bool(x.get('lineage')), tier=gems.get(x['name'], (0, ''))[0], text=gems.get(x['name'], (0, ''))[1])
         return dict(now=[row(x) for x in got[0]['map']['s']['now'] or []], new=[row(x) for r in got for x in r['map']['s']['new'] or []], more=[row(x) for r in got for x in r['map']['s'].get('more') or []], damage=got[0]['stats']['damage'], assumed=got[0]['assumed'])
     return dict(h.kept('supports:' + skill, make, again), free=free, orb=orb)
@@ -221,7 +221,9 @@ def opens(h, skill): return skill.lower() in {x.lower() for x in h.profile['buil
 def as_played(h, skill, x):
     """A support that counts what the player builds up is worth what it does in a fight, not what it does with all of it: with nothing when the
     skill starts the fight, with all of it when the player said that the opener fills it, else with two fifths."""
-    if x['grown'] and not opens(h, skill) and x['grown']['what'].lower() in {y.lower() for y in h.profile['fight']['full']}: return dict(x, gain=[x['all'], *x['gain'][1:]], ready=True)
+    if x['grown'] and not opens(h, skill) and x['grown']['what'].lower() in {y.lower() for y in h.profile['fight']['full']}:
+        full = x['grown'].get('full') or {}
+        return {**x, **full, 'gain': full.get('gain') or [x['all'], *x['gain'][1:]], 'ready': True}
     return dict(x, **{k: v for k, v in x['grown']['at'][0 if opens(h, skill) else -1].items() if k != 'n'}) if x['grown'] else x
 
 
@@ -276,10 +278,11 @@ def support(h, skill, name=None, again=False):
     known = {n.lower(): n for n, in reference.rows("SELECT name FROM gems WHERE kind = 'support'")}
     if name and name.lower() not in known: raise Unknown(f'There is no support called "{name}".' + close(name, known.values()))
     r = ranked(h, skill, again); into = 'a free socket' if r['free'] or not r['now'] else None
+    now_list = [as_played(h, skill, dict(x, all=x['grown']['all'] if x['grown'] and x['grown']['all'] is not None else x['gain'][0])) for x in r['now']]
     new, grown = (sorted((as_played(h, skill, dict(x, all=x['grown']['all'] if x['grown'] and x['grown']['all'] is not None else x['gain'][0])) for x in r[k]), key=lambda x: -x['gain'][0]) for k in ('new', 'more'))
     place = lambda x: 'in ' + into if into and not x['over'] else f"in place of {x['over']}" if x['over'] else 'in a free socket'
     if not r['damage']: return text(title, verdict='Cannot be measured: this skill deals no damage itself. Go by what the player wants from it, and by the texts of the supports.', more=f'{core.CMD} db supports "{skill}" --max-tier 5')
-    good = lambda xs: [x for x in xs if x['name'].lower() not in h.no and x['tier'] and not x['lineage'] and not waits(x) and not room(h, x, r['now']) and x['gain'][0] >= CLEAR]
+    good = lambda xs: [x for x in xs if x['name'].lower() not in h.no and x['tier'] and not x['lineage'] and not waits(x) and not room(h, x, now_list) and x['gain'][0] >= CLEAR]
     fine = good(new); reach = h.drops(); free = [x for x in fine if x['tier'] <= reach]; extra = lightest([x for x in good(grown) if x['tier'] <= reach])
     steps, top, light = [], 0, lightest(free)  # the best one of each tier, when it beats all that is easier to get
     for t in range(1, 6):
@@ -287,34 +290,35 @@ def support(h, skill, name=None, again=False):
         if x and x['gain'][0] > top + 1: steps.append(x); top = x['gain'][0]
     stem = lambda x: re.sub(r' [IV]+$', '', x['name'])
     line = lambda x: f"{x['name']} (tier {x['tier']}): {by_steps(x) + ',' if x['grown'] else percent(x['gain'][0]) + ' damage'} {place(x)}" + (f", {', '.join(dict.fromkeys(x['heavy'] + x['told'][:2]))}" if x['told'] else '')
-    weakest = min((x for x in r['now'] if not x['blank'] and not x['side']), key=lambda x: -x['gain'][0], default=None); mute = [x for x in r['now'] if x['blank']]; true = facts.assumed(r['assumed']).replace('Counted as true in a fight: ', '').rstrip('.') or None
+    weakest = min((x for x in now_list if not x['blank'] and not x['side']), key=lambda x: -x['gain'][0], default=None); mute = [x for x in now_list if x['blank']]; true = facts.assumed(r['assumed']).replace('Counted as true in a fight: ', '').rstrip('.') or None
     more = f'{core.CMD} card support "{skill}" "Name"  for one of them'
     ask = lambda xs: next((f'Ask once which skill starts the fights, and whether {w} is full after it. Then:  {core.CMD} plan opener "Skill"  and, if it is,  {core.CMD} plan full "{w}"  and look again' for x in xs if x['grown'] and not x.get('ready') for w in [x['grown']['what']]), None) if not h.profile['build']['openers'] else None
     ready = lambda xs: '; '.join([true] * bool(true) + list(dict.fromkeys(f"{x['grown']['what']} is full by the time {skill} hits" for x in xs if x.get('ready')))) or None
     starts = lambda xs: [f"{skill} starts the fights of this player: what builds up is counted as not there yet"] if opens(h, skill) and any(x['grown'] for x in xs) else []
     dear = ''.join(f', {t}' for t in extra['heavy'] + [t for t in extra['told'] if 'cost' in t]) if extra else ''
     socket = [f"One more socket, with a {r['orb']}, and {extra['name']} (tier {extra['tier']}) in it: {percent(extra['gain'][0])} damage{dear}. Nothing has to go for it"] if extra else []
-    others = [f"In there for something else than damage, so that is no reason to take it out: {'; '.join(x['name'] + ' (without it ' + ', '.join(x['heavy'] or x['told'][:1]) + ')' for x in r['now'] if x['side'])}"] if any(x['side'] for x in r['now']) else []
+    others = [f"In there for something else than damage, so that is no reason to take it out: {'; '.join(x['name'] + ' (without it ' + ', '.join(x['heavy'] or x['told'][:1]) + ')' for x in now_list if x['side'])}"] if any(x['side'] for x in now_list) else []
     unknown = [f"Path of Building does not count what {x['name']} does, so it is not the one to take out. It says: {plain(x)}" for x in mute[:1]]
     if not name:
-        cond = [x for x in new if x['name'].lower() not in h.no and 0 < x['tier'] <= reach and not x['lineage'] and waits(x) and not room(h, x, r['now']) and x['gain'][0] >= max(CLEAR, .8 * top)]; cond = list({stem(x): x for x in cond[::-1]}.values())[::-1][:2]
+        cond = [x for x in new if x['name'].lower() not in h.no and 0 < x['tier'] <= reach and not x['lineage'] and waits(x) and not room(h, x, now_list) and x['gain'][0] >= max(CLEAR, .8 * top)]; cond = list({stem(x): x for x in cond[::-1]}.values())[::-1][:2]
         best = steps[-3:][::-1]; also = list({stem(x): x for x in free[::-1] if stem(x) not in {stem(y) for y in best}}.values())[::-1][:5 - len(best)]; also.sort(key=lambda x: -x['gain'][0])
         then = next((x for x in fine if x['tier'] > reach and x['gain'][0] >= top + CLEAR), None); short = lambda x: f"{x['name']} (tier {x['tier']}) {percent(x['gain'][0])}" + (f" but {', '.join(x['heavy'])}" if x['heavy'] else '')
         price = f" It has a price the player feels: {', '.join(steps[-1]['heavy'])}. Ask whether that is fine." if steps and steps[-1]['heavy'] else ''
-        first = extra and extra['gain'][0] >= top + CLEAR and f"One more socket does the most: a {r['orb']}, then {extra['name']} in it, {percent(extra['gain'][0])} damage{dear}. " + (f"Without the orb: {steps[-1]['name']} {place(steps[-1])}." if top >= SMALL else f"The {len(r['now'])} in there can stay as they are.")
+        first = extra and extra['gain'][0] >= top + CLEAR and f"One more socket does the most: a {r['orb']}, then {extra['name']} in it, {percent(extra['gain'][0])} damage{dear}. " + (f"Without the orb: {steps[-1]['name']} {place(steps[-1])}." if top >= SMALL else f"The {len(now_list)} in there can stay as they are.")
         little = steps and 0 < top < SMALL and into is None and f"Leave it as it is. The best swap, {steps[-1]['name']}, is only {percent(top)} damage."
         return text(title, verdict=first or little or f"{steps[-1]['name']} is the best pick, {'when the player has a gem of tier ' + str(steps[-1]['tier']) + '. Otherwise the best one of a lower tier' if len(steps) > 1 else 'a tier ' + str(steps[-1]['tier']) + ' gem'}.{price}" if steps else 'Nothing without a catch does clearly more than what is in there now.',
                     facts=[line(x) for x in best] + ([] if first else socket) + ([f"Next best: {'; '.join(map(short, also))}. Each is measured by itself: two together can do more or less"] if also else []) + ([f"For later: {short(then)}, {later(then)}"] if then else []) + ([f"The weakest one in it now: {weakest['name']}, worth {max(-weakest['gain'][0], 0):.0f}% damage" + (f". Without it: {', '.join(weakest['heavy'] or weakest['told'][:1])}" if weakest['told'] else '')] if weakest and not r['free'] else []) + others,
-                    catch=[f"{line(x)}. {'It has to be built up first' if x['grown'] else 'ONLY when this holds: ' + plain(x)}" for x in cond], rule=mechanics.about(*(x['text'] for x in [*best, *cond, *r['now']]), most=1), true=ready([*best, *cond]), next=ask(cond),
+                    catch=[f"{line(x)}. {'It has to be built up first' if x['grown'] else 'ONLY when this holds: ' + plain(x)}" for x in cond], rule=mechanics.about(*(x['text'] for x in [*best, *cond, *now_list]), most=1), true=ready([*best, *cond]), next=ask(cond),
                     unsure=unknown + ['Only damage is compared. A support for area, speed or safety can be the better choice for this player.'], more=more)
-    x = next((x for x in r['now'] if x['name'].lower() == name.lower()), None)
+    x = next((x for x in now_list if x['name'].lower() == name.lower()), None)
     if x:
         swap = next(iter(steps[::-1]), None); rule = mechanics.about(x['text'], most=1)
         if x['blank']: return text(title, verdict='It is in there already. Your call: Path of Building does not count what it does.', facts=[f'The gem says: {plain(x)}'], rule=rule, more=more)
-        return text(title, verdict=f"It is in there already. {'Keep it.' if x is not weakest or not swap or -x['gain'][0] >= CLEAR and swap['gain'][0] < CLEAR else 'It is the weakest one of this skill.'}", facts=[f"Without it: {percent(x['gain'][0])} damage" + (f", {', '.join(x['told'][:3])}" if x['told'] else '')] + ([f'Better there: {line(swap)}'] if swap and x is weakest else []) + socket, rule=rule, more=more)
+        keep = (x is not weakest) or r['free'] or not swap or swap.get('over') != x['name'] or swap['gain'][0] < SMALL
+        return text(title, verdict=f"It is in there already. {'Keep it.' if keep else 'It is the weakest one of this skill.'}", facts=[f"Without it: {percent(x['gain'][0])} damage" + (f", {', '.join(x['told'][:3])}" if x['told'] else '')] + ([f'Better there: {line(swap)}'] if not keep else []) + socket, rule=rule, more=more)
     x = next((x for x in new if x['name'].lower() == name.lower()), None)
     if not x: return text(title, verdict=f'It does not fit: {known[name.lower()]} cannot support {skill}.', more=more)
-    stop, there = room(h, x, r['now']), [y for y in free if y['tier'] <= max(x['tier'], 1) and y['name'] != x['name']]; best = lightest(there)
+    stop, there = room(h, x, now_list), [y for y in free if y['tier'] <= max(x['tier'], 1) and y['name'] != x['name']]; best = lightest(there)
     cut = f"it cuts the damage of {skill} by {-x['gain'][0]:.0f}%"
     if x['name'].lower() in h.no: verdict = 'The player turned this one down before. Do not bring it up again by yourself.'
     elif x['gain'][0] <= -CLEAR: verdict = f'Skip it: {cut}.' if not x['helps'] else f'Not for damage: {cut}. Only for what else it does, when the player wants that.'
@@ -336,7 +340,7 @@ def made(h, slot, lines, base=None, quality=None, level=None, name=None, unique=
     if base:
         b = gear.bases().get(base) or next((x for n, x in gear.bases().items() if n.lower() == base.lower()), None)
         if not b: raise Unknown(f'There is no base called "{base}".' + close(base, gear.bases()))
-        fits = b['type'] == gear.SLOTS[slot][1] if gear.SLOTS[slot][1] else bool(gear.weapon_type(b)) or b['type'] in gear.OFFHANDS
+        fits = b['type'] == gear.SLOTS[slot][1] if gear.SLOTS[slot][1] else bool(gear.weapon_type(b)) if slot == 'weapon' else (b['type'] in gear.OFFHANDS or (bool(gear.weapon_type(b)) and not gear.WEAPONS[gear.weapon_type(b)][3]))
         if not fits: raise Unknown(f"{b['name']} is no {slot}, it is a {b['type']}.")
     else:
         b = gear.base_of(worn) if worn else slots.base_for(h.c, slot, have)
@@ -371,7 +375,7 @@ def item(h, slot, lines, base=None, quality=None, level=None, name=None, unique=
     holes = [f"{y['element']} drops to {y['real']}%, {y['goal']}% is what {acts.act_name(h.ahead)} asks for" for x, y in zip(h.n['resistances'], after['resistances']) if y['under'] and y['under'] > x['under'] and y['element'] != 'Chaos']
     stop = ([f"it asks for level {totals.asks_level(it)}"] if totals.asks_level(it) > lv else []) + [f'{n} {a} short' for a, n in short.items()] + ([f"{-after['spirit']['spare']} Spirit too much is reserved then, a buff goes off"] if after['spirit']['spare'] < min(0, h.n['spirit']['spare']) else [])
     before = {k: m['now'][k] for k in facts.HITS}; then = {**before, **{k: v[1] for k, v in facts.moved(m['seen']).items() if k in before}}; weak, low = min(before, key=before.get), min(then, key=then.get); side = 100 * (then[low] / max(before[weak], 1) - 1)  # where the character dies first
-    better = r['total'] >= CLEAR; much = r['total'] >= 4 * CLEAR; one_node = short and sum(short.values()) <= hunt.ONE_NODE and totals.asks_level(it) <= lv and (much or not falls); mend = ' Then fix the resistance it takes away.' if falls else ''; old = slots.name_of(worn) if worn else None
+    better = r['total'] >= CLEAR; much = r['total'] >= 4 * CLEAR; one_node = short and sum(short.values()) <= hunt.ONE_NODE and totals.asks_level(it) <= lv and after['spirit']['spare'] >= min(0, h.n['spirit']['spare']) and (much or not falls); mend = ' Then fix the resistance it takes away.' if falls else ''; old = slots.name_of(worn) if worn else None
     if stop and better: verdict = f"WEAR IT after one travel passive for the Attribute: {'; '.join(stop)}.{mend}" if one_node else f"STASH IT: better than what is worn, but not yet: {'; '.join(stop + falls)}."
     elif better and holes and not much: verdict = 'STASH IT until another piece brings the resistance back.'
     elif better: verdict = 'WEAR IT.' + mend

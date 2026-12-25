@@ -292,3 +292,28 @@ def test_the_weapon_that_hits_hardest_is_among_the_cards(m, monkeypatch):
     names = lambda want: {k['name']: k['why'] for k in m.hunt.settle(dict(slot='weapon', want=want, max=874, top='3 Divine', budget=10), None, None, finds)['cards']}
     assert names(['dps']).get('Find 5') == 'Most damage' and len(names(['dps'])) == 3 and 'Find 6' not in names(['dps']), 'the sixth costs more and does less'
     assert 'Find 5' not in names(['block']), 'whoever looks for something else gets the best of all together'
+
+
+def test_market_gear_and_price_regressions(m, monkeypatch):
+    import prices
+    buckler = next((b for b in m.gear.bases().values() if b['type'] == 'Shield' and b.get('subtype') == 'Evasion'), None)
+    if buckler:
+        assert m.gear.base_category(buckler) == 'armour.buckler'
+        assert m.gear.OTHER_WORDS['buckler'] == 'offhand'
+    wep = dict(properties=[dict(name='Attacks per Second', values=[['1.5', 0]]), dict(name='Physical Damage', values=[['10-20', 0]]),
+                           dict(name='Elemental Damage', values=[['5-15', 4], ['2-6', 5]]), dict(name='Chaos Damage', values=[['4-10', 7]])])
+    val = m.market.value(wep)
+    assert val['physical dps'] == 22.5 and val['elemental dps'] == 21.0 and val['chaos dps'] == 10.5
+    assert m.market.amount(dict(explicitMods=['-15% increased Mana Cost']), '#% increased Mana Cost') == -15
+    assert m.market.said('Adds # to # Fire Damage', 12) == 'Adds 12 Fire Damage'
+    monkeypatch.setattr(prices, 'load', lambda: dict(divine=300, stack={'Chaos Orb': [10, 50, 'Currency']}, uniques=[]))
+    monkeypatch.setattr(m.hunt.core, 'profile', lambda: dict(m.hunt.core.load_toml('none', m.hunt.core.PROFILE_SHAPE), character=dict(name='X', **{'class': 'Witch'}, ascendancy='', league='Solo Self-Found Test League')))
+    assert prices.league() == 'Test League' and prices.solo()
+    spec = m.hunt.read_spec(dict(slot='boots', budget=10, max='50 chaos'), C, 7)
+    assert spec['max'] == 500 and spec['top'] == '50 Chaos'
+    with pytest.raises(m.hunt.Stop, match='not a valid max budget'): m.hunt.read_spec(dict(slot='boots', budget=10, max='abc'), C, 7)
+    ring = m.stall.listing(9, 'accessory.ring', 'Iron Ring', 'Ring', ('+10 to Strength',))
+    ring['item']['corrupted'] = True
+    s = m.stall.Stall(ring); monkeypatch.setattr(m.hunt, 'call', s)
+    m.hunt.exact_link(ring)
+    assert s.searches()[-1]['query']['filters']['misc_filters']['filters']['corrupted'] == {'option': 'true'}

@@ -7,7 +7,7 @@ It only reads the game's Client.txt, which Grinding Gear Games allows as long as
 (https://www.pathofexile.com/developer/docs). It never touches the game. It picks out the lines below and nothing else:
 chat stands in the same file, and no chat line is ever kept, shown or saved. Standard library only.
 """
-import collections, re, os, sys, time
+import collections, re, os, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -40,6 +40,7 @@ GEM_DROPS = ((1, 1), (4, 2), (7, 3), (11, 4), (15, 5), (19, 6), (23, 7), (27, 8)
 SUPPORT_DROPS = {1: 4, 2: 16, 3: 33, 4: 45, 5: 55}
 
 _state = dict(at=None, rest=b'', events=[], of=None, look=[], patched=0)
+_lock = threading.RLock()
 
 
 def is_town(code): return bool(re.search(r'town|hideout|campsite', code, re.I))
@@ -50,27 +51,28 @@ def is_fight(code): return not is_town(code)
 
 def update():
     """Read what is new. Returns the new events, [(time, kind, ...)]."""
-    s, new, of = _state, [], (core.log_file(), core.character())
-    first = s['at'] is None or s['of'] != of
-    if s['of'] != of: s.update(at=None, rest=b'', events=[], of=of, look=lines_for(of[1]))  # another character or another log: start again
-    if not of[0]: return []
-    try:
-        with open(of[0], 'rb') as f:
-            end = f.seek(0, 2)  # the size Windows shows for a file the game has open can be hours old
-            if s['at'] is None or end < s['at']: first = True; s.update(at=max(0, end - BACK), rest=b'', events=[])
-            if end == s['at']: return []
-            f.seek(s['at']); text = s['rest'] + f.read(end - s['at'])
-    except OSError:
-        return []
-    cut = text.rfind(b'\n') + 1
-    s.update(at=end, rest=text[cut:])
-    for kind, rx in s['look']:
-        for m in rx.finditer(text, 0, cut):
-            new.append((time.mktime(time.strptime(m[1].decode(), '%Y/%m/%d %H:%M:%S')), m.start(), kind, *(g.decode('utf-8', 'replace') for g in m.groups()[1:])))
-    s['patched'] = max([s['patched'], *(e[0] for e in new if e[2] == 'patch')])  # that is about the PC, whoever is played
-    new = roster.mine([(e[0], *e[2:]) for e in sorted(new, key=lambda e: e[1]) if e[2] != 'patch'], first)
-    s['events'] += new
-    return new
+    with _lock:
+        s, new, of = _state, [], (core.log_file(), core.character())
+        first = s['at'] is None or s['of'] != of
+        if s['of'] != of: s.update(at=None, rest=b'', events=[], of=of, look=lines_for(of[1]))  # another character or another log: start again
+        if not of[0]: return []
+        try:
+            with open(of[0], 'rb') as f:
+                end = f.seek(0, 2)  # the size Windows shows for a file the game has open can be hours old
+                if s['at'] is None or end < s['at']: first = True; s.update(at=max(0, end - BACK), rest=b'', events=[])
+                if end == s['at']: return []
+                f.seek(s['at']); text = s['rest'] + f.read(end - s['at'])
+        except OSError:
+            return []
+        cut = text.rfind(b'\n') + 1
+        s.update(at=end, rest=text[cut:])
+        for kind, rx in s['look']:
+            for m in rx.finditer(text, 0, cut):
+                new.append((time.mktime(time.strptime(m[1].decode(), '%Y/%m/%d %H:%M:%S')), m.start(), kind, *(g.decode('utf-8', 'replace') for g in m.groups()[1:])))
+        s['patched'] = max([s['patched'], *(e[0] for e in new if e[2] == 'patch')])  # that is about the PC, whoever is played
+        new = roster.mine([(e[0], *e[2:]) for e in sorted(new, key=lambda e: e[1]) if e[2] != 'patch'], first)
+        s['events'] += new
+        return new
 
 
 def patched():
@@ -155,7 +157,7 @@ def session():
 
 def forget():
     """For the tests: read the log again from the start."""
-    _state.update(at=None, rest=b'', events=[], of=None, patched=0)
+    with _lock: _state.update(at=None, rest=b'', events=[], of=None, patched=0)
 
 
 def gem_cap(area):

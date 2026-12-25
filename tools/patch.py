@@ -255,7 +255,7 @@ def everyone():
 
 def report(d):
     """The notes against every character, for the coach."""
-    p = d.get('open') or d.get('game') or {}
+    p = d['open'] if (d.get('open') or {}).get('notes') else (d.get('game') or {})
     if not p.get('notes') or not os.path.exists(p['notes']): raise SystemExit(f'There are no notes here yet. {standing(d) or f"They are at {URL}"}')
     with open(p['notes'], encoding='utf-8') as f: lines = [x for x in f.read().splitlines() if x.strip()]
     parts = {}
@@ -314,11 +314,13 @@ def old_data(d):
             f"When something comes up that the patch changed, say so. What it changed for the characters:  {core.CMD} patch --compare")
 
 
-def numbers(source):
+def numbers(source, act=None, ahead=None):
     """What a patch can move about a character, by Path of Building and by adding up."""
-    c = character.load(source); act, ahead = now.where(c); s = engine.run(source, act, ahead=ahead)['stats']; n = totals.numbers(c, character.class_of(c), ahead)
+    c = character.load(source)
+    if act is None or ahead is None: act, ahead = now.where(c)
+    s = engine.run(source, act, ahead=ahead)['stats']; n = totals.numbers(c, character.class_of(c), ahead)
     spare = {a: min(x['have'][a] - x['need'].get(a, 0) for x in n['attributes'] if x['have']) for a in totals.SHORT.values() if any(x['have'] for x in n['attributes'])}
-    return dict(damage=s.get('damage') or 0, survival=s.get('survival') or 0, life=s.get('life') or 0, es=s.get('es') or 0, spirit=n['spirit']['spare'], attributes=spare)
+    return dict(damage=s.get('damage') or 0, survival=s.get('survival') or 0, life=s.get('life') or 0, es=s.get('es') or 0, spirit=n['spirit']['spare'], attributes=spare, act=act, ahead=ahead)
 
 
 def each(do):
@@ -363,8 +365,21 @@ def caught_up(d):
     L = [f"Path of Building {version}{f' ({out})' if out else ''} is newer than {b['label']}, so the data fits the game again. " + (f"It says about itself: {'; '.join(news_of_pob())}." if news_of_pob() else 'Its list of changes does not name the patch: look one changed number up before you rely on it.')]
     before = b.get('before') or {}
 
-    def one(name): return moved(before[name], numbers(before[name]['file'])) if name in before else None
-    diff = each(one)
+    def one(name): return moved(before[name], numbers(before[name]['file'], before[name].get('act'), before[name].get('ahead'))) if name in before else None
+    diff, failed = {}, 0
+    mine = core._hero[:]
+    try:
+        for name in roster.everybody():
+            if name not in before: continue
+            roster.take(name)
+            try:
+                m = one(name)
+                if m: diff[name] = m
+            except (Exception, SystemExit) as e: failed += 1; core.say(f'  {name}: no numbers ({str(e)[:160]})')
+    finally: core._hero[:] = mine
+    if before and failed == len(before):
+        L.append('Could not count any character again with the new Path of Building; keeping the old baseline for the next try.')
+        return L
     del d['behind']; shutil.rmtree(BEFORE, ignore_errors=True)
     if diff: d['second'] = dict(label=b['label'], at=time.time(), moved=diff)
     elif before: L.append('Counted again: nothing about the characters moved, so there is no second brief.')
@@ -475,8 +490,6 @@ def check():
     except SystemExit: path = ''
     if not os.path.exists(path): return out + [(None, 'No loot filter of this character is installed.')]
     if types is None: return out + [(None, 'The loot filter was not compared, that needs the list of the market.')]
-    try: loot_filter.get(lambda *_: None)
-    except (OSError, ValueError, SystemExit) as e: out.append((None, f"NeverSink's newest filter could not be fetched: {e}"))
     with open(path, encoding='utf-8-sig') as f: mine = loot_filter.based(f.read())
     bases = {n for n, in reference.rows('SELECT name FROM bases')}; gone = sorted(x for x in mine if x not in types and (x in before if before else x in bases))
     covers = lambda x: any(n in x for n in mine)

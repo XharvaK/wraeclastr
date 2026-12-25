@@ -13,11 +13,11 @@ WEAPONS = {'Quarterstaff': ('Staff', 'Warstaff', 'weapon.warstaff', True), 'Staf
            'One Hand Sword': ('One Hand Sword', None, 'weapon.onesword', False), 'Two Hand Sword': ('Two Hand Sword', None, 'weapon.twosword', True), 'Flail': ('Flail', None, 'weapon.flail', False), 'Claw': ('Claw', None, 'weapon.claw', False),
            'Dagger': ('Dagger', None, 'weapon.dagger', False), 'Trap': ('Trap', None, 'weapon.trap', True)}
 CASTING = ('Staff', 'Wand', 'Sceptre')  # these hit nobody themselves
-OFFHANDS = {'Shield': 'armour.shield', 'Focus': 'armour.focus', 'Quiver': 'armour.quiver'}
+OFFHANDS = {'Shield': 'armour.shield', 'Buckler': 'armour.buckler', 'Focus': 'armour.focus', 'Quiver': 'armour.quiver'}
 # word for a hunt: (slot in the import, type in the database, category on the trade site)
 SLOTS = {'boots': ('Boots', 'Boots', 'armour.boots'), 'gloves': ('Gloves', 'Gloves', 'armour.gloves'), 'helmet': ('Helm', 'Helmet', 'armour.helmet'), 'body armour': ('BodyArmour', 'Body Armour', 'armour.chest'), 'belt': ('Belt', 'Belt', 'accessory.belt'),
          'amulet': ('Amulet', 'Amulet', 'accessory.amulet'), 'ring': ('Ring', 'Ring', 'accessory.ring'), 'second ring': ('Ring2', 'Ring', 'accessory.ring'), 'weapon': ('Weapon', None, None), 'offhand': ('Offhand', None, None), 'jewel': ('PassiveJewels', 'Jewel', 'jewel')}
-OTHER_WORDS = {'body': 'body armour', 'chest': 'body armour', 'helm': 'helmet', 'ring 2': 'second ring', 'shield': 'offhand', 'focus': 'offhand', 'quiver': 'offhand', 'necklace': 'amulet'}
+OTHER_WORDS = {'body': 'body armour', 'chest': 'body armour', 'helm': 'helmet', 'ring 2': 'second ring', 'shield': 'offhand', 'buckler': 'offhand', 'focus': 'offhand', 'quiver': 'offhand', 'necklace': 'amulet'}
 WORD = {v[0]: k for k, v in SLOTS.items()}
 # type in the database: what the modifiers in tables.json call it
 TAGS = {'Boots': 'boots', 'Gloves': 'gloves', 'Helmet': 'helmet', 'Body Armour': 'body_armour', 'Shield': 'shield', 'Belt': 'belt', 'Amulet': 'amulet', 'Ring': 'ring', 'Quiver': 'quiver', 'Focus': 'focus', 'Jewel': 'jewel'}
@@ -60,7 +60,7 @@ def dps(base):
 
 def defence(base):
     a = base.get('armour') or {}
-    return a.get('Armour', 0) + a.get('Evasion', 0) + 3 * a.get('EnergyShield', 0)  # an item carries about a third as much Energy Shield
+    return a.get('Armour', 0) + a.get('Evasion', 0) + 3 * a.get('EnergyShield', 0) + 3 * a.get('Ward', 0)  # an item carries about a third as much Energy Shield or Runic Ward
 
 
 def needs(base): return {k: (base.get('req') or {}).get(k.lower(), 0) for k in ('Str', 'Dex', 'Int')}
@@ -74,7 +74,7 @@ def can_wear(base, level, have):
 def kinds():
     """The armour kinds of the build as the database writes them: 'Evasion/Energy Shield'."""
     mine = [d.lower() for d in core.profile()['build']['defences']]
-    return '/'.join(w for w in ('Armour', 'Evasion', 'Energy Shield') if w.lower() in mine)
+    return '/'.join(w for w in ('Armour', 'Evasion', 'Energy Shield', 'Runic Ward') if w.lower() in mine)
 
 
 def best_base(kind, level, have, sub=None):
@@ -92,14 +92,23 @@ def weapon_bases(it, level, have):
     return sorted(((b, round(100 * (dps(b) / dps(now) - 1))) for b in fit), key=lambda x: (-x[1], x[0]['name']))
 
 
+def base_category(base):
+    """The trade-site category for one base dict."""
+    if not base: return None
+    if base['type'] == 'Shield' and base.get('subtype') == 'Evasion': return 'armour.buckler'
+    kind = weapon_type(base)
+    return WEAPONS[kind][2] if kind else OFFHANDS.get(base['type']) or next((c for _, t, c in SLOTS.values() if t == base['type']), None)
+
+
 def category(slot, c):
     """Where the trade site keeps things for that slot of this character."""
     if SLOTS[slot][2]: return SLOTS[slot][2]
     worn = next((i for i in c.get('equipment') or [] if i.get('inventoryId') == SLOTS[slot][0]), None)
     base = base_of(worn) if worn else None
     if slot == 'offhand':
-        kind = base['type'] if base else next(iter(core.profile()['build']['offhand']), None)
-        return OFFHANDS.get(kind) or (WEAPONS[weapon_type(base)][2] if base and weapon_type(base) else None)
+        if base: return base_category(base)
+        kind = next(iter(core.profile()['build']['offhand']), None)
+        return OFFHANDS.get(kind) or (WEAPONS[kind][2] if kind in WEAPONS and not WEAPONS[kind][3] else None)
     kind = (weapon_type(base) if base else None) or next((w for w in core.profile()['build']['weapon'] if w in WEAPONS), None)
     return WEAPONS[kind][2] if kind else None
 
@@ -112,8 +121,7 @@ def in_category(category):
     if not _kinds:
         found = {}
         for b in bases().values():
-            kind = weapon_type(b)
-            where = WEAPONS[kind][2] if kind else OFFHANDS.get(b['type']) or next((c for _, t, c in SLOTS.values() if t == b['type']), None)
+            where = base_category(b)
             if where and not b['hidden']: found.setdefault(where, []).append(b)
         _kinds.update(found)
     return _kinds.get(category) or []

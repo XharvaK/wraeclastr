@@ -18,7 +18,7 @@
 
 Names are checked before they are written. Decisions about the build with their reason belong in HANDOFF.md as well.
 """
-import argparse, json, os, sys
+import argparse, json, math, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import character, core, imports, reference  # noqa: E402
@@ -79,7 +79,13 @@ def change(plan, what, words, first=False, only=False):
         if what == 'focus':
             if len(rows) > LINES: raise SystemExit(f'{len(rows)} lines are too many, {LINES} fit. Use  plan steps  for something longer.')
             p['focus'] = dict(title=fit(title, 40, 'the title'), lines=[fit(x, LINE, f'line {n}') for n, x in enumerate(rows, 1)])
-        else: p['focus'] = dict(title=fit(title, 40, 'the title'), steps=[dict(do=fit(a.strip(), LINE, f'step {n}'), **({'how': b.strip()} if b.strip() else {})) for n, x in enumerate(rows, 1) for a, _, b in [x.partition('|')]])
+        else:
+            steps = []
+            for n, x in enumerate(rows, 1):
+                a, _, b = x.partition('|')
+                if not a.strip(): raise SystemExit(f'Step {n} has no action before "|".')
+                steps.append(dict(do=fit(a.strip(), LINE, f'step {n}'), **({'how': b.strip()} if b.strip() else {})))
+            p['focus'] = dict(title=fit(title, 40, 'the title'), steps=steps)
         return p, 'The card is on the page.'
     if what == 'next':
         need(); target = passive(words[0]); mine = dict(target=target, **({'why': fit(' '.join(words[1:]), 40, 'the reason')} if words[1:] else {})); rows = [w for w in p.get('next_passives') or [] if isinstance(w, dict) and str(w.get('target')).lower() != target.lower()]
@@ -98,7 +104,7 @@ def change(plan, what, words, first=False, only=False):
     if auto: p.pop(what, None); return p, f'The {what} is found by itself again.'
     try: n = float(text)
     except ValueError: raise SystemExit(f'"{text}" is no number.') from None
-    if what == 'act' and n not in range(1, core.ENDGAME + 1) or n <= 0: raise SystemExit(f'The act is 1 to {core.ENDGAME}, {core.ENDGAME} means maps.' if what == 'act' else 'A budget is more than nothing.')
+    if not math.isfinite(n) or what == 'act' and n not in range(1, core.ENDGAME + 1) or n <= 0: raise SystemExit(f'The act is 1 to {core.ENDGAME}, {core.ENDGAME} means maps.' if what == 'act' else 'A budget is more than nothing.')
     p[what] = int(n) if n == int(n) else n; return p, f'The {what} is {p[what]} now.'
 
 
@@ -150,6 +156,11 @@ def main(argv=None):
         if not a.words: raise SystemExit(f'What? {core.CMD} plan --help shows how.')
         return print(full(' '.join(a.words).strip(), a.what == 'unfull'))
     new, said = change(plan, a.what, a.words, a.first, a.only)
+    if a.what in ('focus', 'steps') and a.words:
+        import contextlib, now
+        with contextlib.suppress(OSError): os.remove(now.STEPS)
+        closed = [k for k in core.read_json(now.CLOSED, []) if not str(k).startswith(('steps:', 'focus:'))]
+        core.write_json(now.CLOSED, closed)
     core.write_json(core.PLAN, new, indent=1); print(said)
 
 

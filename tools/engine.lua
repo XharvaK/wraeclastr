@@ -150,6 +150,12 @@ local function groupOf(name)
 	for i, g in ipairs(groups) do if g.gemList[1] and g.gemList[1].nameSpec == name then return i, g.gemList[1] end end
 end
 local function itemOf(name)
+	for slot, s in pairs(build.itemsTab.slots) do
+		if s.selItemId and s.selItemId ~= 0 and not slot:find("Swap") and not slot:find(" 2$") then
+			local item = build.itemsTab.items[s.selItemId]
+			if item and (item.name or ""):find(name, 1, true) then return item end
+		end
+	end
 	for _, item in pairs(build.itemsTab.items) do if (item.name or ""):find(name, 1, true) then return item end end
 end
 -- Path of Building counts everything three times over: for its totals, for the page with the calculations, and to be ready for a click in the
@@ -339,11 +345,15 @@ change = {
 local function pierced(words)
 	local list, was, gain, undo = { { first } }, {}, 0
 	for _, s in ipairs(others()) do list[#list + 1] = s end
-	config.input.enemyIsBoss = "Boss" config:BuildModList()
-	for i, s in ipairs(list) do was[i] = count(s[1]) end
-	_, _, undo = change.line(words)
-	for i, s in ipairs(list) do local n = count(s[1]) if was[i] > 0 and n / was[i] - 1 > .0005 then gain = { n / was[i] - 1, s[2] or "" } break end end
-	config.input.enemyIsBoss = ENEMY undo()
+	local ok, err = pcall(function()
+		config.input.enemyIsBoss = "Boss" config:BuildModList()
+		for i, s in ipairs(list) do was[i] = count(s[1]) end
+		_, _, undo = change.line(words)
+		for i, s in ipairs(list) do local n = count(s[1]) if was[i] > 0 and n / was[i] - 1 > .0005 then gain = { n / was[i] - 1, s[2] or "" } break end end
+	end)
+	config.input.enemyIsBoss = ENEMY
+	if undo then undo() else config:BuildModList() end
+	if not ok then error(err, 0) end
 	return gain ~= 0 and gain or nil
 end
 
@@ -362,40 +372,48 @@ local function wear(n, key, every)
 	end end
 	local slots, was, on = build.itemsTab.slots, {}, false
 	for name, s in pairs(slots) do was[name] = s.selItemId end
-	build.importTab:ImportItem(finds[n])
-	local left = {}
-	for name, s in pairs(slots) do if s.selItemId ~= was[name] then
-		for k, list in pairs(build.itemsTab.items[s.selItemId] or {}) do if type(list) == "table" and tostring(k):match("ModLines$") then
-			for _, l in ipairs(list) do if l.extra and l.line then left[#left + 1] = l.line end end
+	local ok, r = pcall(function()
+		build.importTab:ImportItem(finds[n])
+		local left = {}
+		for name, s in pairs(slots) do if s.selItemId ~= was[name] then
+			for k, list in pairs(build.itemsTab.items[s.selItemId] or {}) do if type(list) == "table" and tostring(k):match("ModLines$") then
+				for _, l in ipairs(list) do if l.extra and l.line then left[#left + 1] = l.line end end
+			end end
 		end end
-	end end
-	if left[1] then answer.left[key] = left end
-	-- Fair: a new weapon or armour gets the quality and the runes of the old one where it has less, the player would do that anyway
-	local dressed = 0
-	for name, s in pairs(slots) do if s.selItemId ~= was[name] then
-		on = true
-		local new, old = build.itemsTab.items[s.selItemId], build.itemsTab.items[was[name]]
-		if new and old and new.base and (new.base.weapon or new.base.armour) then
-			if not new.corrupted and (new.quality or 0) < (old.quality or 0) then new.quality = old.quality dressed = 1 end
-			for k = 1, new.itemSocketCount or 0 do
-				local mine = (old.runes or {})[k] or (old.runes or {})[1]
-				if mine and mine ~= "None" and (not new.runes[k] or new.runes[k] == "None") then new.runes[k] = mine dressed = 1 end
+		if left[1] then answer.left[key] = left end
+		-- Fair: a new weapon or armour gets the quality and the runes of the old one where it has less, the player would do that anyway
+		local dressed = 0
+		for name, s in pairs(slots) do if s.selItemId ~= was[name] then
+			on = true
+			local new, old = build.itemsTab.items[s.selItemId], build.itemsTab.items[was[name]]
+			if new and old and new.base and (new.base.weapon or new.base.armour) then
+				if not new.corrupted and (new.quality or 0) < (old.quality or 0) then new.quality = old.quality dressed = 1 end
+				if new.runes then
+					for k = 1, new.itemSocketCount or 0 do
+						local mine = (old.runes or {})[k] or (old.runes or {})[1]
+						if mine and mine ~= "None" and (not new.runes[k] or new.runes[k] == "None") then new.runes[k] = mine dressed = 1 end
+					end
+				end
+				if dressed == 1 then new:UpdateRunes() new:BuildAndParseRaw() end
 			end
-			if dressed == 1 then new:UpdateRunes() new:BuildAndParseRaw() end
+		end end
+		if not on then error("Path of Building does not know this item") end
+		local a, b, o = count()
+		answer.seen[key] = apart(answer.now, o)
+		local r = against(a, b, dps, ehp)
+		for _, k in ipairs(HITS) do r[#r + 1] = hit(o, k) / start[k] - 1 end
+		r[#r + 1] = o.Life or 0  r[#r + 1] = o.EnergyShield or 0  r[#r + 1] = dressed
+		if every then
+			local list = {}
+			for k, s in ipairs(mine) do local d, _, x = count(s[1]) list[k] = { name = s[2], gain = d / s[3] - 1, was = s[4], now = facts(x) } end
+			answer.seen[key].skills = list
 		end
-	end end
-	local a, b, o = count()
-	answer.seen[key] = apart(answer.now, o)
-	local r = against(a, b, dps, ehp)
-	for _, k in ipairs(HITS) do r[#r + 1] = hit(o, k) / start[k] - 1 end
-	r[#r + 1] = o.Life or 0  r[#r + 1] = o.EnergyShield or 0  r[#r + 1] = dressed
-	if every then
-		local list = {}
-		for k, s in ipairs(mine) do local d, _, x = count(s[1]) list[k] = { name = s[2], gain = d / s[3] - 1, was = s[4], now = facts(x) } end
-		answer.seen[key].skills = list
-	end
-	for name, s in pairs(slots) do if s.selItemId ~= was[name] then s:SetSelItemId(was[name]) end end
-	if not on then error("Path of Building does not know this item") end
+		return r
+	end)
+	local changed = false
+	for name, s in pairs(slots) do if s.selItemId ~= was[name] then s:SetSelItemId(was[name]) changed = true end end
+	if changed then build.itemsTab:PopulateSlots() end
+	if not ok then error(r, 0) end
 	return r
 end
 
@@ -433,24 +451,29 @@ for _, t in ipairs(REQUEST.tests) do
 		end
 		local done, group, undo = change[kind](x, y)
 		if not done then return end
-		local dps, ehp, _, now = base(group)
-		local a, b, o = count(group)
-		local seen = apart(now, o)
-		if kind == "stat" then
-			seen.line = look(x)
-			if seen.line.read == 1 and not seen.line.open[1] and math.abs(a - dps) <= dps * .0005 and not next(seen.moved) then
-				undo() others()
-				if table.concat(seen.line.names, " "):find("Penetration") then seen.line.pierce = pierced(x) end
-				change.line(x)
-				for _, s in ipairs(others()) do  -- nothing for the first skill: for any other one?
-					local n, _, o = count(s[1])
-					if math.abs(n - s[3]) > s[3] * .0005 or next(apart(s[4], o).moved) then seen.line.other = { s[2], s[3] > 0 and n / s[3] - 1 or 0 } break end
+		local fine, res = pcall(function()
+			local dps, ehp, _, now = base(group)
+			local a, b, o = count(group)
+			local seen = apart(now, o)
+			if kind == "stat" then
+				seen.line = look(x)
+				if seen.line.read == 1 and not seen.line.open[1] and math.abs(a - dps) <= dps * .0005 and not next(seen.moved) then
+					undo() undo = nil others()
+					if table.concat(seen.line.names, " "):find("Penetration") then seen.line.pierce = pierced(x) end
+					local _, _, back = change.line(x)
+					undo = back
+					for _, s in ipairs(others()) do  -- nothing for the first skill: for any other one?
+						local n, _, o = count(s[1])
+						if math.abs(n - s[3]) > s[3] * .0005 or next(apart(s[4], o).moved) then seen.line.other = { s[2], s[3] > 0 and n / s[3] - 1 or 0 } break end
+					end
 				end
 			end
-		end
-		answer.seen[key] = seen
-		undo()
-		return against(a, b, dps, ehp)
+			answer.seen[key] = seen
+			return against(a, b, dps, ehp)
+		end)
+		if undo then undo() end
+		if not fine then error(res, 0) end
+		return res
 	end)
 	if ok and r then answer.gains[key] = r elseif not ok then answer.trouble[key] = tostring(r) end
 end

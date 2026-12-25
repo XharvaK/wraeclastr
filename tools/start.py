@@ -29,7 +29,7 @@ def wait_for_sync(sync):
     end = time.time() + PATIENCE
     while time.time() < end:
         if sync.import_now(): return True
-        if sync.status()['state'] == 'login' or not sync.automatic(): return False
+        if sync.status()['state'] in ('login', 'signing') or not sync.automatic(): return False
         time.sleep(2)
     return False
 
@@ -51,7 +51,8 @@ def main(argv=None):
     except core.Broken as e: raise SystemExit(f'{e}\nFix that line, or run setup again.')
     import roster
     if not ready: return print(core.not_ready() if roster.everybody() else WELCOME)
-    import farm, now, patch, pc, server, sync, update
+    import farm, now, patch, pc, self_update, server, sync, update
+    if up_note := self_update.at_start(pc.game_open()): print(up_note)
     old = update.stale()
     if old:
         print(f"Path of Building or the character changed, so I make again: {', '.join(old)}.")

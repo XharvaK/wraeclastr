@@ -101,7 +101,7 @@ def read(lines, act_maps, es_double=1.25):
 
     def risk(real):
         plain, here = lands(real)
-        return {k: 5 * (here[k] - plain[k]) / (CAPPED if k in ELEMENTAL else 100) + (2 * max(plain[k] / CAPPED - 1, 0) if k in ELEMENTAL else 0) for k in here}
+        return {k: 5 * (here[k] - plain[k]) / (CAPPED if k in ELEMENTAL else 100) + ((2 * max(plain[k] / CAPPED - 1, 0) * min((here[k] - plain[k]) / max(plain[k], 1) * 4, 1) if here[k] > plain[k] else 0) if k in ELEMENTAL else 0) for k in here}
 
     mine = {k: res[k]['real'] for k in KINDS}
     plain, here = lands(mine)

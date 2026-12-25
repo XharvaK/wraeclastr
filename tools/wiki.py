@@ -29,7 +29,9 @@ WHAT = {'prop': 'revisions|categories|info', 'rvprop': 'content|timestamp|ids', 
 def connect(new=False):
     if not new and not os.path.exists(FILE): raise SystemExit(f'There is no copy of the wiki yet. {core.CMD} wiki --download gets it, about {ABOUT_MB} MB in about {ABOUT_MINUTES} minutes.')
     os.makedirs(core.WIKI, exist_ok=True)
-    db = sqlite3.connect(FILE)
+    db = sqlite3.connect(FILE, timeout=15)
+    db.execute('PRAGMA busy_timeout=15000')
+    if new: db.execute('PRAGMA journal_mode=WAL')
     db.executescript('''CREATE TABLE IF NOT EXISTS pages(pageid INTEGER PRIMARY KEY, ns INT, title TEXT, revid INT, timestamp TEXT, categories TEXT, redirect INT, mark TEXT, wikitext TEXT, text TEXT);
         CREATE VIRTUAL TABLE IF NOT EXISTS found USING fts5(title, text, categories, content='pages', content_rowid='pageid');
         CREATE TABLE IF NOT EXISTS progress(ns INTEGER PRIMARY KEY, go_on TEXT, done INT);''')
@@ -87,9 +89,11 @@ def complete():
 
 def update(say=core.say):
     if not complete(): return download(say)
-    db = connect()
+    db = connect(); changed = False
     try:
-        since, = db.execute('SELECT max(timestamp) FROM pages').fetchone(); titles, go_on = {}, {}
+        since, = db.execute('SELECT max(timestamp) FROM pages').fetchone()
+        if not since: return download(say)
+        titles, go_on = {}, {}
         while go_on is not None:
             d = get({'list': 'recentchanges', 'rcstart': 'now', 'rcend': since, 'rclimit': '500', 'rcnamespace': '|'.join(map(str, SPACES)), 'rcprop': 'title|ids', 'rctype': 'edit|new|log', **go_on})
             titles.update({x['title']: x.get('pageid') for x in (d.get('query') or {}).get('recentchanges') or []}); go_on = d.get('continue')
@@ -98,11 +102,16 @@ def update(say=core.say):
             go_on = {}
             while go_on is not None:
                 d = get({'titles': '|'.join(names[i:i + 50]), **WHAT, **go_on}); pages = (d.get('query') or {}).get('pages') or []
-                db.executemany('DELETE FROM pages WHERE title = ?', [(p['title'],) for p in pages if p.get('missing')])
-                keep(db, [p for p in pages if p.get('ns') in SPACES and p.get('pageid')]); go_on = d.get('continue')
+                missing = [(p['title'],) for p in pages if p.get('missing')]
+                present = [p for p in pages if p.get('ns') in SPACES and p.get('pageid')]
+                if missing or present: changed = True
+                db.executemany('DELETE FROM pages WHERE title = ?', missing)
+                keep(db, present); go_on = d.get('continue')
             db.commit()
-        say(f'{len(names)} pages changed since {since[:10]}.'); index(db, say)
-    finally: db.close()
+        say(f'{len(names)} pages changed since {since[:10]}.')
+    finally:
+        if changed: index(db, say)
+        db.close()
 
 
 # ---------- reading it ----------
@@ -145,7 +154,10 @@ def index(db, say=core.say):
 def search(words, limit=8, everything=False):
     db = connect()
     sql = "SELECT p.title, p.mark, p.timestamp, snippet(found, 1, '[', ']', ' ... ', 28) FROM found JOIN pages p ON p.pageid = found.rowid WHERE found MATCH ? AND NOT p.redirect" + ('' if everything else " AND p.mark != 'early_access'") + ' ORDER BY bm25(found, 8.0, 1.0, 1.0) LIMIT ?'
-    quoted = ' '.join('"' + w.replace('"', '') + '"' for w in words.split())
+    tokens = [w.replace('"', '').strip() for w in words.split()]
+    tokens = [t for t in tokens if t]
+    if not tokens: return []
+    quoted = ' '.join(f'"{t}"' for t in tokens)
     try: return db.execute(sql, (quoted, limit)).fetchall() or db.execute(sql, (quoted.replace('" "', '" OR "'), limit)).fetchall()
     finally: db.close()
 
@@ -165,6 +177,7 @@ def main(argv=None):
         return print(f'== {row[0]} [{row[1]}, last edit {(row[2] or "")[:10]}]' + (f' ({DOUBT[row[1]]})' if row[1] in DOUBT else '') + f'\n{row[3]}')
     if not a.words: raise SystemExit('What are you looking for?')
     hits = search(' '.join(a.words), a.limit, a.all)
+    if not hits: return print('No matching pages found.' + ('' if complete() else ' (The wiki download is still incomplete.)'))
     if any(m in DOUBT for _, m, *_ in hits): print('Say so when you use one of these: ' + '; '.join(f'[{m}] {DOUBT[m]}' for m in dict.fromkeys(h[1] for h in hits) if m in DOUBT) + '.')
     for title, m, at, bit in hits: print(f"- {title} [{m}, last edit {(at or '')[:10]}]\n    {re.sub(chr(10), ' ', bit)}")
 

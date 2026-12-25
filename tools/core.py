@@ -3,7 +3,7 @@
 Nothing personal stands in the code: the player and the PC are in player/settings.toml, every character has a folder of its own in
 player/characters with its build in build.toml. Both are plain text. Setup writes them, and everybody may edit them. Standard library only.
 """
-import contextlib, datetime, json, os, re, shutil, sys, time, tomllib, unicodedata
+import contextlib, datetime, json, os, re, shutil, sys, threading, time, tomllib, unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLAYER = os.path.abspath(os.environ.get('WRAECLASTR_PLAYER') or os.path.join(ROOT, 'player'))  # the tests bring folders of their own
@@ -88,8 +88,8 @@ def made_new(): _stamps.clear()  # whoever writes one of those files says so
 
 def write_text(path, text):
     """All or nothing, so that a reader never sees half a file."""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = f'{path}.{os.getpid()}.{time.monotonic_ns()}.tmp'
+    if parent := os.path.dirname(path): os.makedirs(parent, exist_ok=True)
+    tmp = f'{path}.{os.getpid()}.{threading.get_ident()}.{time.monotonic_ns()}.tmp'
     with open(tmp, 'w', encoding='utf-8', newline='\n') as f: f.write(text)
     for i in range(12):
         try: return os.replace(tmp, path)
@@ -145,6 +145,8 @@ SETTINGS_SHAPE = {
                 'sound': (True, 'a soft sound when something needs you')},
     'market': {'on': (False, 'the market hunt uses the trade site\'s own address, which GGG\'s rules for tools do not list. Only true switches it on'),
                'budget': (0, 'most you want to pay for one item, in Exalted Orbs. 0: follows your act')},
+    'update': {'auto': ('', 'yes or no: may Wraeclastr update itself and its Python packages when a new version is out? Empty: ask once'),
+               'repo': ('', 'owner/repo on GitHub for ZIP installs (detected from git remote automatically when cloned)')},
 }
 PROFILE_SHAPE = {
     'character': {'name': ('', 'exactly as in the game'), 'class': ('', ''), 'ascendancy': ('', 'empty until you ascend'), 'league': ('', '')},
@@ -210,28 +212,32 @@ def load_toml(path, shape):
         mine = tomllib.loads(raw.decode('utf-8-sig'))
     except FileNotFoundError: mine = {}
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e: raise Broken(f'{shown(path)} cannot be read: {e}') from None
-    out = {s: {k: v for k, (v, _) in keys.items()} for s, keys in shape.items()}
+    out = {s: {k: list(v) if isinstance(v, list) else v for k, (v, _) in keys.items()} for s, keys in shape.items()}
     for s, keys in mine.items():
         if isinstance(keys, dict): out.setdefault(s, {}).update(keys)
     return out
 
 
 _kept = {}
+_kept_lock = threading.RLock()
 
 
 def _cached(path, shape):
     path = os.fspath(path)
     try: at = os.stat(path).st_mtime_ns
     except OSError: at = None
-    if path not in _kept or _kept[path][0] != at: _kept[path] = at, load_toml(path, shape)
-    return _kept[path][1]
+    with _kept_lock:
+        if path not in _kept or _kept[path][0] != at: _kept[path] = at, load_toml(path, shape)
+        return _kept[path][1]
 
 
 def settings(): return _cached(SETTINGS, SETTINGS_SHAPE)
 def profile(): return _cached(PROFILE, PROFILE_SHAPE)
 
 
-def save_settings(values): write_text(SETTINGS, toml_text(SETTINGS_SHAPE, values, ABOUT_SETTINGS)); _kept.pop(SETTINGS, None)
+def save_settings(values):
+    write_text(SETTINGS, toml_text(SETTINGS_SHAPE, values, ABOUT_SETTINGS))
+    with _kept_lock: _kept.pop(SETTINGS, None)
 
 
 def safe_name(name):
@@ -240,7 +246,9 @@ def safe_name(name):
     return s + '_' if re.fullmatch(r'con|prn|aux|nul|(com|lpt)[0-9\u00b9\u00b2\u00b3]', s, re.I) else s
 
 
-def save_profile(values): write_text(PROFILE, toml_text(PROFILE_SHAPE, values, ABOUT_PROFILE)); _kept.pop(os.fspath(PROFILE), None)
+def save_profile(values):
+    write_text(PROFILE, toml_text(PROFILE_SHAPE, values, ABOUT_PROFILE))
+    with _kept_lock: _kept.pop(os.fspath(PROFILE), None)
 
 
 def ready(): return bool(os.path.exists(SETTINGS) and os.path.exists(PROFILE) and character())
@@ -302,9 +310,9 @@ def pob_version():
 
 def tree_version():
     """The newest passive tree this Path of Building has. The ones from before 1.0 are Early Access, so they never count."""
-    try: there = [tuple(map(int, m)) for x in os.listdir(pob_file('TreeData')) for m in re.findall(r'^(\d+)_(\d+)$', x) if os.path.exists(pob_file('TreeData', x, 'tree.json'))]
+    try: there = [tuple(map(int, x.split('_'))) for x in os.listdir(pob_file('TreeData')) if re.fullmatch(r'\d+(?:_\d+)+', x) and os.path.exists(pob_file('TreeData', x, 'tree.json'))]
     except OSError: there = []
-    return '{}_{}'.format(*max([t for t in there if t >= (1, 0)], default=(1, 0)))
+    return '_'.join(map(str, max([t for t in there if t >= (1, 0)], default=(1, 0))))
 
 
 def answers():

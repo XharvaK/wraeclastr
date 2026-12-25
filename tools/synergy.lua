@@ -19,9 +19,11 @@ local function switches(list)
 	if not list or not list[1] then return function() end end
 	local was = {}
 	for _, s in ipairs(list) do
-		local off, name, n = s:match("^(%-?)([%w]+)=?(%w*)$")
-		if was[name] == nil then was[name] = { config.input[name] } end
-		if off == "-" then config.input[name] = nil else config.input[name] = n == "max" and 999 or tonumber(n) or true end
+		local off, name, n = s:match("^(%-?)([%w]+)=?(.*)$")
+		if name and name ~= "" then
+			if was[name] == nil then was[name] = { config.input[name] } end
+			if off == "-" then config.input[name] = nil else config.input[name] = n == "max" and 999 or tonumber(n) or true end
+		end
 	end
 	config:BuildModList()
 	return function() for k, v in pairs(was) do config.input[k] = v[1] end config:BuildModList() end
@@ -201,14 +203,17 @@ end
 -- The same change with nothing built up, and with two fifths of it: nobody walks into a fight with all of it. count() gives the numbers with
 -- the change, plain(on) those without it.
 local function steps(b, on, count, plain)
-	local r, whole = {}, nil
-	for _, n in ipairs({ 0, math.floor(b[3] * .4 + .5), b[4] <= 0 and b[3] or nil }) do if n < b[3] or b[4] <= 0 then
+	local r, whole, seen, list = {}, nil, {}, {}
+	for _, n in ipairs({ 0, math.floor(b[3] * .4 + .5), b[4] <= 0 and b[3] or nil }) do
+		if (n < b[3] or b[4] <= 0) and not seen[n] then seen[n] = true list[#list + 1] = n end
+	end
+	for _, n in ipairs(list) do
 		local with = { n > 0 and b[1] .. "=" .. n or "-" .. b[1] } local all = {}
 		for _, x in ipairs(on or {}) do all[#all + 1] = x end all[#all + 1] = with[1]
 		local was = plain(all) local back = switches(with) local ok, o = pcall(count) back()
-		if ok and n == b[3] then whole = told(was, o).gain[1] elseif ok then r[#r + 1] = { n = n, seen = told(was, o) } end
-	end end
-	return { what = b[2], most = b[3], at = r, all = whole }
+		if ok and n == b[3] then whole = told(was, o) elseif ok then r[#r + 1] = { n = n, seen = told(was, o) } end
+	end
+	return { what = b[2], most = b[3], at = r, all = whole and whole.gain[1], full = whole }
 end
 local function blank(r)  -- nothing moved but the cost: Path of Building does not count what that support does
 	if math.abs(r.gain[1]) > .0005 or math.abs(r.gain[2]) > .0005 or math.abs(r.spirit or 0) > .5 then return nil end
@@ -227,11 +232,15 @@ function T.supports(name, y)
 		local _, _, o = H.count(i) local r = told(was, o) local b, grown = built(sk, list[k] and list[k].gemData.grantedEffectId or ""), nil
 		if b then grown = steps(b, s.on, function() local _, _, o = H.count(i) return o end, function(on) undo() local x = base(name, on) undo = put({ name, n }) return x end) end
 		more() undo()
-		local mute = blank(r)
+		local mute = not grown and blank(r)
 		res.now[#res.now + 1] = { name = n, k = k, seen = r, blank = mute, side = not mute and not grown and math.abs(r.gain[1]) < .005 or nil, grown = grown }
 	end end
 	local function last(x) return x.blank and 2 or x.side and 1 or 0 end  -- there for something else than damage, or not counted at all: no damage is no reason to take it out
-	table.sort(res.now, function(a, b) if last(a) ~= last(b) then return last(a) < last(b) end return a.seen.gain[1] > b.seen.gain[1] end)
+	local function eff(x)
+		if math.abs(x.seen.gain[1]) < .0005 and x.grown and x.grown.at and x.grown.at[#x.grown.at] then return x.grown.at[#x.grown.at].seen.gain[1] end
+		return x.seen.gain[1]
+	end
+	table.sort(res.now, function(a, b) if last(a) ~= last(b) then return last(a) < last(b) end return eff(a) > eff(b) end)
 	local ids, c = {}, 0
 	for id in pairs(build.data.gems) do ids[#ids + 1] = id end table.sort(ids)
 	for _, id in ipairs(ids) do local gd = build.data.gems[id] local ge = gd.grantedEffect
@@ -260,11 +269,34 @@ function T.supports(name, y)
 	end
 	-- What one more socket would be worth: the best of these once more, next to all that is in there.
 	if s.grow then
-		table.sort(res.new, function(a, b) return a.seen.gain[1] > b.seen.gain[1] end) res.more = {}
+		local function rank(x)
+			local clean = (not x.usage and not x.cooldown and not (x.seen.open and x.seen.open[1])) and 1 or 0
+			return clean, math.max(x.seen.gain[1], x.grown and x.grown.all or -99)
+		end
+		table.sort(res.new, function(a, b)
+			local ca, ba = rank(a); local cb, bb = rank(b)
+			if ca ~= cb then return ca > cb end
+			return ba > bb
+		end)
+		res.more = {}
 		for _, x in ipairs(res.new) do if #res.more < 10 and not x.family and not x.lineage then
-			list[#list + 1] = gem(support(x.name))
-			local ok, r = pcall(function() local _, _, o = H.count(i) return told(was, o) end) list[#list] = nil
-			if ok then res.more[#res.more + 1] = { name = x.name, seen = r, needs = x.needs, usage = x.usage, cooldown = x.cooldown, full = x.full, grown = x.grown } end
+			local gd = support(x.name); local ge = gd.grantedEffect
+			list[#list + 1] = gem(gd)
+			local ok, r = pcall(function()
+				local _, _, o = H.count(i); local r = told(was, o)
+				r.open = open_of(env().player.mainSkill, ge.id)
+				local b = built(env().player.mainSkill, ge.id)
+				if b then
+					for k = #r.open, 1, -1 do if r.open[k][5] == b[1] then table.remove(r.open, k) end end
+					r.grown = steps(b, s.on, function() local _, _, o = H.count(i) return o end, function(on) local saved = list[#list]; list[#list] = nil; local y = base(name, on); list[#list] = saved; return y end)
+				end
+				return r
+			end)
+			list[#list] = nil
+			if ok then
+				local grown = r.grown; r.grown = nil
+				res.more[#res.more + 1] = { name = x.name, seen = r, needs = x.needs, usage = x.usage, cooldown = x.cooldown, full = x.full, grown = grown }
+			end
 		end end
 	end
 	back()

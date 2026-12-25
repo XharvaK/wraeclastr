@@ -8,4 +8,11 @@ echo.
 call "%~dp0setup.bat"
 exit /b
 :page
-.venv\Scripts\python.exe coach.py display %* || pause
+echo " %* " | findstr /i /c:" --link " /c:" --stop " /c:" -h " /c:" --help " >nul
+if %errorlevel%==0 (
+    .venv\Scripts\python.exe coach.py display %* || pause
+) else if exist .venv\Scripts\pythonw.exe (
+    start "" .venv\Scripts\pythonw.exe display\server.py %*
+) else (
+    .venv\Scripts\python.exe coach.py display %* || pause
+)

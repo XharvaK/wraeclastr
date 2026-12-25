@@ -176,12 +176,8 @@ end
 
 -- The player signs in on the website of the game. Path of Building forgets its old login when that fails, so a good one is left alone.
 local function signIn()
-	local main, login = ready()
+	local main = ready()
 	lastSign = os.time()
-	if login and state ~= "login" then
-		lastSignOk = os.time()
-		return tell()
-	end
 	signing = os.time()
 	tell("signing", "waiting for the login on the website of the game")
 	main.api:FetchAuthToken(function(_, errMsg)
@@ -209,7 +205,7 @@ local function tick()
 	local want = readWant()
 	local function wish(kind) return type(want[kind]) == "number" and want[kind] > heard[kind] end
 	local name = want.character and want.character ~= "" and tostring(want.character)
-	if HIDDEN and not busySince and ((tonumber(want.quit) or 0) > startedAt or now - math.max(tonumber(want.alive) or 0, startedAt) > 300) then
+	if HIDDEN and not busySince and not signing and ((tonumber(want.quit) or 0) > startedAt or now - math.max(tonumber(want.alive) or 0, startedAt) > 300) then
 		tell("off", "closed")
 		return Exit()
 	end

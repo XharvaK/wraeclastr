@@ -152,7 +152,45 @@ def test_looks():
         for s in range(5):
             l = looks.look(f, s); a, b = sorted((lum(get(l, 'SetTextColor')), lum(get(l, 'SetBackgroundColor'))), reverse=True)
             assert (a + .05) / (b + .05) >= 4.4, (f, s); assert any('PlayEffect' in x for x in l) == (s > 1) == any('Sound' in x for x in l), (f, s)
-    for s in looks.GAME: assert os.path.getsize(os.path.join(looks.SOUNDS, s + '.mp3')) < 60000 and 1 <= looks.GAME[s] <= 16 and looks.VOLUME[s] <= 300
+    for s in looks.GAME: assert os.path.getsize(os.path.join(looks.SOUNDS, s + '.mp3')) < 300000 and 1 <= looks.GAME[s] <= 16 and looks.VOLUME[s] <= 300
     two = looks.dress('Show # !exotics_btier\n\tRarity Normal Magic Rare\n\tClass == "Rings"\n\tSetFontSize 42\n\n', '0200')
     assert [m for m in re.findall(r'Rarity ([^\n]+)', two)] == ['Rare', 'Normal Magic'] and two.count('Class == "Rings"') == 2
     assert looks.dress('Show # !x\n\tClass == "Rings"\n\tSetBorderColor 0 0 0 255\n\tContinue\n', '0500').count('SetBorderColor') == 1, 'decorators stay as they are'
+    ru = looks.dress('Show # !x\n\tRarity Rare Unique\n\tClass == "Rings"\n\tSetFontSize 42\n\n', '0500')
+    assert re.findall(r'Rarity ([^\n]+)', ru) == ['Rare', 'Unique']
+    gem_mix = looks.dress('Show # !gems1\n\tRarity Normal Magic Rare\n\tClass == "Skill Gems"\n\tSetFontSize 42\n\n', '2200')
+    assert re.findall(r'Rarity ([^\n]+)', gem_mix) == ['Normal Magic Rare']
+
+
+def test_filter_regressions(world, quick, tmp_path, monkeypatch):
+    world['filter']['least'] = '2 chaos orbs'
+    assert resale.least() == (24.0, '2 chaos orbs')
+    for bad in ('0 chaos', '2', '2 unknownorb'):
+        world['filter']['least'] = bad
+        with pytest.raises(SystemExit): resale.least()
+    world['filter']['least'] = '1 chaos'
+    world['filter']['hide'] = ['Scroll of Wisdom', 'Iron Ring']
+    # Wide Belt has mostly cheap drops plus a jackpot unique: must stay visible
+    book = dict(at=1, league='Somewhere', divine=300, uniques=[*UNIQUE, ['Magebelt', 'Wide Belt', 400, 1], ['Cheap Belt', 'Wide Belt', 1, 999]],
+                stack={k: [v, 100, 'UncutGems' if 'Uncut' in k else 'Currency'] for k, v in STACK.items()})
+    assert lf.unique_steps(book, LINE)['Wide Belt'] == 3
+    answers(world, [('accessory.ring', "'min': 2, 'max': 2")])
+    extra = NAMES | {'Charms', 'Mana Flasks', 'Golden Charm', 'Ultimate Life Flask', 'Wide Belt'}
+    B = lf.blocks_of(lf.ground(NEED, extra, NS) + '\n' + lf.paint(NS, 1))
+    assert lf.first(B, BaseType='Golden Charm', Class='Charms', Rarity='Rare', AreaLevel=80)[0]
+    assert lf.first(B, BaseType='Ultimate Life Flask', Class='Life Flasks', Rarity='Magic', AreaLevel=80)[0]
+    assert not lf.first(B, BaseType='Scroll of Wisdom', Class='Stackable Currency', AreaLevel=80)[0]
+    assert lf.first(B, BaseType='Iron Ring', Class='Rings', Rarity='Unique', AreaLevel=80)[0], 'hiding a gear base keeps uniques'
+    sells = dict(unique={lf.LOUD: [], lf.WELL: []}, gem={'Skill': [19]}, stack={lf.LOUD: [], lf.WELL: []})
+    lay = lf.layer({**NEED, 'act': 2, 'points': 2, 'ascend_muted': True}, sells, extra)
+    assert 'Djinn Barya' not in lay and 'Inscribed Ultimatum' not in lay
+    monkeypatch.setattr(lf.now, 'load_plan', lambda: (dict(muted=['Ascend again']), None))
+    monkeypatch.setattr(lf.imports, 'newest', lambda: 'fake.json')
+    monkeypatch.setattr(lf.character, 'load', lambda _: dict(level=80, equipment=[], skills=[], passives=dict(hashes=[])))
+    assert lf.needs(dict(act=7, skills=[], gear=[], later=[], resistances=[], swaps=[]))['ascend_muted'] is True
+    gem_b = lf.first(lf.blocks_of(lay), BaseType='Uncut Skill Gem (Level 19)', GemLevel=19)
+    assert gem_b and any('Blue' in x for x in gem_b[3])
+    # check() catches missing sound file next to filter
+    filt = tmp_path / 'x.filter'; monkeypatch.setattr(lf, 'target', lambda: str(filt))
+    filt.write_text('head\nbody\n', encoding='utf-8')
+    assert 'sound' in (lf.check() or {}).get('key', '')

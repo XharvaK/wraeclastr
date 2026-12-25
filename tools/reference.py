@@ -11,7 +11,7 @@
 The class is the one of the character in the build profile unless --class says another one. Passive names differ between classes, so never
 give a name without the right class. Path of Building approximates which supports fit minions and a few special skills.
 """
-import argparse, json, os, re, sqlite3, sys
+import argparse, json, os, pathlib, re, sqlite3, sys, threading
 from collections import defaultdict, deque
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -19,11 +19,12 @@ sys.path.insert(0, HERE)
 import core  # noqa: E402
 
 _kept = {}
+_kept_lock = threading.RLock()
 
 
 def connect():
     if not os.path.exists(core.DB): raise SystemExit(f'The reference database is not there yet. Build it: {core.CMD} update')
-    return sqlite3.connect(f'file:{core.DB}?mode=ro', uri=True, check_same_thread=False)
+    return sqlite3.connect(pathlib.Path(core.DB).as_uri() + '?mode=ro', uri=True, check_same_thread=False)
 
 
 def rows(sql, *args):
@@ -33,15 +34,16 @@ def rows(sql, *args):
 
 
 def _tree():
-    at = core.stamp(core.DB) or connect()
-    if _kept.get('at') != at:
-        nodes, adj = {}, defaultdict(set)
-        for i, name, stats, notable, keystone, mastery, socket, attribute, quest, asc, asc_id, start, lock, x, y, other, choices in rows('SELECT * FROM nodes'):
-            nodes[i] = dict(id=i, name=name, stats=json.loads(stats), notable=bool(notable), keystone=bool(keystone), mastery=bool(mastery), socket=bool(socket), attribute=bool(attribute), quest=bool(quest),
-                            ascendancy=asc, ascendancy_id=asc_id, start=json.loads(start) if start else [], lock=json.loads(lock) if lock else None, x=x, y=y, other=json.loads(other) if other else {}, choices=json.loads(choices) if choices else [])
-        for a, b in rows('SELECT a, b FROM edges'): adj[a].add(b); adj[b].add(a)
-        _kept.update(at=at, nodes=nodes, adj=adj, classes={n: dict(str=s, dex=d, int=i, ascendancies={a['id']: a['name'] for a in json.loads(x)}) for n, s, d, i, x in rows('SELECT * FROM classes')})
-    return _kept
+    with _kept_lock:
+        at = core.stamp(core.DB) or connect()
+        if _kept.get('at') != at:
+            nodes, adj = {}, defaultdict(set)
+            for i, name, stats, notable, keystone, mastery, socket, attribute, quest, asc, asc_id, start, lock, x, y, other, choices in rows('SELECT * FROM nodes'):
+                nodes[i] = dict(id=i, name=name, stats=json.loads(stats), notable=bool(notable), keystone=bool(keystone), mastery=bool(mastery), socket=bool(socket), attribute=bool(attribute), quest=bool(quest),
+                                ascendancy=asc, ascendancy_id=asc_id, start=json.loads(start) if start else [], lock=json.loads(lock) if lock else None, x=x, y=y, other=json.loads(other) if other else {}, choices=json.loads(choices) if choices else [])
+            for a, b in rows('SELECT a, b FROM edges'): adj[a].add(b); adj[b].add(a)
+            _kept.update(at=at, nodes=nodes, adj=adj, classes={n: dict(str=s, dex=d, int=i, ascendancies={a['id']: a['name'] for a in json.loads(x)}) for n, s, d, i, x in rows('SELECT * FROM classes')})
+        return _kept
 
 
 def nodes(): return _tree()['nodes']

@@ -51,7 +51,7 @@ def tree(cls, level, act, attribute, left=(), short=0):
         way = min(ways, key=lambda v: (len(v[1]), v[0]))[1][:points]
         have |= set(way); points -= len(way)
     choice = {str(i): dict(name=attribute, stats=[f'+5 to {attribute}']) for i in have if reference.nodes()[i]['attribute']}
-    have |= {r[5][0] for r in acts.REWARDS if r[0] < act and r[2] not in left}
+    have |= {i for r in acts.REWARDS if r[0] < act and r[2] not in left for i in r[5]}
     return sorted(have), choice
 
 

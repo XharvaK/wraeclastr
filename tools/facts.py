@@ -139,7 +139,7 @@ SPREAD = 4  # percent between the main skill that gets most from an item and the
 
 def helps(seen):
     """Does anything but the damage get better?"""
-    return any((b < a) if k in MORE_IS_WORSE else b > a for k, (a, b) in moved(seen).items())
+    return any(((b < a) if k in MORE_IS_WORSE else b > a) and abs(b - a) >= max(.01 * abs(a), .05) for k, (a, b) in moved(seen).items() if not k.endswith('_over'))
 
 
 def wasted(seen):

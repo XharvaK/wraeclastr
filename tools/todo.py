@@ -92,15 +92,19 @@ def rune_steps(gear, level):
     """Runes two tiers or more below the best that can be used. One tier is hardly worth a rune."""
     out, runes = [], tables.load()['runes']
     for g in gear:
-        slot, old = 'weapon' if g['weapon'] else 'armour', []
+        old = []
         for name in g['runes']:
             tier = next((x for x in TIERS if x and name.startswith(x + ' ')), '')
-            can = {k: v for k, v in runes.get(name[len(tier):].strip(), {}).get(slot, {}).items() if v[0] <= level}
+            plain = name[len(tier):].strip()
+            entry = runes.get(plain, {})
+            w = (g['weapon'] or '').lower()
+            slot = next((k for k in (w, 'caster' if g['weapon'] in ('Wand', 'Staff', 'Sceptre') else '', 'weapon' if g['weapon'] else '', 'armour') if k and k in entry), 'armour')
+            can = {k: v for k, v in entry.get(slot, {}).items() if v[0] <= level}
             best = max(can, key=TIERS.index, default='')
-            if tier in can and TIERS.index(best) >= TIERS.index(tier) + 2: old.append((name, best, can[tier][1], can[best][1], name[len(tier):].strip()))
+            if tier in can and TIERS.index(best) >= TIERS.index(tier) + 2: old.append((name, best, can[tier][1], can[best][1], plain))
         if not old: continue
         name, best, was, new, plain = old[0]
-        a, b = (re.search(r'\d+%?', x) for x in (was, new))
+        a, b = (re.search(r'\d+(?:\s+to\s+\d+|%)?', x) for x in (was, new))
         out.append(dict(key=f"rune:{g['label']}", kind='next', a=f"{g['label']}: {'two old runes' if len(old) > 1 else 'an old rune'}", b=f"{name}{f' {a[0]}' if a and b else ''}, a {best} one gives {b[0] if a and b else 'more'}", icon=g['icon'], where='look',
                         test=['rune', g['name'], f'{name}|{best} {plain}']))
     return out
@@ -157,11 +161,15 @@ def lines(s, everything=False):
     out += gems if everything else gems[:GEMS_AT_ONCE]
     out += attribute_step(skills, level, s['have'], s['cap'])
     if weak and not weak['empty']:
-        gaps = [r['element'] for r in sorted(s['res'], key=lambda r: -r['under']) if r['under'] >= 10][:1]
-        look = (['Life'] if weak['life'] < (30 + level if weak['slot'] != 'weapon' else 0) else []) + gaps + weak['needs']
+        import gear as gearing, market
+        worn_g = next((g for g in gear if g['slot'] == weak['at']), None)
+        cat = gearing.base_category(gearing.bases().get(worn_g['base'])) if worn_g else gearing.SLOTS[weak['slot']][2]
+        fits_cat = lambda w: not cat or bool(market.where(w.lower(), cat))
+        gaps = [r['element'] for r in sorted(s['res'], key=lambda r: -r['under']) if r['under'] >= 10 and fits_cat(r['element'])][:1]
+        look = (['Life'] if weak['life'] < (30 + level if weak['slot'] != 'weapon' else 0) and fits_cat('Life') else []) + gaps + weak['needs']
         if weak['slot'] in ('weapon', 'offhand') or not look: look = weak['wish'][:1] + (gaps if weak['slot'] == 'offhand' else [])
         keep = f". Keep {' and '.join(weak['keep'])}" if weak['keep'] else ''
-        hunt = dict(slot=weak['slot'], want=[w.lower() for w in look if w in ('Life', *ELEMENTS, 'Chaos')], must={k.split('% ')[1].lower(): int(k.split('%')[0]) for k in weak['keep']})
+        hunt = dict(slot=weak['slot'], want=[w.lower() for w in look if w in ('Life', *ELEMENTS, 'Chaos') and fits_cat(w)], must={k.split('% ')[1].lower(): int(k.split('%')[0]) for k in weak['keep'] if fits_cat(k.split('% ')[1])})
         out.append(dict(key='swap:' + weak['slot'], kind='next', where='look', hunt=hunt, a=slots.better(weak['slot']), b=(f"With {' and '.join(look)}" if look else 'An ordinary good one helps') + keep, icon=next((g['icon'] for g in gear if g['slot'] == weak['at']), None), gains=weak['gain']))
     for k in skills:
         if 0 < k['quality'] < 20 and not k['corrupted']: out.append(dict(key=f"quality:{k['name']}", kind='next', a=k['name'], b=f"Quality {k['quality']} of 20%", icon=k['icon'], test=['gemquality', k['name'], 20]))

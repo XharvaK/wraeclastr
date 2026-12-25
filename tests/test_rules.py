@@ -211,3 +211,45 @@ def test_the_finds_of_a_coach_go_to_the_player(tmp_path, monkeypatch):
     core.write_json(farm.OWN, dict(tips=[dict(id='one', off=True), tip('two', a='Leave it'), tip('three'), dict(id='half'), 'no tip at all']))
     assert [(t['id'], t['a']) for t in farm.listed()] == [('two', 'Leave it'), ('three', 'Pick it up')]
     farm.refuse('head:farm:two'); farm.refuse('head:farm:two', -1); farm.refuse('head:farm:two', -1); assert farm.read(farm.STATE)['no'] == {'two': 0}, 'a click that was taken back does not count'
+
+
+def test_core_and_coaching_regressions(tmp_path, monkeypatch):
+    import draft, facts, totals, waystone
+    # mutable list defaults are copied
+    a = core.load_toml(str(tmp_path / 'none.toml'), core.PROFILE_SHAPE)
+    a['build']['main_skills'].append('Spark')
+    b = core.load_toml(str(tmp_path / 'none.toml'), core.PROFILE_SHAPE)
+    assert b['build']['main_skills'] == []
+    # 3-part tree versions
+    monkeypatch.setenv('WRAECLASTR_POB', str(tmp_path))
+    for v in ('1_0', '1_0_2', '1_0_10'):
+        (tmp_path / 'TreeData' / v).mkdir(parents=True)
+        (tmp_path / 'TreeData' / v / 'tree.json').write_text('{}')
+    assert core.tree_version() == '1_0_10'
+    # multi-node quest reward requires all nodes
+    partial = dict(passives=dict(hashes=[7855]))
+    assert any(r[1] == 'Halls of the Dead' for r in acts.missed(partial, 5))
+    # negative flat and % reduced spirit / attributes
+    assert totals.spirit(dict(equipment=[], jewels=[], passives=dict(hashes=[]), skills=[]), 'Witch')['total'] >= 0
+    monkeypatch.setattr(totals, 'mod_lines', lambda *a, **k: ['+50 to Spirit', '-10 to Spirit', '20% reduced Spirit', '+20 to Strength', '-5 to Strength', '10% reduced Strength'])
+    monkeypatch.setattr(totals.reference, 'classes', lambda: {'Witch': dict(str=10, dex=10, int=10)})
+    assert totals.spirit(dict(equipment=[], jewels=[], passives=dict(hashes=[]), skills=[]), 'Witch')['total'] == 32
+    assert totals.attributes(['+20 to Strength', '-5 to Strength', '10% reduced Strength'], 'Witch')['Strength'] == 23
+    # facts.helps ignores *_over and tiny noise
+    assert not facts.helps(dict(moved=dict(fire_over=[0, 10], life=[1000, 1002])))
+    assert facts.helps(dict(moved=dict(life=[1000, 1020])))
+    # waystone risk does not penalize un-amplified undercap
+    maps = [dict(element=e, real=50 if e == 'Fire' else 75, shown=50 if e == 'Fire' else 75, cap=75, immune=False, short=25 if e == 'Fire' else 0) for e in ('Fire', 'Cold', 'Lightning', 'Chaos')]
+    _, danger, *_ = waystone.read(['Monsters deal 10% of Physical Damage as Extra Cold'], maps)
+    assert danger['Fire'] == 0
+    # draft.merge keeps openers and existing summary
+    old = dict(character={}, build=dict(summary='My build', openers=['Tempest Bell'], ignore=[], rejected=[]), fight=dict(switches=[]))
+    new = dict(character={}, build=dict(summary='Auto', openers=[], ignore=[], rejected=[]), fight=dict(switches=[]))
+    merged = draft.merge(old, new)['build']
+    assert merged['openers'] == ['Tempest Bell'] and merged['summary'] == 'My build'
+    # worth.custom overrides per and resistances
+    import worth
+    p = core.load_toml(str(tmp_path / 'none.toml'), core.PROFILE_SHAPE); p['worth']['fire resistance'] = 2.0
+    monkeypatch.setattr(core, 'profile', lambda: p)
+    _, _, extra = worth.score(dict(explicitMods=['+10% to Fire Resistance']), {'+#% to Fire Resistance': [0, 0.5]})
+    assert extra == 20.0 and worth.comfort(dict(explicitMods=['+10% to Fire Resistance'])) == 20.0

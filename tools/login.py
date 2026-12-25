@@ -15,7 +15,7 @@ WHAT = 'Your browser opens the website of the game. Log in there and allow Path 
 def characters(say, may):
     """Fetch the list of characters, with a login first when there is none. may() asks the player before the browser opens. '' when it worked."""
     why = sync.characters()
-    if why != 'login': return why
+    if why != 'login' and 'could not renew the login' not in why: return why
     say(WHAT)
     if not may(): return 'you did not want to log in now'
     say('Waiting for you to log in, up to five minutes...')

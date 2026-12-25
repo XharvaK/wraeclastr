@@ -19,7 +19,8 @@ def place(c):
     mine, full = character.allocated(c), {j.get('x'): j for j in c.get('jewels') or []}
     empty = [x for x, node in enumerate(tables.load()['sockets']) if node in mine and x not in full and reference.nodes().get(node, {}).get('name') == 'Jewel Socket']
     if empty: return None, empty[0]
-    least = min(full.values(), key=lambda j: worth.total(*(s := worth.score(j))[:2]) + s[2], default=None)
+    normal = [j for j in full.values() if j.get('rarity') != 'Unique' and not any(worth.RADIUS.search(x) for x in character.lines_of(j))]
+    least = min(normal or full.values(), key=lambda j: worth.total(*(s := worth.score(j))[:2]) + s[2], default=None)
     return least, least and least.get('x')
 def name_of(it): return (it.get('name') or it.get('typeLine') or '').strip()
 
@@ -63,7 +64,7 @@ def ordinary(c, slot, have, short=(), elemental=False, base=None):
         behind = [speed] if speed in rolls and rolls[speed][0] * core.profile()['fight']['damage_weight'] > next((x for x, _, _, k, _ in wish if k == 'suffix'), 0) else []  # one percent of it is about one percent of damage
         first = [t for t in ('#% increased Physical Damage', 'Adds # to # Physical Damage', *behind) if t in rolls]
         if elemental: first = sorted((t for t in (f'Adds # to # {e} Damage' for e in totals.ELEMENTS[:3]) if t in rolls), key=lambda t: -rolls[t][0])[:2] + behind
-    if slot == 'boots' and worn and any('Movement Speed' in x for x in character.lines_of(worn)): first.append('#% increased Movement Speed')
+    if slot == 'boots' and worn and any('Movement Speed' in x for x in character.lines_of(worn)) and '#% increased Movement Speed' in rolls: first.append('#% increased Movement Speed')
     first += [f'+#% to {e} Resistance' for e in short if f'+#% to {e} Resistance' in rolls]
     for text in first + [t for _, t, *_ in wish if not (elemental and 'Physical' in t)]:
         roll, side, group = rolls[text]
@@ -112,7 +113,8 @@ def order(c, later, cls, act, gains, new=(), seen=None):
         soon = totals.closes(later, after, wants)
         bring = {a: max(short.get(a, 0), soon.get(a, 0)) for a in totals.SHORT.values() if a in short or a in soon}
         hold = [f"{y['under']}% {y['element']}" for x, y in zip(later['resistances'][:3], after['resistances']) if not x['under'] and y['under']]
-        rated.append(dict(slot=slot, at=it['inventoryId'], empty=False, name=name_of(it), gain=round(worth.total(*g[:2]) - worth.comfort(it) * .5, 1) if g else None, gives=gives(it), keep=hold, life=life(it),
+        feel = worth.comfort(it) - (sum(worth.general(line) or 0 for _, _, line in worth.pieces(it) if 'Movement Speed' in line) if slot == 'boots' else 0)
+        rated.append(dict(slot=slot, at=it['inventoryId'], empty=False, name=name_of(it), gain=round(worth.total(*g[:2]) - feel * .5, 1) if g else None, gives=gives(it), keep=hold, life=life(it),
                           needs=[f'{x} {a}' for a, x in bring.items()], gems=wants[1] if any(a not in short for a in bring) else None, new=name_of(it) in new))
     for r in rated: k = key_of(r['slot'], gains); r['facts'] = facts.told(gains.get(k), (seen or {}).get(k))  # the percent above only sorts
     return sorted(rated, key=lambda r: (r['new'], -(r['gain'] if r['gain'] is not None else -99))), kept
