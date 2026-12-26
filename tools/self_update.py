@@ -11,7 +11,7 @@ Protected folders (player/, data/, .venv/, .git/, review/) are never overwritten
 local edits, code updates stop cleanly rather than overwriting work. While the game is running, automatic updates
 wait until the next quiet start. Standard library only.
 """
-import argparse, hashlib, io, json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.request, zipfile
+import argparse, hashlib, io, json, os, re, shutil, stat, subprocess, sys, time, urllib.error, urllib.request, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -194,6 +194,8 @@ def _safe_zip_members(zf):
     for info in zf.infolist():
         if info.is_dir():
             continue
+        if stat.S_ISLNK(info.external_attr >> 16):
+            raise ValueError(f'unsafe symlink in archive: {info.filename}')
         norm = info.filename.replace('\\', '/')
         if norm.startswith('/') or ':' in norm:
             raise ValueError(f'unsafe path in archive: {info.filename}')
@@ -225,10 +227,10 @@ def _apply_zip(raw, root=None, backup_root=None):
                 os.makedirs(os.path.dirname(bak), exist_ok=True)
                 shutil.copy2(dest, bak)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
-            tmp = dest + '.upd_tmp'
+            tmp = core.temp_path(dest, '.upd_tmp')
             with zf.open(info) as src, open(tmp, 'wb') as dst:
                 shutil.copyfileobj(src, dst)
-            os.replace(tmp, dest)
+            core.replace(tmp, dest)
     return backup_dir if os.path.isdir(backup_dir) else ''
 
 

@@ -1,12 +1,12 @@
 """Regression tests written during the Job 5 code audit (failing test first)."""
-import os, stat, sys, zipfile
+import io, os, stat, sys, threading, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'display'))
 
 import pytest
-import character, core, fetch_pob, gamelog, hunt, market, now, prices, resale, roster, server
+import character, core, fetch_pob, gamelog, hunt, market, now, plan, prices, resale, roster, self_update, server
 
 
 def test_roster_about_handles_non_dict_json(tmp_path):
@@ -163,3 +163,15 @@ def test_fetch_pob_download_rejects_unsafe_zip_member(tmp_path, monkeypatch):
     with pytest.raises(fetch_pob.Later, match='unsafe'):
         fetch_pob.download({'url': 'https://example.test/l.zip', 'name': 'l.zip', 'size': 10, 'digest': ''}, say=lambda *_: None)
     assert not (tmp_path / 'pob.new' / 'link.txt').exists()
+
+
+def test_self_update_rejects_symlink_zip_member():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w') as z:
+        info = zipfile.ZipInfo('repo-main/link.py')
+        info.external_attr = (stat.S_IFLNK | 0o777) << 16
+        z.writestr(info, '/etc/passwd')
+    buf.seek(0)
+    with zipfile.ZipFile(buf) as z:
+        with pytest.raises(ValueError, match='symlink'):
+            self_update._safe_zip_members(z)
