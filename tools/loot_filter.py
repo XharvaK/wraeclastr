@@ -191,13 +191,20 @@ def needs(s=None):
                 rings=[RINGS[r['element']] for r in res if r['under'] >= 5 and r['element'] in RINGS and (act >= core.ENDGAME or r['element'] != 'Chaos')], loud={r['slot'] for r in s['swaps'] if r['gain'] is not None and r['gain'] >= slots.CLEAR and not r['new']})
 
 
-def money(known_, loud, tiered):
+def made_with():
+    """The prices the installed filter was made with, today's when there are none for this league. All of a filter counts with one and the same list:
+    yesterday's prices against today's Chaos Orb would say that a Chaos Orb brings less than itself."""
+    d = core.read_json(PRICES, None)
+    return d if d and d.get('league') == prices.league() else prices.load()
+
+
+def money(known_, loud, tiered, d=None):
     """What sells well, by the saved prices: {'stack': {step: names}, 'unique': {step: bases}, 'gem': {kind: levels}}.
 
     Only names NeverSink's filter knows, because the game refuses a filter with a wrong one, and nothing it already gives a sound.
     A unique counts by the cheapest one its base can be, because an unidentified one shows only the base."""
     out = dict(stack=collections.defaultdict(list), unique=collections.defaultdict(list), gem=collections.defaultdict(list))
-    d = core.read_json(PRICES, None) or prices.load()
+    d = d or made_with()
     if prices.solo() or d.get('league') != prices.league(): return out
     for name, (ex, volume, _) in d['stack'].items():
         gem = re.fullmatch(r'Uncut (\w+) Gem \(Level (\d+)\)', name)
@@ -329,10 +336,10 @@ def unique_steps(book, line):
     return out
 
 
-def ground(n, names_known, text):
+def ground(n, names_known, text, book=None):
     """The blocks for maps when "least" is set: everything with a price by its price, gear only when it sells."""
     out, mine, look = [], core.profile()['filter'], looks.look
-    line, said = resale.least(); book = core.read_json(PRICES, None) or prices.load(); bar = resale.Bar(line); d = bar.everything(); maps = f'AreaLevel >= {SPAN}'
+    book = book or made_with(); line, said = resale.least(book); bar = resale.Bar(line); d = bar.everything(); maps = f'AreaLevel >= {SPAN}'
     if book.get('league') != prices.league(): book = dict(stack={}, uniques=[], divine=0)
     add = lambda *x: out.append(block(*x))
     real = lambda x: sorted(b for b in x if b in names_known)
@@ -460,12 +467,12 @@ def paint(text, less=0):
     return ''.join(out)
 
 
-def compose(s=None):
-    """(the whole filter as text, what the character needs, strictness, NeverSink's version)."""
+def compose(s=None, book=None):
+    """(the whole filter as text, what the character needs, strictness, NeverSink's version). book: the prices, without it those of the installed filter."""
     n = needs(s); k = strictness(n['level'], n['act']); text = original(k); words = known(text); n['orbs'] = orbs_hidden(text)
     if n['act'] >= core.ENDGAME and not core.profile()['filter']['own_gear']: n.update(armour={}, weapons={}, hands=[], rings=[], jewel=None)
     selling = bool(core.profile()['filter']['least'] and n['act'] >= core.ENDGAME and not prices.solo())
-    mine = ground(n, words, text) if selling else layer(n, money(words, *rated(text)), words, known_classes(text))
+    mine = ground(n, words, text, book) if selling else layer(n, money(words, *rated(text), book), words, known_classes(text))
     odd = sorted({x for line in re.findall(r'(?:BaseType|Class) == ([^\n]+)', mine) for x in re.findall(r'"([^"]+)"', line)} - words)
     if odd: raise SystemExit(f"NeverSink's filter does not know these names, and the game refuses a filter with a wrong name: {', '.join(odd)}")
     # In front of the ordinary gear, behind gold, exotic and exceptional items. When only what sells may show it decides about those too. The table of contents has the same heading, without a line under it
@@ -492,6 +499,16 @@ def write(path, full):
     core.replace(tmp, path)
 
 
+def brightness(text):
+    """{base: how much it stands out where the filter names it first}, 0 for hidden. A sound counts more than any size."""
+    out = {}
+    for show, _, conditions, look in blocks_of(text):
+        if 'Continue' in look: continue
+        size = next((int(x.split()[1]) for x in look if x.startswith('SetFontSize')), 32); sound = any('AlertSound' in x for x in look)
+        for x in (x for c in conditions if c.startswith('BaseType') for x in re.findall(r'"([^"]+)"', c)): out.setdefault(x, (size + 100 * sound) if show else 0)
+    return out
+
+
 def check(s=None):
     """Would a new filter differ from the installed one? A dict for the page: key and what changes. None when it is up to date."""
     try: path = target()
@@ -505,18 +522,17 @@ def check(s=None):
     with open(path, encoding='utf-8-sig') as f: old = f.read().split('\n')[1:]  # the first line only names the level
     new = compose(s)[0].split('\n')[1:]
     if new == old: return None
-    count = lambda lines: collections.Counter(x for line in lines if 'BaseType' in line for x in re.findall(r'"([^"]+)"', line))
-    a, b = count(old), count(new); more, less = [x for x in b if b[x] > a[x]], [x for x in a if a[x] > b[x]]
+    a, b = brightness('\n'.join(old)), brightness('\n'.join(new)); more, less = [x for x in b if b[x] > a.get(x, 0)], [x for x in a if a[x] > b.get(x, 0)]
     say = lambda x: x[0] if len(x) == 1 else f'{x[0]} and {len(x) - 1} more'
     return dict(key='head:filter:' + hashlib.sha256('\n'.join(new).encode()).hexdigest()[:10], b=f'It would light up {say(more)}' if more else f'It would calm down {say(less)}' if less else 'Your level or gems changed since it was made')
 
 
 def install():
     """Write it into the game's folder. Only after the player said yes. The one before is kept in auto/ of the character."""
-    path = target(); made = compose()
-    if os.path.exists(prices.FILE): os.makedirs(os.path.dirname(PRICES), exist_ok=True); shutil.copy2(prices.FILE, PRICES)
+    path = target(); book = prices.load(); made = compose(book=book)
     if os.path.exists(path): shutil.copy2(path, core.Mine('auto', 'before.filter'))
     write(path, made[0])
+    if book['stack'] or book['uniques']: core.write_json(PRICES, book)  # these very prices, and only once the filter is written
     for x in (*looks.STEP.values(), 'yours', 'map'): shutil.copy2(os.path.join(looks.SOUNDS, x + '.mp3'), os.path.join(os.path.dirname(path), looks.file_of(x)))  # the game wants them next to the filter
     return path, made
 
@@ -529,7 +545,7 @@ def main(argv=None):
     if not a.dry and not prices.solo():
         try: prices.fetch()
         except (SystemExit, OSError, ValueError, KeyError) as e: print(f'No new prices ({e}), so the saved ones count.')
-    path, (_, n, k, version) = (None, compose()) if a.dry else install()
+    path, (_, n, k, version) = (None, compose(book=prices.load())) if a.dry else install()
     print(('Would write' if a.dry else 'Written') + f": {title()}, on top of NeverSink {version} {VERSIONS[k]}.")
     print(f"Skill gems: level {n['usable']} is the highest you can use. Lights up for the to-do list: {', '.join(n['polish'] + n['runes'] + n['flasks']) or 'nothing'}. Rings: {', '.join(n['rings']) or 'no element is short'}. Ascension points: {n['points']} of 8.")
     print(f"Weapons: {', '.join(x for _, g, _ in n['weapons'].values() for x in g) or ', '.join(n['weapons']) or 'none'}. Armour: {gear.kinds() or 'the profile names no kind'}.")

@@ -34,11 +34,11 @@ JEWELS = ('Emerald', 'Ruby', 'Sapphire', 'Time-Lost Emerald', 'Time-Lost Ruby', 
 CLASSES = tuple(k for _, x in GROUPS.values() for k in x)
 
 
-def least():
-    """(the least that counts in Exalted, how the profile says it)."""
+def least(book=None):
+    """(the least that counts in Exalted, how the profile says it). book: the prices to count with, today's without it."""
     say = str(core.profile()['filter']['least'] or '').strip()
     if not say: return 0, ''
-    n, _, orb = say.partition(' '); book = prices.load()
+    n, _, orb = say.partition(' '); book = book or prices.load()
     orb = orb.strip().lower().removesuffix(' orbs').removesuffix(' orb')
     if not orb: raise SystemExit(f'"least" under [filter] in build.toml is "{say}". It should look like "1 chaos".')
     alias = {'exalt': 1, 'ex': 1, 'exalted': 1, 'div': book['divine'], 'divine': book['divine']}

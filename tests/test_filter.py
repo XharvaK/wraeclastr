@@ -219,3 +219,33 @@ def test_only_mine_in_the_acts(world, monkeypatch):
     now_ = dict(act=1, skills=[], gear=[], later=[], resistances=[], swaps=[])
     assert list(lf.needs(now_)['weapons']) == ['Dagger']
     world['build'].update(weapon=[], offhand=[]); assert set(lf.needs(now_)['weapons']) == {'Dagger', 'Trap'}
+
+
+def test_one_list_of_prices(world, monkeypatch, tmp_path):
+    """Yesterday's prices against today's Chaos Orb took the sound off the Chaos Orb and hid good uniques. One filter counts with one list."""
+    saved = str(tmp_path / 'auto' / 'saved.json'); monkeypatch.setattr(lf, 'PRICES', saved); today = prices.load()
+    old = {**today, 'stack': {**today['stack'], 'Chaos Orb': [6, 100, 'Currency'], 'Iron Rune': [6.1, 100, 'Runes']}}
+    core.write_json(saved, old); answers(world, [])
+    def loud(name, **k): return any('AlertSound' in x for x in lf.first(lf.blocks_of(lf.ground(NEED, NAMES, NS, **k) + '\n' + lf.paint(NS, 1)), BaseType=name, Class='Stackable Currency', AreaLevel=80)[3])
+    assert loud('Chaos Orb') and loud('Iron Rune'), 'the old prices with the old Chaos Orb'
+    assert loud('Chaos Orb', book=today), "today's with today's"
+    core.write_json(saved, {**old, 'league': 'Elsewhere'}); assert lf.made_with() == today
+    # An update counts with today's prices, also the very first time, and the page is quiet right after it
+    core.write_json(saved, old); path = str(tmp_path / 'game' / 'x.filter'); asked = []
+    monkeypatch.setattr(lf, 'target', lambda: path); monkeypatch.setattr(core, 'Mine', lambda *p: str(tmp_path.joinpath(*p)))
+    def compose(s=None, book=None): b = book or lf.made_with(); asked.append(b['stack']['Chaos Orb'][0]); return f"head\n{lf.ground(NEED, NAMES, NS, b)}", NEED, '3', '1'
+    monkeypatch.setattr(lf, 'compose', compose); lf.install()
+    assert asked == [12] and lf.made_with()['stack'] == today['stack'] and lf.check() is None
+
+
+def test_the_note_says_what_changes(monkeypatch, tmp_path):
+    """A thing that gets quieter is not one that lights up."""
+    path = tmp_path / 'x.filter'; monkeypatch.setattr(lf, 'target', lambda: str(path)); monkeypatch.setattr(lf.looks, 'STEP', {}); monkeypatch.setattr(lf.os.path, 'getsize', lambda _: 1)
+    monkeypatch.setattr(lf.os.path, 'exists', lambda p: True)
+    block = lambda name, size, sound=False, show='Show': f'{show}\n\tBaseType == "{name}"\n\tSetFontSize {size}\n' + ('\tPlayAlertSound 1 300\n' if sound else '')
+    def note(old, new): path.write_text('head\n' + old, encoding='utf-8'); monkeypatch.setattr(lf, 'compose', lambda s=None, book=None: ('head\n' + new,)); return lf.check()['b']
+    assert note(block('Soul Core', 42, True), block('Soul Core', 37) + block('Soul Core', 30)) == 'It would calm down Soul Core'
+    assert note(block('Soul Core', 42), block('Soul Core', 37, True)) == 'It would light up Soul Core'
+    assert note(block('Soul Core', 42), block('Soul Core', 42, show='Hide')) == 'It would calm down Soul Core'
+    assert note('', block('Soul Core', 42)) == 'It would light up Soul Core'
+    assert note(block('Soul Core', 42), block('Soul Core', 42) + '\n').startswith('Your level or gems changed')
