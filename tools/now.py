@@ -144,20 +144,20 @@ def said(plan):
 def board(plan, gear):
     """What takes the place of the tree on the page: market finds or a short list from the coach. None shows the tree."""
     closed, m, b = read_json(CLOSED, []), read_json(MARKET, {}), read_json(BAG, {})
-    if b.get('lines') and b['id'] not in closed and time.time() - b['at'] < 60:
+    if isinstance(b, dict) and b.get('lines') and b.get('id') and b['id'] not in closed and time.time() - b.get('at', 0) < 60:
         if b.get('things'): return dict(kind='bag', quiet=True, **{k: b.get(k) for k in ('id', 'total', 'old', 'things', 'other', 'strange')})
-        return dict(kind='focus', id=b['id'], title=b['title'], lines=b['lines'][:7], quiet=True)  # the player asked for it this moment
+        return dict(kind='focus', id=b['id'], title=b.get('title', ''), lines=b['lines'][:7], quiet=True)  # the player asked for it this moment
     cards, names = m.get('cards') or [], {g['name'] for g in gear}
     # The trade is over once one of the three is worn, or anything else than what they were compared with.
     over = any(k['name'] in names for k in cards) or bool(m.get('worn')) and m['worn'] not in {character.item_label(g) if g['name'] != g['base'] else g['base'] for g in gear}
     if cards and not over and m.get('id') not in closed and time.time() - m.get('at', 0) < 3600 and any(k.get('state', 'open') == 'open' for k in cards):
         return dict(kind='market', **{k: m.get(k) for k in ('id', 'title', 'note', 'at', 'worn', 'wears', 'before', 'cards')})
     k = read_json(MAPCARD, {})
-    if k.get('lines') and k.get('id') not in closed and time.time() - k.get('at', 0) < 1500: return dict(kind='focus', id=k['id'], title=k['title'], lines=k['lines'][:7])
+    if isinstance(k, dict) and k.get('lines') and k.get('id') and k['id'] not in closed and time.time() - k.get('at', 0) < 1500: return dict(kind='focus', id=k['id'], title=k.get('title', ''), lines=k['lines'][:7])
     f = plan.get('focus')
     if not isinstance(f, dict) or not f.get('title'):
-        p = read_json(PATCH, {}).get('card') or {}  # the short version of a patch brief, for the rest of the evening
-        return dict(kind='focus', id=p['id'], title=p['title'], lines=p['lines'][:7]) if p.get('lines') and p['id'] not in closed and time.time() - p.get('at', 0) < 3 * 3600 else None
+        p = (read_json(PATCH, {}) or {}).get('card') or {}  # the short version of a patch brief, for the rest of the evening
+        return dict(kind='focus', id=p['id'], title=p.get('title', ''), lines=p['lines'][:7]) if isinstance(p, dict) and p.get('lines') and p.get('id') and p['id'] not in closed and time.time() - p.get('at', 0) < 3 * 3600 else None
     if f.get('steps'):  # one step at a time, with a Done button
         key, all_ = 'steps:' + hashlib.sha256(json.dumps(f, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12], [x if isinstance(x, dict) else dict(do=str(x)) for x in f['steps']]
         n = read_json(STEPS, {}); n = n.get('done', 0) if n.get('id') == key else 0
