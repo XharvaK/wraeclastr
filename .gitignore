@@ -6,3 +6,5 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+# Real player screenshots for bag-check development. Never in the repository.
+/shots/
