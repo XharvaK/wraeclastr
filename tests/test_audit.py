@@ -4,7 +4,7 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
 
-import core, hunt, now, prices, resale, roster
+import character, core, hunt, now, prices, resale, roster
 
 
 def test_roster_about_handles_non_dict_json(tmp_path):
@@ -57,3 +57,23 @@ def test_hunt_exact_link_handles_mod_without_description(monkeypatch):
     }
     link, total = hunt.exact_link(r)
     assert link == 'https://example.test/abc' and total == 1
+
+
+def test_character_handles_int_and_empty_property_values():
+    g = {
+        'properties': [
+            {'name': 'Level', 'values': [[19, 0]]},
+            {'name': 'Quality', 'values': [[20, 0]]},
+        ],
+    }
+    assert character.gem_level(g) == '19'
+    assert character.quality(g) == 20
+    it = {
+        'inventoryId': 'Weapon',
+        'typeLine': 'Wand',
+        'grantedSkills': [{'values': []}, {'values': [[]]}],
+        'properties': [{'name': 'Quality', 'values': [[]]}],
+    }
+    assert character.grants(it) == []
+    assert character.quality(it) == 0
+    assert character.items({'equipment': [it]})[0]['granted'] == []

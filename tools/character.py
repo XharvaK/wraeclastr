@@ -43,7 +43,7 @@ def lines_of(it): return [x for _, x in lines(it)]
 
 def grants(it):
     """[(skill, level)] an item brings along."""
-    found = [re.fullmatch(r'(?:Level (\d+) )?(.+)', clean(str(s['values'][0][0]))) for s in it.get('grantedSkills') or [] if s.get('values')]
+    found = [re.fullmatch(r'(?:Level (\d+) )?(.+)', clean(str(s['values'][0][0]))) for s in it.get('grantedSkills') or [] if s.get('values') and s['values'][0]]
     return [(m[2], int(m[1] or 0)) for m in found if m]
 
 
@@ -63,15 +63,15 @@ def allocated(c, weapon_set=None):
 
 
 def gem_level(g):
-    v = next((p['values'][0][0] for p in g.get('properties') or [] if clean(p.get('name')) == 'Level' and p.get('values')), '?')
-    return re.sub(r'\D*(\d+).*', r'\1', v)
+    v = next((p['values'][0][0] for p in g.get('properties') or [] if clean(p.get('name')) == 'Level' and p.get('values') and p['values'][0]), '?')
+    return re.sub(r'\D*(\d+).*', r'\1', str(v))
 
 
 def quality(x):
     """Quality of a gem or item, 0 when it has none."""
     for p in x.get('properties') or []:
-        if clean(p.get('name')) == 'Quality' and p.get('values'):
-            m = re.search(r'\d+', p['values'][0][0])
+        if clean(p.get('name')) == 'Quality' and p.get('values') and p['values'][0]:
+            m = re.search(r'\d+', str(p['values'][0][0]))
             return int(m[0]) if m else 0
     return 0
 
@@ -85,10 +85,10 @@ def items(c):
     # Jewels sit in a list of their own. Flasks and charms share one slot name, so pos keeps them apart.
     out = []
     for it in (c.get('equipment') or []) + (c.get('jewels') or []):
-        props = [clean(p['name']) + ' ' + '/'.join(str(v[0]) for v in p['values']) for p in it.get('properties') or [] if p.get('values')]
+        props = [clean(p['name']) + ' ' + '/'.join(str(v[0]) for v in p['values'] if v) for p in it.get('properties') or [] if p.get('values')]
         out.append(dict(slot=it.get('inventoryId'), pos=it.get('x') or 0, quality=quality(it), name=it.get('name'), base=it.get('typeLine'), rarity=it.get('rarity'), ilvl=it.get('ilvl'), props=props,
                         mods=lines_of(it) + [text_of(m) for m in it.get('utilityMods') or []], runes=[x.get('typeLine') for x in it.get('socketedItems') or []],
-                        granted=[clean(x['values'][0][0]) for x in it.get('grantedSkills') or [] if x.get('values')]))
+                        granted=[clean(str(x['values'][0][0])) for x in it.get('grantedSkills') or [] if x.get('values') and x['values'][0]]))
     return out
 
 
