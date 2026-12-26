@@ -3,7 +3,7 @@
 Setup gets the first copy, patch day a newer one. Only the copy in data/PathOfBuilding is ever touched, never one that the player installed.
 What the player has in it (the login, saved builds) moves along unopened. Standard library only: setup needs this before anything is installed.
 """
-import hashlib, json, os, re, shutil, sys, time, urllib.error, urllib.request, zipfile
+import hashlib, json, os, re, shutil, stat, sys, time, urllib.error, urllib.request, zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core, finder  # noqa: E402
@@ -57,6 +57,14 @@ def fetch(url, dest, total, digest='', say=core.say):
     os.replace(part, dest)
 
 
+def _safe_members(z):
+    for info in z.infolist():
+        norm = info.filename.replace('\\', '/')
+        parts = [p for p in norm.split('/') if p and p != '.']
+        if norm.startswith('/') or ':' in norm or any(p == '..' for p in parts) or stat.S_ISLNK(info.external_attr >> 16):
+            raise ValueError(f'unsafe path in archive: {info.filename}')
+
+
 def download(d, say=core.say):
     """That release, unpacked next to the copy in use and looked at. Returns the folder with Launch.lua."""
     free = shutil.disk_usage(core.ROOT).free
@@ -67,8 +75,10 @@ def download(d, say=core.say):
     say('Unpacking...')
     new = finder.MINE + '.new'; shutil.rmtree(new, ignore_errors=True)
     try:
-        with zipfile.ZipFile(pack) as z: z.extractall(new)
-    except (zipfile.BadZipFile, OSError) as e:
+        with zipfile.ZipFile(pack) as z:
+            _safe_members(z)
+            z.extractall(new)
+    except (zipfile.BadZipFile, OSError, ValueError) as e:
         shutil.rmtree(new, ignore_errors=True)
         if os.path.exists(pack): os.remove(pack)
         raise Later(f'The downloaded archive could not be unpacked ({e}). Try again.') from None

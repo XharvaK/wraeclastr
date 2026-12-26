@@ -1,11 +1,12 @@
 """Regression tests written during the Job 5 code audit (failing test first)."""
-import os, sys
+import os, stat, sys, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'display'))
 
-import character, core, gamelog, hunt, market, now, prices, resale, roster, server
+import pytest
+import character, core, fetch_pob, gamelog, hunt, market, now, prices, resale, roster, server
 
 
 def test_roster_about_handles_non_dict_json(tmp_path):
@@ -137,3 +138,28 @@ def test_gamelog_session_attributes_same_second_death(monkeypatch):
         assert s['deaths'][0]['map'] is True
     finally:
         gamelog.forget()
+
+
+def test_fetch_pob_download_rejects_unsafe_zip_member(tmp_path, monkeypatch):
+    data_dir = tmp_path / 'data'
+    data_dir.mkdir()
+    pob_dir = tmp_path / 'pob'
+    monkeypatch.setattr(core, 'DATA', str(data_dir))
+    monkeypatch.setattr(fetch_pob.finder, 'MINE', str(pob_dir))
+    def fake_fetch(url, dest, size, digest, say):
+        with zipfile.ZipFile(dest, 'w') as z:
+            z.writestr('../escape.txt', 'bad')
+    monkeypatch.setattr(fetch_pob, 'fetch', fake_fetch)
+    with pytest.raises(fetch_pob.Later, match='unsafe'):
+        fetch_pob.download({'url': 'https://example.test/p.zip', 'name': 'p.zip', 'size': 10, 'digest': ''}, say=lambda *_: None)
+    assert not (tmp_path / 'escape.txt').exists()
+    assert not (tmp_path / 'pob.new' / 'escape.txt').exists()
+    def fake_link(url, dest, size, digest, say):
+        with zipfile.ZipFile(dest, 'w') as z:
+            info = zipfile.ZipInfo('link.txt')
+            info.external_attr = (stat.S_IFLNK | 0o777) << 16
+            z.writestr(info, '/etc/passwd')
+    monkeypatch.setattr(fetch_pob, 'fetch', fake_link)
+    with pytest.raises(fetch_pob.Later, match='unsafe'):
+        fetch_pob.download({'url': 'https://example.test/l.zip', 'name': 'l.zip', 'size': 10, 'digest': ''}, say=lambda *_: None)
+    assert not (tmp_path / 'pob.new' / 'link.txt').exists()
