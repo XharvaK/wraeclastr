@@ -77,18 +77,21 @@ def spirit(c, cls, weapon_set=1):
         m = re.fullmatch(r'(\d+)% (increased|reduced) Spirit', line.strip())
         if m: inc += int(m[1]) * (1 if m[2] == 'increased' else -1)
     total = (flat + sum(number_of(i, 'Spirit') for i in sceptre)) * (100 + inc) // 100
-    used = sum(reserved(g) for g in c.get('skills') or [])
+    better = sum(int(m[1]) for m in (re.fullmatch(r'(\d+)% increased (?:Spirit )?Reservation Efficiency(?: of Skills)?', l.strip()) for l in lines) if m)
+    used = sum(reserved(g, better) for g in c.get('skills') or [])
     return dict(total=total, reserved=used, spare=total - used)
 
 
-def reserved(g):
+def reserved(g, better=0):
+    """The Spirit a skill and its supports take. The gem prints it without its quality, which makes some of them cheaper. better: efficiency from elsewhere, in percent."""
     n = 0
     for x in [g] + (g.get('socketedItems') or []):
         for p in x.get('properties') or []:
             if 'Reservation' in clean(p.get('name')) and p.get('values'):
                 m = re.search(r'\d+', p['values'][0][0])
                 if m and 'Spirit' in p['values'][0][0]: n += int(m[0])
-    return n
+    better += character.quality(g) * (tables.load().get('efficiency') or {}).get(g.get('typeLine'), 0)
+    return int(n / (1 + better / 100) + .5)
 
 
 def attributes(lines, cls):

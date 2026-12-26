@@ -165,3 +165,11 @@ def test_a_rune_that_takes_spirit_with_every_level():
     c = copy.deepcopy(characters.made('sorceress')); c = c.get('character', c); cls = character.class_of(c); before = totals.spirit(c, cls)['total']
     piece = next(x for x in c['equipment'] if x['inventoryId'] == 'BodyArmour'); piece['runeMods'] = [*(piece.get('runeMods') or []), dict(description='+50 to Spirit'), dict(description='-1 to Spirit per 2 Levels')]
     assert totals.spirit(c, cls)['total'] == before + 50 - c['level'] // 2
+
+
+def test_quality_that_makes_a_buff_cheaper_counts_in_its_spirit(data):
+    """The gem prints its Spirit without the quality. Ghost Dance with 15% takes 39 with Warm Blooded in it, not 45, and Wind Dancer gets nothing from quality."""
+    import totals
+    def g(name, q): x = characters.gem(name, 1, 18, ('Warm Blooded',), 2, spirit=30, support_spirit=15); x['properties'].append(dict(name='Quality', values=[[f'+{q}%', 1]])); return x
+    assert [totals.reserved(g('Ghost Dance', q)) for q in (0, 10, 15, 20)] == [45, 41, 39, 38]
+    assert totals.reserved(g('Wind Dancer', 20)) == 45

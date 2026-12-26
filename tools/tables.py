@@ -9,7 +9,7 @@ sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'db')]
 import build, core, reference  # noqa: E402
 
 TIERS = ('Lesser ', '', 'Greater ', 'Perfect ')
-SHAPE = 5  # one more whenever tables.json holds something new, then everybody's is made again
+SHAPE = 6  # one more whenever tables.json holds something new, then everybody's is made again
 ROLLS = ('ModItem.lua', 'ModJewel.lua')  # what drops with it. Jewels have a file of their own
 LATER = ('ModCorrupted.lua', 'ModVeiled.lua')  # what an item can get afterwards
 NUMBER = re.compile(r'[+-]?\(?-?\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?\))?')
@@ -51,7 +51,7 @@ def sockets():
 def make(say=print):
     lua = build.Lua()
     needs = {n: dict(Str=s, Dex=d, Int=i) for n, s, d, i in reference.rows("SELECT name, req_str, req_dex, req_int FROM gems WHERE kind = 'skill'") if s or d or i}
-    gems, shared, spirit_gems, buff_stats = {}, collections.Counter(), [], {}
+    gems, shared, spirit_gems, buff_stats, efficiency = {}, collections.Counter(), [], {}, {}  # efficiency: what 1% quality takes off the Spirit of a gem
     def _lv(tbl, idx):
         if isinstance(tbl, list) and idx - 1 < len(tbl): return tbl[idx - 1]
         if isinstance(tbl, dict): return tbl.get(str(idx))
@@ -63,6 +63,8 @@ def make(say=print):
             name, rows = re.search(r'\bname = "([^"]+)"', b), re.findall(r'\n\t\t\[(\d+)\] = \{[^\n]*?levelRequirement = (\d+)', b)
             if not name or name[1] not in needs or name[1] in gems or len(rows) < 20: continue
             shared[tuple(int(r[1]) for r in rows[:20])] += 1
+            per = re.search(r'\n\tqualityStats = \{(?:(?!\n\t\}).)*?"base_(?:spirit_)?reservation_efficiency_\+%", ([\d.]+)', b, re.S)
+            if per: efficiency[name[1]] = float(per[1])
             gems[name[1]] = needs[name[1]]
     for gid, g in lua.python(lua.file('Gems.lua')).items():
         if g.get('gemType') == 'Support' or (g.get('tags') or {}).get('support'): continue
@@ -122,7 +124,7 @@ def make(say=print):
     mods = modifiers(lua); later = {k: sorted({s for t in m['tiers'] for s in t[3]}) for k, m in modifiers(lua, LATER).items()}
     os.makedirs(core.DATA, exist_ok=True)
     with core.only_one('tables', wait=120, folder=core.DATA):
-        core.write_text(core.TABLES, json.dumps(dict(pob=core.pob_version(), shape=SHAPE, levels=levels, gems=gems, spirit_gems=spirit_gems, buff_stats=buff_stats, runes=runes, flasks={k: sorted(v) for k, v in flasks.items()}, supports={k: v for k, v in supports.items() if k in used}, fits=fits, colour=colour, mods=mods, later=later, sockets=sockets()), ensure_ascii=False, separators=(',', ':')))
+        core.write_text(core.TABLES, json.dumps(dict(pob=core.pob_version(), shape=SHAPE, levels=levels, gems=gems, spirit_gems=spirit_gems, buff_stats=buff_stats, efficiency=efficiency, runes=runes, flasks={k: sorted(v) for k, v in flasks.items()}, supports={k: v for k, v in supports.items() if k in used}, fits=fits, colour=colour, mods=mods, later=later, sockets=sockets()), ensure_ascii=False, separators=(',', ':')))
         core.made_new()
     say(f'Tables: {len(gems)} gems, {len(runes)} rune families, {sum(map(len, flasks.values()))} flasks, {len(mods)} modifiers.')
 
@@ -133,7 +135,7 @@ def current():
 
 
 _kept = {}
-EMPTY = dict(levels=[], gems={}, spirit_gems=[], buff_stats={}, runes={}, flasks={}, supports={}, fits={}, colour={}, mods={}, later={}, sockets=[])
+EMPTY = dict(levels=[], gems={}, spirit_gems=[], buff_stats={}, efficiency={}, runes={}, flasks={}, supports={}, fits={}, colour={}, mods={}, later={}, sockets=[])
 
 
 def load():
