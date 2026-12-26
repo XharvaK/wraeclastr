@@ -120,3 +120,20 @@ def test_gamelog_afk_clamp_and_partial_window():
     stays = gamelog.visits(events)
     assert stays[0]['away'] == 200
     assert gamelog.played(stays, 100, 190) == 90
+
+
+def test_gamelog_session_attributes_same_second_death(monkeypatch):
+    gamelog.forget()
+    monkeypatch.setattr(gamelog, 'update', lambda: None)
+    monkeypatch.setitem(gamelog._state, 'events', [
+        (100, 'area', '65', 'G1_town', '1'),
+        (100, 'area', '70', 'MapBloodwood', '2'),
+        (100, 'name', 'Bloodwood'),
+        (105, 'death'),
+    ])
+    try:
+        s = gamelog.session()
+        assert s['deaths'][0]['where'] == 'Bloodwood'
+        assert s['deaths'][0]['map'] is True
+    finally:
+        gamelog.forget()

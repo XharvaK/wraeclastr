@@ -154,9 +154,9 @@ def session():
     runs = run_times(stays)
     done = [r['seconds'] for r in runs if (r['over'] or is_town(here['code'])) and r['seconds'] >= 120]  # shorter ones were only looked into
     usual = [v['level'] for v in {(v['code'], v['seed']): v for v in every if is_map(v['code']) and not is_boss(v['code'])}.values()][-5:]
-    deaths, where = [], None
+    deaths, where, stay_iter = [], None, iter(stays)
     for e in mine:
-        if e[1] == 'area': where = next((v for v in stays if v['start'] == e[0]), None)
+        if e[1] == 'area': where = next(stay_iter, None)
         elif e[1] == 'death': deaths.append(dict(at=e[0], where=(where['name'] or spaced(where['code'])) if where else '', map=bool(where) and is_map(where['code'])))
     now = time.time()
     field = next((v for v in reversed(stays) if is_fight(v['code'])), None)  # the last area with monsters in it
