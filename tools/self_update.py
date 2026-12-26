@@ -340,6 +340,14 @@ def at_start(playing=False):
         st = state()
         code_due = now_ts - st.get('checked_at', 0) >= CHECK_EVERY
         deps_due = now_ts - st.get('deps_checked_at', 0) >= DEPS_EVERY or bool(req_digest() and st.get('req_hash') and req_digest() != st.get('req_hash'))
+        # What was found while the game ran goes in at the first start without it, however short ago that was. Whoever always
+        # opens the game first would otherwise never get an update.
+        waits = f'UPDATE AVAILABLE: waits until the game closes, or run  {core.CMD} upgrade .'
+        waiting = st.get('waiting') or [] if may == 'yes' else []
+        if playing and waiting and not code_due and not deps_due:
+            return waits
+        if not playing:
+            code_due, deps_due = code_due or 'code' in waiting, deps_due or 'deps' in waiting
         if not code_due and not deps_due:
             return ''
         code = check_code() if code_due else dict(available=False, dirty=False, behind=0, error='')
@@ -349,9 +357,15 @@ def at_start(playing=False):
             st['checked_at'] = int(now_ts)
         if deps_due and may == 'yes' and not deps.get('error'):
             st['deps_checked_at'] = int(now_ts)
-        save_state(st)
         has_code = bool(code.get('available'))
         has_deps = bool(deps.get('req_changed') or deps.get('outdated'))
+        # A check that failed says nothing, so what waited goes on waiting
+        still = [k for k, due, found, r in (('code', code_due, has_code, code), ('deps', deps_due, has_deps, deps))
+                 if (k in waiting if not due or r.get('error') else found and playing and may == 'yes')]
+        st.pop('waiting', None)
+        if still:
+            st['waiting'] = still
+        save_state(st)
         if not has_code and not has_deps:
             return ''
         if may == '':
@@ -362,7 +376,7 @@ def at_start(playing=False):
                 parts.append('updated Python packages')
             return f"UPDATE AVAILABLE: {' and '.join(parts)}. Ask once whether automatic updates should stay on ({core.CMD} upgrade --auto on or off), or run  {core.CMD} upgrade ."
         if playing:
-            return f'UPDATE AVAILABLE: waits until the game closes, or run  {core.CMD} upgrade .'
+            return waits
         notes = []
         if has_code:
             ok, changed, msg = update_code(say=lambda *_: None)

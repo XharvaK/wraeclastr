@@ -124,3 +124,34 @@ def test_deps_update_and_at_start_modes(tmp_path, monkeypatch):
     monkeypatch.setattr(self_update, 'update_code', lambda say=print: (True, True, 'Updated code.'))
     applied = self_update.at_start(False)
     assert 'AUTO-UPDATE' in applied and 'Updated code.' in applied
+
+
+def test_what_waited_for_the_game_goes_in_right_after_it(tmp_path, monkeypatch):
+    """The check during the game counted as done, so the next one came six hours later, and for whoever opens the game first never at a good moment."""
+    monkeypatch.setattr(core, 'SETTINGS', str(tmp_path / 'settings.toml'))
+    monkeypatch.setattr(core, '_kept', {})
+    monkeypatch.setattr(self_update, 'REQ', str(tmp_path / 'none.txt'))
+    monkeypatch.setattr(self_update, 'STATE', str(tmp_path / 'self_update.json'))
+    self_update.set_auto(True)
+    asked, done, answer = [], [], dict(available=True, behind=1, error='')
+    monkeypatch.setattr(self_update, 'check_code', lambda: asked.append(1) or dict(answer))
+    monkeypatch.setattr(self_update, 'check_deps', lambda online=True: dict(req_changed=False, outdated=[], error=''))
+    monkeypatch.setattr(self_update, 'update_code', lambda say=print: done.append(1) or (True, True, 'Updated code.'))
+    self_update.save_state(dict(checked_at=0, deps_checked_at=9999999999))
+    for _ in range(3):
+        assert 'waits until the game closes' in self_update.at_start(True)
+    assert len(asked) == 1 and not done, 'the site is not asked again while it waits'
+    answer.update(available=False, error='offline')
+    assert self_update.at_start(False) == '' and not done and self_update.state()['waiting'] == ['code'], 'offline: it goes on waiting'
+    answer.update(available=True, error='')
+    assert 'Updated code.' in self_update.at_start(False) and len(done) == 1
+    assert 'waiting' not in self_update.state() and self_update.at_start(False) == '' and len(asked) == 3, 'then every six hours as before'
+
+    # Put in by hand in the meantime: nothing is left to do
+    self_update.save_state(dict(checked_at=9999999999, deps_checked_at=9999999999, waiting=['code']))
+    answer.update(available=False)
+    assert self_update.at_start(False) == '' and len(done) == 1 and 'waiting' not in self_update.state()
+    # Switched off: it neither asks nor waits
+    self_update.set_auto(False)
+    self_update.save_state(dict(checked_at=0, deps_checked_at=0, waiting=['code']))
+    assert self_update.at_start(False) == '' and len(asked) == 4

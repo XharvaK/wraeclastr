@@ -220,7 +220,7 @@ The steps for the coach are under "Patch day" in the rules, and `coach.py patch`
 - `coach.py upgrade --check` checks Wraeclastr's git branch (or GitHub archive for ZIP installs, configured via `[update] repo` in `player/settings.toml` when there is no git remote) and outdated Python packages listed in `requirements.txt`.
 - `coach.py upgrade --code` runs `git pull --ff-only` (refusing cleanly when there are local edits) or extracts a verified GitHub archive while skipping `player/`, `data/`, `.venv/`, `.git/`, and `review/` and backing up overwritten files to `player/backups/`.
 - `coach.py upgrade --deps` upgrades packages from `requirements.txt` inside `.venv`.
-- `coach.py upgrade --auto on|off` sets `[update] auto` in `player/settings.toml`. When empty, `coach.py start` checks quietly at most once every 6 hours and asks once if an update is available. When `yes`, it waits while the game runs and applies clean updates automatically at start otherwise.
+- `coach.py upgrade --auto on|off` sets `[update] auto` in `player/settings.toml`. When empty, `coach.py start` checks quietly at most once every 6 hours and asks once if an update is available. When `yes`, it applies clean updates automatically at start. One that is found while the game runs waits and goes in at the first start without the game.
 
 ## 10. When something is wrong
 
