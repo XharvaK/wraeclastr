@@ -194,3 +194,28 @@ def test_filter_regressions(world, quick, tmp_path, monkeypatch):
     filt = tmp_path / 'x.filter'; monkeypatch.setattr(lf, 'target', lambda: str(filt))
     filt.write_text('head\nbody\n', encoding='utf-8')
     assert 'sound' in (lf.check() or {}).get('key', '')
+
+
+def test_only_mine_in_the_acts(world, monkeypatch):
+    """Gear for other classes stays away from the first area on. What the build wears shows, plain pieces too while half of the slots are empty."""
+    world['filter'].update(only_mine=True, least='', hide=[], show=[]); world['build'].update(defences=['evasion', 'energy shield'], weapon=['Dagger'], offhand=['Dagger'])
+    sells = dict(unique={lf.LOUD: [], lf.WELL: []}, gem={}, stack={lf.LOUD: [], lf.WELL: []}); known = NAMES | {'Daggers', 'Traps', 'Spears', 'Gloves', 'Tower Shields'}
+    need = {**NEED, 'act': 1, 'level': 3, 'top': 4, 'armour': {'gloves': ('Gloves', {'BaseArmour': 0, 'BaseEvasion': 9, 'BaseEnergyShield': 6})}, 'weapons': {'Dagger': ('Daggers', [], [])}}
+    def shows(n, area=2, **item):
+        b = lf.first(lf.blocks_of(lf.layer(n, sells, known)), AreaLevel=area, ItemLevel=area, **item); return None if b is None else b[0]
+    for rarity in ('Normal', 'Magic', 'Rare'):
+        for kind in ('Traps', 'Spears', 'Tower Shields'): assert shows(need, Class=kind, BaseType='x', Rarity=rarity) is False, (kind, rarity)
+        assert shows(need, Class='Gloves', BaseType='x', Rarity=rarity, BaseArmour=15) is False
+        for heads in (dict(BaseEvasion=9), dict(BaseEnergyShield=7), dict(BaseEvasion=5, BaseEnergyShield=4)): assert shows(need, Class='Gloves', BaseType='x', Rarity=rarity, **heads), (rarity, heads)
+    assert shows(need, Class='Daggers', BaseType='x', Rarity='Magic') and shows(need, Class='Daggers', BaseType='x', Rarity='Rare') and shows(need, Class='Daggers', BaseType='x') is False
+    assert shows({**need, 'top': 40}, Class='Gloves', BaseType='x', BaseEvasion=9) is False, 'later a plain one is junk'
+    assert shows(need, Class='Spears', BaseType='x', Rarity='Unique') is None and shows(need, Class='Rings', BaseType='x') is None, "uniques and rings are NeverSink's"
+    assert shows(need, area=70, Class='Spears', BaseType='x', Rarity='Rare') is None, 'a filter from the acts hides nothing in maps'
+    world['filter']['only_mine'] = False; assert shows(need, Class='Spears', BaseType='x', Rarity='Rare') is None
+    # The trap that a new Shadow carries in the second weapon set is not the build
+    by = {gear.weapon_type(b): b['name'] for b in gear.bases().values() if gear.weapon_type(b) in ('Dagger', 'Trap') and b['level'] <= 1 and not b['hidden']}
+    worn = [dict(inventoryId=slot, typeLine=by[t], baseType=by[t]) for slot, t in (('Weapon', 'Dagger'), ('Weapon2', 'Trap'))]
+    monkeypatch.setattr(lf.imports, 'newest', lambda: 'fake.json'); monkeypatch.setattr(lf.character, 'load', lambda _: dict(level=3, equipment=worn, skills=[], passives=dict(hashes=[])))
+    now_ = dict(act=1, skills=[], gear=[], later=[], resistances=[], swaps=[])
+    assert list(lf.needs(now_)['weapons']) == ['Dagger']
+    world['build'].update(weapon=[], offhand=[]); assert set(lf.needs(now_)['weapons']) == {'Dagger', 'Trap'}

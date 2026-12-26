@@ -26,6 +26,7 @@ VERSIONS = ('0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT',
 SITE = 'https://raw.githubusercontent.com/NeverSinkDev/NeverSink-Filter-for-PoE2/main/'
 STEP = 4    # levels the layer looks ahead, and how often it changes in the acts
 SPAN = 65   # area level from which it is a map
+BARE = 12   # up to that level half of the slots are empty, so a plain piece of the right kind is worth picking up
 
 # The looks of the layer for the acts. Green means "yours"
 TOP, GOOD, QUIET = looks.look('yours', 3), looks.look('yours', 2), looks.look('yours', 2, '')
@@ -173,7 +174,10 @@ def needs(s=None):
         best = gear.best_base(kind, top, far, kinds) if kind in ('Body Armour', 'Helmet', 'Gloves', 'Boots') and kinds else None
         if best: armour[word] = CLASSES[kind], {h: best['armour'].get(k, 0) for k, h in HEADS.items()}
     worn = {x['inventoryId']: gear.base_of(x) for x in c.get('equipment') or []}
-    types = list(dict.fromkeys([gear.weapon_type(worn.get(x)) for x in ('Weapon', 'Weapon2', 'Offhand', 'Offhand2') if gear.weapon_type(worn.get(x))] or [w for w in core.profile()['build']['weapon'] if w in gear.WEAPONS]))
+    build = core.profile()['build']; named = [w for w in build['weapon'] if w in gear.WEAPONS]
+    held = [w for x in ('Weapon', 'Weapon2', 'Offhand', 'Offhand2') if (w := gear.weapon_type(worn.get(x)))]
+    # Something that only lies in the second weapon set, like the trap of a new Shadow, is not what the build fights with
+    types = list(dict.fromkeys([w for w in held if w in named or w in build['offhand']] or held or named))
     weapons = {}
     for t in types:
         fit = [b for b in gear.bases().values() if gear.weapon_type(b) == t and not b['hidden'] and not gear.SPECIAL.search(b['name']) and b['level'] <= top]
@@ -229,6 +233,7 @@ def layer(n, sells, names_known, classes_known=None):
     rare, clean = 'Rarity Rare', 'Corrupted False'
     strong = [x for _, good, _ in n['weapons'].values() for x in good]
     if maps: bases(True, 'the best bases for this build with strong unidentified modifiers', ['UnidentifiedItemTier >= 3', rare], strong, TOP)
+    own = (gear.kinds() or '').split('/'); foreign = [f'Base{k} 0' for k in ('Armour', 'Evasion', 'EnergyShield') if k not in [x.replace(' ', '') for x in own]] if own != [''] else []
     for word, (kind, least) in n['armour'].items():
         # Pieces of the right kind only: what the build does not use has to be 0
         at = lambda share: [f'Class == "{kind}"'] + [f'{h} >= {int(share * v)}' if v else f'{h} 0' for h, v in least.items()]
@@ -236,9 +241,13 @@ def layer(n, sells, names_known, classes_known=None):
         add(True, f'{word}: a good base' + (', and an upgrade helps now' if word in n['loud'] else ''), [rare, clean, *at(.88 if maps else .7)], GOOD if word in n['loud'] else QUIET)
         add(True, f'{word}: a weaker base', [rare, *at(.72 if maps else .45)], FINE)
         if not maps: add(True, f'{word}: a good base with fewer modifiers', ['Rarity Magic', *at(.8)], FINE)
+        if not maps and mine['only_mine'] and foreign:  # the rest gets hidden below, so what is left of the right kinds has to be named
+            add(True, f'{word}: any rare one of the right kinds', [rare, f'Class == "{kind}"', *foreign], FINE)
+            if n['top'] <= BARE: add(True, f'{word}: anything of the right kinds, for an empty slot', ['Rarity Normal Magic', f'Class == "{kind}"', *foreign], FINE)
     for t, (kind, good, better) in n['weapons'].items():
         bases(True, f'{t}: a good base', [rare, clean], good, GOOD if 'weapon' in n['loud'] else QUIET)
         if not maps: bases(True, f'{t}: hits harder than the one in use, even plain', ['Rarity Normal Magic'], better, TODO)
+        if not maps and mine['only_mine'] and kind in names_known: add(True, f'{t}: any magic one', ['Rarity Magic', f'Class == "{kind}"'], FINE)
         if kind in names_known: add(True, f'{t}: any rare one', [rare, f'Class == "{kind}"'] + ([f"ItemLevel >= {n['top'] - 12}"] if maps else []), (GOOD if 'weapon' in n['loud'] and t in gear.CASTING and not maps else FINE))
     hands = [h for h in n['hands'] if h in names_known]
     if hands: add(True, 'the kind of offhand this build uses', [rare, clean, f'Class == {names(hands)}'], QUIET if 'offhand' in n['loud'] else FINE)
@@ -261,10 +270,11 @@ def layer(n, sells, names_known, classes_known=None):
     bases(True, 'replaces an old rune', [], n['runes'], MINE_QUIET)
     for step in (LOUD, WELL): bases(True, f'sells for {step} Exalted or more', [], sells['stack'][step], SELLS[step])
     bases(True, 'every orb shows, because the build profile says so', [], n['orbs'], looks.look('orb', 0))
-    if maps and mine['only_mine']:
+    if mine['only_mine']:
         others = [k for k in {*CLASSES.values(), *SHIELDS.values(), *(k + 's' for k in gear.WEAPONS if k not in CLASSES)} if k in names_known]
         add(True, 'what the game itself says to show', ['AlwaysShow True', 'Rarity Normal Magic Rare', f'Class == {names(sorted(others))}'], ['SetFontSize 40', 'PlayEffect Cyan', 'MinimapIcon 1 Cyan Triangle'])
-        add(False, 'rare gear for other classes', ['UnidentifiedItemTier <= 3', rare, f'Class == {names(sorted(others))}', f'AreaLevel >= {SPAN}'])
+        if maps: add(False, 'rare gear for other classes', ['UnidentifiedItemTier <= 3', rare, f'Class == {names(sorted(others))}', f'AreaLevel >= {SPAN}'])
+        else: add(False, 'gear for other classes, and what is too weak by now', ['Rarity Normal Magic Rare', f'Class == {names(sorted(others))}', f'AreaLevel < {SPAN}'])
     return '\n'.join(out)
 
 

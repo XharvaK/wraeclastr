@@ -168,7 +168,7 @@ Areas far above the character's level belong to another character and do not cou
 ## 7. The loot filter
 
 `coach.py filter` writes `Wraeclastr <character>.filter` into the game's folder: NeverSink's filter with a layer on top for this character. In the acts it starts from the softest version, in maps it gets stricter with the level. `[filter]` in
-`build.toml` changes it: `strictness`, `show`, `hide` (classes or names), `own_gear`, `only_mine`, `name` (what it is called in the game), `least`. The game loads it after Options, Game, Item Filter, reload. The page offers an update when the character has outgrown it, and writes it only after a click.
+`build.toml` changes it: `strictness`, `show`, `hide` (classes or names), `own_gear`, `only_mine` (no gear for other classes, in the acts too), `name` (what it is called in the game), `least`. The game loads it after Options, Game, Item Filter, reload. The page offers an update when the character has outgrown it, and writes it only after a click.
 
 **The look** (`tools/looks.py`): the colour says what a thing is, the brightness what it is worth. Step 4 is a Divine or more, 3 is five times `least`, 2 is `least`, 1 and 0 are less. Orbs go from blood red to pink on the way down, with a pink beam: a red beam is only for a jackpot. Green is what this character needs, quests,
 and what the filter does not know. Every step from 2 up has a beam and a sound. The sounds are in `assets/sounds`: Bach's Toccata in D minor for a jackpot (13 seconds) and shorter pieces around it, the less worth the deeper the choir. `make.py` there makes them from nothing, no recording is in them (it needs numpy, scipy and ffmpeg). They are copied next to the filter, and the game's own sound plays when one is missing.
