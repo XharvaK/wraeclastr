@@ -273,13 +273,13 @@ def test_gear_has_a_bar_of_its_own(world, quick):
     text = NS + '\nShow # $type->exoticbases $tier->x !x\n\tRarity Normal Magic Rare\n\tBaseType == "Dusk Ring" "Gloam Ring"\n'
     b = resale.Bar(high); key = lambda **q: resale.key(q)
     for t, under, over in ((5, 0, 30), (4, 2, 30), (3, 8, 12)): b.d['known'][key(rarity='rare', kind='accessory.ring', tier=t, ilvl=resale.FROM)] = dict(under=under, over=over)
-    for r in ('normal', 'rare'): x = dict(any=1) if r == 'rare' else {}; b.d['known'][key(rarity=r, base='Dusk Ring', **x)] = dict(under=500); b.d['known'][key(rarity=r, base='Gloam Ring', **x)] = dict(under=0)
+    for r in ('normal', 'rare'): x = dict(any=1) if r == 'rare' else {}; b.d['known'][key(rarity=r, base='Dusk Ring', **x)] = dict(under=500 if x else 0, over=0); b.d['known'][key(rarity=r, base='Gloam Ring', **x)] = dict(under=0)
     assert b.sells(rarity='rare', kind='accessory.ring', tier=3, ilvl=resale.FROM) == 'yes', 'half of them for less is enough without a bar of its own'
     core.write_json(resale.FILE, b.d); names = NAMES | lf.known(text) | {'Charms', 'Golden Charm'}
     B = lf.blocks_of(lf.ground(NEED, names, text) + '\n' + lf.paint(text, 1)); lit = lambda **i: lf.first(B, AreaLevel=80, **i)[0]
     ring = lambda t, il=80: lit(BaseType='Iron Ring', Class='Rings', Rarity='Rare', UnidentifiedItemTier=t, ItemLevel=il)
     assert ring(4) and not ring(3) and not ring(5, 70), 'only the strong ones, from the item level that was asked about'
-    assert lit(BaseType='Gloam Ring', Class='Rings') and not lit(BaseType='Dusk Ring', Class='Rings') and not lit(BaseType='Golden Charm', Class='Charms', Rarity='Magic')
+    assert lit(BaseType='Gloam Ring', Class='Rings') and not lit(BaseType='Dusk Ring', Class='Rings') and not lit(BaseType='Dusk Ring', Class='Rings', Rarity='Magic') and not lit(BaseType='Golden Charm', Class='Charms', Rarity='Magic')
     assert lit(BaseType='Chaos Orb', Class='Stackable Currency') and any('PlayEffect' in x for x in lf.first(B, BaseType='Chaos Orb', Class='Stackable Currency')[3]), 'a Chaos Orb keeps its beam'
 
 

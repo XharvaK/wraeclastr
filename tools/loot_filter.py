@@ -407,13 +407,13 @@ def ground(n, names_known, text, book=None):
     for k, q in d['quality'].items():
         if q is None and any(f'kind={resale.QUALITY[k]}|' in x and '|quality=' in x for x in bar.open): q = 21
         for r, f in kinds_of if q else (): bases(True, 'more quality than usual on the best bases', [*whole, f'Quality >= {q}', f'Rarity {r}'], top(resale.GROUPS[k][1]), look(f, 2))
-    wanted, odd = rated_bases(text)[0], {b: ['Normal', 'Rare'] for b in special_bases(text)}
+    wanted, odd = rated_bases(text)[0], {b: ['Normal', 'Magic', 'Rare'] for b in special_bases(text)}
     if sure: odd = bar.special([b for b in odd if b in names_known])
     by = collections.defaultdict(list)
     for b, l in bar.plain({b: x for b, x in wanted.items() if b in names_known}).items():
         if l is not None: by[l].append(b)
     for l, x in sorted(by.items(), reverse=True): bases(True, 'plain bases people craft on', [*whole, *([f'ItemLevel >= {l}'] if l else []), 'Rarity Normal'], x, look('plain', 2))
-    bases(True, 'drops of a special kind', ['Rarity Rare'], [b for b, r in odd.items() if 'Rare' in r], look('rare', 2)); bases(True, 'drops of a special kind', ['Rarity Normal Magic'], [b for b, r in odd.items() if 'Normal' in r], look('plain', 2))
+    bases(True, 'drops of a special kind', ['Rarity Rare'], [b for b, r in odd.items() if 'Rare' in r], look('rare', 2)); bases(True, 'drops of a special kind', ['Rarity Normal Magic'], [b for b, r in odd.items() if 'Magic' in r], look('plain', 2)); bases(True, 'drops of a special kind', ['Rarity Normal'], [b for b, r in odd.items() if 'Normal' in r and 'Magic' not in r], look('plain', 2))
     # what this character looks for
     add(True, 'what the game itself says to show', ['AlwaysShow True', 'Rarity Normal Magic Rare', f'Class == {names(classes)}'], look('plain', 1))
     if n['points'] < 8 and not n.get('ascend_muted'):

@@ -139,12 +139,15 @@ class Bar:
 
     def special(self, bases):
         """{base: the rarities worth a click} for drops of a special kind. Few people have one, and hardly anybody sells a rare one before looking at it, so
-        identified ones count too. None for less is enough: then it is rare, or it does not drop at all."""
-        def fine(**q):
-            under = self.count(q, 'under')
-            if not under: return True
-            return under < MANY and (over := self.count(q, 'over')) is not None and over > 2 * under
-        return {b: [r.capitalize() for r, q in (('normal', {}), ('rare', dict(any=1))) if fine(rarity=r, base=b, **q)] for b in bases}
+        identified ones count too. None for less is enough for a rare one: then it is seldom, or it does not drop at all. Where the rare ones are cheap, magic ones are too, and
+        a plain one has to prove that it sells."""
+        out = {}
+        for b in bases:
+            q = dict(rarity='rare', base=b, any=1); under = self.count(q, 'under')
+            rare = not under or under < MANY and (over := self.count(q, 'over')) is not None and over > 2 * under
+            plain = self.count(dict(rarity='normal', base=b), 'under')
+            out[b] = (['Normal', 'Magic'] if rare and not plain else ['Normal'] if self.sells(rarity='normal', base=b) == 'yes' else []) + ['Rare'] * rare
+        return out
 
     def everything(self):
         yes = lambda **q: {None: None, 'yes': True}.get(self.sells(**q), False)
