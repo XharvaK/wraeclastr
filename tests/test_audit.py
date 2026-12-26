@@ -4,7 +4,7 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
 
-import core, now, prices, resale, roster
+import core, hunt, now, prices, resale, roster
 
 
 def test_roster_about_handles_non_dict_json(tmp_path):
@@ -35,3 +35,9 @@ def test_resale_least_handles_multiword_orb_name(monkeypatch):
     monkeypatch.setattr(core, 'profile', lambda: {'filter': {'least': '1 greater exalted'}})
     monkeypatch.setattr(prices, 'load', lambda: {'divine': 100.0, 'stack': {'Greater Exalted Orb': [12.0, 1]}})
     assert resale.least() == (12.0, '1 greater exalted')
+
+
+def test_hunt_still_there_handles_missing_listing(monkeypatch):
+    monkeypatch.setattr(hunt, 'fetch', lambda ids, q: [{'id': 'a', 'listing': None}, {'id': 'b'}])
+    cards = [{'id': 'a', 'query': 'q1', 'amount': 5, 'currency': 'exalted'}, {'id': 'b', 'query': 'q1', 'amount': 5, 'currency': 'exalted'}]
+    assert hunt.still_there(cards) == {'a': False, 'b': False}

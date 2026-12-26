@@ -440,7 +440,7 @@ def hunt(spec=None):
     ways = asked.pop('ways', None)
     rated, broke = [], collections.Counter()
     for r, qid in found:
-        r['item'] = dict(r['item'], **at); j, cost = judge(c, cls, ahead, before, worn, r['item'], slot, spec), in_exalted(r['listing'].get('price') or {})
+        r['item'] = dict(r['item'], **at); j, cost = judge(c, cls, ahead, before, worn, r['item'], slot, spec), in_exalted((r.get('listing') or {}).get('price') or {})
         if isinstance(j, str): broke[j] += 1
         elif cost: rated.append((r, j, qid, cost))
         else: broke['priced in an orb without a known value'] += 1
@@ -511,7 +511,7 @@ def still_there(cards):
     out = {}
     for query in {k['query'] for k in cards}:
         mine = [k for k in cards if k['query'] == query]
-        alive = {r['id']: r['listing'].get('price') or {} for r in fetch([k['id'] for k in mine], query)}
+        alive = {r['id']: (r.get('listing') or {}).get('price') or {} for r in fetch([k['id'] for k in mine], query)}
         for k in mine: out[k['id']] = alive.get(k['id'], {}).get('amount') == k['amount'] and alive[k['id']].get('currency') == k['currency']
     return out
 
