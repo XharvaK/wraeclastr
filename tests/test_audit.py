@@ -3,8 +3,9 @@ import os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'display'))
 
-import character, core, hunt, market, now, prices, resale, roster
+import character, core, hunt, market, now, prices, resale, roster, server
 
 
 def test_roster_about_handles_non_dict_json(tmp_path):
@@ -91,3 +92,17 @@ def test_weapon_dps_and_market_value_handle_annotated_aps():
     bad = {'properties': [{'name': 'Physical Damage', 'values': [['10-20', 0]]}, {'name': 'Attacks per Second', 'values': [['?', 0]]}]}
     assert now.weapon_dps(bad) is None
     assert market.value(bad)['dps'] == 0
+
+
+def test_server_look_into_the_bag_catches_system_exit(monkeypatch):
+    shown = []
+    monkeypatch.setattr(server.pc, 'picture_of', lambda w: 'img')
+    monkeypatch.setattr(server.bag, 'read', lambda pic, odd: [('Exalted Orb', 1, True)])
+    monkeypatch.setattr(server.bag, 'show', lambda found, odd: shown.append(found))
+    monkeypatch.setattr(server.bag, 'say', lambda title, lines: shown.append((title, lines)))
+    monkeypatch.setattr(server.prices, 'load', lambda: {'at': 0})
+    def boom(): raise SystemExit('no prices')
+    monkeypatch.setattr(server.prices, 'fetch', boom)
+    monkeypatch.setattr(server, 'log', lambda msg: None)
+    server.look_into_the_bag(object())
+    assert shown

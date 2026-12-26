@@ -150,7 +150,9 @@ def update_filter():
 def look_into_the_bag(window):
     try:
         odd = []; found = bag.read(pc.picture_of(window), odd); bag.show(found, odd)
-        if found and time.time() - prices.load()['at'] > 6 * 3600: prices.fetch(); bag.show(found, odd)
+        if found and time.time() - prices.load()['at'] > 6 * 3600:
+            try: prices.fetch(); bag.show(found, odd)
+            except (Exception, SystemExit) as e: log(f'bag prices: {type(e).__name__}: {e}')
     except Exception as e: log(f'bag: {type(e).__name__}: {e}'); bag.say('That did not work', ['The picture of the bag could not be read. Tell your coach.'])
 
 
