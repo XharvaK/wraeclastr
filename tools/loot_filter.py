@@ -138,6 +138,12 @@ def rated_bases(text):
     return {b: sorted(x) for b, x in sorted(plain.items())}, sorted(odd)
 
 
+def plain_bases():
+    """The plain bases NeverSink's filter calls worth something for this character, for resale.py to ask the market about."""
+    n = needs(); text = original(strictness(n['level'], n['act'])); there = known(text)
+    return {b: x for b, x in rated_bases(text)[0].items() if b in there}
+
+
 # ---------- what the character looks for ----------
 
 def jewel():
@@ -391,7 +397,8 @@ def ground(n, names_known, text, book=None):
     wanted, odd = rated_bases(text)
     fights = {b['name'] for b in gear.bases().values() if class_of(b) in (*resale.ARMOUR, *resale.WEAPONS, *resale.CASTING)}; odd = [b for b in odd if b not in fights]  # armour and weapons do not sell for being odd
     by = collections.defaultdict(list)
-    for b, levels in wanted.items(): by[min(levels)].append(b)
+    for b, l in bar.plain({b: x for b, x in wanted.items() if b in names_known}).items():
+        if l is not None: by[l].append(b)
     for l, x in sorted(by.items(), reverse=True): bases(True, 'plain bases people craft on', [*whole, *([f'ItemLevel >= {l}'] if l else []), 'Rarity Normal'], x, look('plain', 2))
     bases(True, 'drops of a special kind', ['Rarity Rare'], odd, look('rare', 2)); bases(True, 'drops of a special kind', ['Rarity Normal Magic'], odd, look('plain', 2))
     # what this character looks for

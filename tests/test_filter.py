@@ -249,3 +249,15 @@ def test_the_note_says_what_changes(monkeypatch, tmp_path):
     assert note(block('Soul Core', 42), block('Soul Core', 42, show='Hide')) == 'It would calm down Soul Core'
     assert note('', block('Soul Core', 42)) == 'It would light up Soul Core'
     assert note(block('Soul Core', 42), block('Soul Core', 42) + '\n').startswith('Your level or gems changed')
+
+
+def test_plain_bases_have_to_sell(world):
+    """A white Sacred Focus lay there lit up for days: NeverSink's list said it sells, the market had thousands of them for next to nothing."""
+    text = NS.replace('BaseType == "Gold Ring"', 'BaseType == "Gold Ring" "Iron Ring"') + '\nShow # $type->endgame->normalcraft->economy $tier->group2 !x\n\tItemLevel >= 79\n\tRarity Normal\n\tBaseType == "Gold Ring" "Leather Vest"\n'
+    b = resale.Bar(LINE); said = lambda base, il, under, over: b.d['known'].update({resale.key(dict(rarity='normal', base=base, ilvl=il)): dict(under=under, over=over)})
+    said('Gold Ring', 79, 2815, 0); said('Gold Ring', 82, 6, 90); said('Leather Vest', 79, 0, 2)
+    rated = lf.rated_bases(text)[0]; assert rated['Gold Ring'] == [79, 82]
+    assert b.plain(rated) == {'Gold Ring': 82, 'Iron Ring': 82, 'Leather Vest': None}, 'only the high ones sell, nobody asked, too few to tell'
+    core.write_json(resale.FILE, b.d); B = lf.blocks_of(lf.ground(NEED, NAMES, text) + '\n' + lf.paint(text, 1))
+    lit = lambda base, il: lf.first(B, BaseType=base, Class='Rings', ItemLevel=il, AreaLevel=80)[0]
+    assert lit('Gold Ring', 82) and not lit('Gold Ring', 81) and lit('Iron Ring', 82) and not lit('Leather Vest', 84)

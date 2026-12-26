@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """How good gear has to be before it is worth a click, the way it drops: not identified, or as a plain base. The loot filter uses it in maps.
 
-  coach.py resale              asks the market where the bar is (about 50 questions, 20 minutes). Stop it whenever you want, it goes on later
+  coach.py resale              asks the market where the bar is (about 100 questions, 40 minutes). Stop it whenever you want, it goes on later
   coach.py resale --show       where it is, without a search
 
 Uniques and everything that stacks have real prices, on poe.ninja. Gear has none, because every piece is different. But how strong the modifiers of a
@@ -115,6 +115,14 @@ class Bar:
                 elif v != 'few': break
         return out
 
+    def plain(self, rated):
+        """{base: the lowest item level from which a plain one sells, None when it does not}. rated: {base: the levels NeverSink's filter names}. Its list is
+        made for everybody and a few days old, so every base has to stand the same question as the rest. What nobody asked yet still shows."""
+        out = {}
+        for b, levels in rated.items():
+            out[b] = next((l for l in sorted(levels) if self.sells(rarity='normal', base=b, ilvl=l) in (None, 'yes')), None)
+        return out
+
     def everything(self):
         yes = lambda **q: {None: None, 'yes': True}.get(self.sells(**q), False)
         return dict(rare=self.ladder('rare', (5, 4, 3, 2)), magic=self.ladder('magic', (5, 4)),
@@ -141,9 +149,11 @@ def main(argv=None):
     b = Bar(ex, online=not o.show, say=lambda x: print(x, flush=True))
     if o.show and not b.asked: raise SystemExit(f'Nobody asked the market yet. {core.CMD} resale  does that.')
     print(f'The least is {say}, {ex:g} Exalted.', flush=True)
-    try: d = b.everything()
+    import loot_filter  # here, because it needs this file itself
+    try: d, plain = b.everything(), b.plain(loot_filter.plain_bases())
     except hunt.Stop as e: raise SystemExit(str(e)) from None
     print('\n'.join(told(d, say)))
+    print(f"Plain bases that sell: {', '.join(f'{x} from item level {l}' if l else x for x, l in plain.items() if l is not None) or 'none'}")
     if b.open: print(f'Not everything is asked yet, so some of this is a guess. {core.CMD} resale  goes on.')
 
 
