@@ -84,7 +84,7 @@ def test_conditions():
 def test_the_bar_asks_little_and_stops_early(world, quick):
     b, d, seen = answers(world, [("accessory.ring", "'min': 2, 'max': 2"), ("'armour'", 'unidentified_tier'), ('weapon.caster', "'min': 4"), ('Emerald',)])
     assert d['rare']['Rings'] == 3 and d['rare']['Armour'] is None and d['rare']['Casting weapons'] == 5 and d['rare']['Amulets'] == 2 and not d['jewels']['Emerald', 'rare'] and d['jewels']['Ruby', 'rare']
-    assert len(seen) < 100 and len({str(q) for q in seen}) == len(seen) and not b.open, 'never the same question twice'
+    assert len(seen) < 120 and len({str(q) for q in seen}) == len(seen) and not b.open, 'never the same question twice'
     again = resale.Bar(LINE); assert again.everything() == d and not again.open, 'the answers are kept'
     assert not resale.Bar(LINE * 3).asked, 'another least price, other answers'
     assert 'Rings: rare from tier 3' in resale.told(d, '1 chaos') and any('Armour: no rare one' in x for x in resale.told(d, '1 chaos'))
@@ -261,3 +261,31 @@ def test_plain_bases_have_to_sell(world):
     core.write_json(resale.FILE, b.d); B = lf.blocks_of(lf.ground(NEED, NAMES, text) + '\n' + lf.paint(text, 1))
     lit = lambda base, il: lf.first(B, BaseType=base, Class='Rings', ItemLevel=il, AreaLevel=80)[0]
     assert lit('Gold Ring', 82) and not lit('Gold Ring', 81) and lit('Iron Ring', 82) and not lit('Leather Vest', 84)
+
+
+def test_gear_has_a_bar_of_its_own(world, quick):
+    """Orbs from 1 Chaos on, gear only from 5, and only what sells for that the way it drops."""
+    world['filter']['least_gear'] = '5 chaos'; high = 5 * LINE
+    assert resale.least() == (LINE, '1 chaos') and resale.least(gear=True) == (high, '5 chaos')
+    book = dict(divine=300, uniques=[['Fine', 'Wide Belt', 80, 90], ['Dull', 'Wide Belt', 1, 10], ['Luck', 'Iron Ring', 280, 40], ['Junk', 'Iron Ring', 1, 60], ['Mage', 'Heavy Belt', 90000, 1], ['Waist', 'Heavy Belt', 1, 99], ['Cheap', 'Silk Robe', 20, 9]])
+    assert lf.unique_steps(book, high, True) == {'Wide Belt': 2, 'Iron Ring': None, 'Heavy Belt': 3, 'Silk Robe': None}, 'four out of five, or a jackpot worth the gamble'
+    assert lf.unique_steps(book, high)['Iron Ring'], 'without a bar of its own the average counts'
+    text = NS + '\nShow # $type->exoticbases $tier->x !x\n\tRarity Normal Magic Rare\n\tBaseType == "Dusk Ring" "Gloam Ring"\n'
+    b = resale.Bar(high); key = lambda **q: resale.key(q)
+    for t, under, over in ((5, 0, 30), (4, 2, 30), (3, 40, 9)): b.d['known'][key(rarity='rare', kind='accessory.ring', tier=t, ilvl=resale.FROM)] = dict(under=under, over=over)
+    for r in ('normal', 'rare'): b.d['known'][key(rarity=r, base='Dusk Ring')] = dict(under=500, over=3); b.d['known'][key(rarity=r, base='Gloam Ring')] = dict(under=0, over=4)
+    core.write_json(resale.FILE, b.d); names = NAMES | lf.known(text) | {'Charms', 'Golden Charm'}
+    B = lf.blocks_of(lf.ground(NEED, names, text) + '\n' + lf.paint(text, 1)); lit = lambda **i: lf.first(B, AreaLevel=80, **i)[0]
+    ring = lambda t, il=80: lit(BaseType='Iron Ring', Class='Rings', Rarity='Rare', UnidentifiedItemTier=t, ItemLevel=il)
+    assert ring(4) and not ring(3) and not ring(5, 70), 'only the strong ones, from the item level that was asked about'
+    assert lit(BaseType='Gloam Ring', Class='Rings') and not lit(BaseType='Dusk Ring', Class='Rings') and not lit(BaseType='Golden Charm', Class='Charms', Rarity='Magic')
+    assert lit(BaseType='Chaos Orb', Class='Stackable Currency') and any('PlayEffect' in x for x in lf.first(B, BaseType='Chaos Orb', Class='Stackable Currency')[3]), 'a Chaos Orb keeps its beam'
+
+
+def test_a_no_counts_for_a_higher_bar(world, quick):
+    b, _, seen = answers(world, [("'armour'", 'unidentified_tier')]); first = len(seen); low = b.d['known']; back = hunt.search; seen = []
+    hunt.search = lambda q: (seen.append(q), dict(total=0))[1]
+    try: c = resale.Bar(LINE * 5, online=True); d = c.everything()
+    finally: hunt.search = back
+    assert d['rare']['Armour'] is None and not any("'armour'" in str(q) and 'unidentified_tier' in str(q) for q in seen), 'many for less than 1 are many for less than 5'
+    assert resale.Bar(LINE).d['known'] == low and resale.Bar(LINE * 5).asked and first, 'every least price keeps its answers'

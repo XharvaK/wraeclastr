@@ -168,7 +168,7 @@ Areas far above the character's level belong to another character and do not cou
 ## 7. The loot filter
 
 `coach.py filter` writes `Wraeclastr <character>.filter` into the game's folder: NeverSink's filter with a layer on top for this character. In the acts it starts from the softest version, in maps it gets stricter with the level. `[filter]` in
-`build.toml` changes it: `strictness`, `show`, `hide` (classes or names), `own_gear`, `only_mine` (no gear for other classes, in the acts too), `name` (what it is called in the game), `least`. The game loads it after Options, Game, Item Filter, reload. The page offers an update when the character has outgrown it, and writes it only after a click.
+`build.toml` changes it: `strictness`, `show`, `hide` (classes or names), `own_gear`, `only_mine` (no gear for other classes, in the acts too), `name` (what it is called in the game), `least`, `least_gear`. The game loads it after Options, Game, Item Filter, reload. The page offers an update when the character has outgrown it, and writes it only after a click.
 
 **The look** (`tools/looks.py`): the colour says what a thing is, the brightness what it is worth. Step 4 is a Divine or more, 3 is five times `least`, 2 is `least`, 1 and 0 are less. Orbs go from blood red to pink on the way down, with a pink beam: a red beam is only for a jackpot. Green is what this character needs, quests,
 and what the filter does not know. Every step from 2 up has a beam and a sound. The sounds are in `assets/sounds`: Bach's Toccata in D minor for a jackpot (13 seconds) and shorter pieces around it, the less worth the deeper the choir. `make.py` there makes them from nothing, no recording is in them (it needs numpy, scipy and ffmpeg). They are copied next to the filter, and the game's own sound plays when one is missing.
@@ -178,7 +178,13 @@ and what the filter does not know. Every step from 2 up has a beam and a sound. 
 - Uniques by poe.ninja. On the ground a unique only shows its base, so the base counts, by what one of them brings on average.
 - Everything that stacks by poe.ninja as well. It never disappears for being cheap, it only gets quiet. A stack counts as a whole.
 - Rare, magic and plain gear by a bar for each group: how strong the modifiers are ("tier"), whether it is one of the best bases, sockets, quality. `coach.py resale` asks the market where the bar is. It counts how many of a kind are for sale for
-  less, and ten or more mean no. When there are fewer it also counts those for that price or more: most have to ask that much, and ten have to be for sale altogether, otherwise nobody trades it. About 50 questions, one every 20 seconds: twelve at once earned a pause of 10 minutes. The answers hold for two weeks. What nobody asked yet shows from tier 4 on.
+  less, and ten or more mean no. When there are fewer it also counts those for that price or more: most have to ask that much, and ten have to be for sale altogether, otherwise nobody trades it. About 100 questions, one every 20 seconds: twelve at once earned a pause of 10 minutes. The answers hold for two weeks. What nobody asked yet shows from tier 4 on.
+
+**`least_gear = "5 chaos"`** is a higher bar for gear and uniques alone, for a player who does not want to stop for less. Orbs and everything else that stacks go on by `least`. It is stricter in other ways too, so that what shows sells the way it drops:
+
+- A unique shows when four out of five of its base bring that much. A gamble only shows when the average is a Divine Orb or more.
+- Not identified gear needs the item level the market was asked about, and an extra socket or quality only counts on plain bases.
+- Drops of a special kind and charms have to sell as well. About 60 more questions for `coach.py resale`, which keeps the answers for every bar.
 
 ## 7b. What is in the bag
 

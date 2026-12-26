@@ -10,6 +10,9 @@ question for a whole group: "rare armour of tier 4 on the best bases, not identi
 the least that counts?" ("least" under [filter] in build.toml). When many are, nobody pays that much, because a buyer takes the cheap ones first.
 When few are, a second question counts those for that price or more. Most have to ask that much, and there have to be enough of them: none for less and
 none for more means that nobody trades it, not that it is worth something. All of this is what sellers ask, not what buyers paid.
+
+With "least_gear" that is the bar for gear, and "least" stays the one for orbs. Then drops of a special kind have to stand the question too. What has
+many for sale below a lower bar has them below a higher one as well, so that is not asked again.
 """
 import argparse, os, sys, time
 
@@ -27,16 +30,19 @@ CASTING = ('Wands', 'Staves', 'Sceptres')
 GROUPS = {'Amulets': ('accessory.amulet', ('Amulets',)), 'Rings': ('accessory.ring', ('Rings',)), 'Belts': ('accessory.belt', ('Belts',)), 'Quivers': ('armour.quiver', ('Quivers',)),
           'Armour': ('armour', ARMOUR), 'Weapons': ('weapon', WEAPONS), 'Casting weapons': ('weapon.caster', CASTING)}  # group: (the market's name, the classes of the filter)
 ON_BEST = ('Armour', 'Weapons')  # here only the best bases are asked about, the others bring less
-SOCKETS = {'Body Armours': ('armour.chest', 3, ('Body Armours',)), 'Small armour': ('armour.gloves', 2, tuple(k for k in ARMOUR if k != 'Body Armours')),  # gloves speak for the small pieces
+SOCKETS = {'Body Armours': ('armour.chest', 3, ('Body Armours',)), 'Gloves': ('armour.gloves', 2, ('Gloves',)), 'Boots': ('armour.boots', 2, ('Boots',)), 'Helmets': ('armour.helmet', 2, ('Helmets',)),
+           'Foci': ('armour.focus', 2, ('Foci',)), 'Shields': ('armour.shield', 2, ('Tower Shields', 'Targes', 'Crest Shields')), 'Bucklers': ('armour.buckler', 2, ('Bucklers',)),
            'Two hands': ('weapon', 3, ('Bows', 'Crossbows', 'Quarterstaves', 'Talismans', 'Traps', 'Two Hand Maces', 'Two Hand Swords')), 'One hand': ('weapon.onemelee', 2, ('Daggers', 'Spears', 'One Hand Maces', 'One Hand Swords'))}
 QUALITY = {'Armour': 'armour', 'Weapons': 'weapon'}
 JEWELS = ('Emerald', 'Ruby', 'Sapphire', 'Time-Lost Emerald', 'Time-Lost Ruby', 'Time-Lost Sapphire')
 CLASSES = tuple(k for _, x in GROUPS.values() for k in x)
 
 
-def least(book=None):
-    """(the least that counts in Exalted, how the profile says it). book: the prices to count with, today's without it."""
-    say = str(core.profile()['filter']['least'] or '').strip()
+def least(book=None, gear=False):
+    """(the least that counts in Exalted, how the profile says it). book: the prices to count with, today's without it. gear: the bar for gear and
+    uniques, which can be a higher one. Without one of the two the other counts for both."""
+    mine = core.profile()['filter']; word = next((k for k in (('least_gear', 'least') if gear else ('least', 'least_gear')) if mine[k]), 'least')
+    say = str(mine[word] or '').strip()
     if not say: return 0, ''
     n, _, orb = say.partition(' '); book = book or prices.load()
     orb = orb.strip().lower().removesuffix(' orbs').removesuffix(' orb')
@@ -84,12 +90,19 @@ class Bar:
     """The answers for one least price. online: ask what is missing, otherwise what nobody asked is None."""
     def __init__(self, ex, online=False, say=lambda *_: None):
         d = core.read_json(FILE, {}); self.ex, self.online, self.say = ex, online, say
-        self.d = d if d.get('league') == prices.league() and ex and abs(d.get('least', 0) / ex - 1) < .5 else dict(league=prices.league(), least=ex, known={})  # another line, another answer
+        lines = [x for x in ({k: v for k, v in d.items() if k != 'others'}, *d.get('others', [])) if x.get('league') == prices.league() and x.get('known')]  # one for every least price
+        mine = min((x for x in lines if ex and abs(x.get('least', 0) / ex - 1) < .5), key=lambda x: abs(x['least'] / ex - 1), default=None) or dict(league=prices.league(), least=ex, known={})
+        self.d = {**mine, 'others': [x for x in lines if x is not mine]}
         self.asked, self.open = bool(self.d['known']), set()  # open: what nobody asked yet
 
     def count(self, q, what):
         """How many are for sale for less than the least ("under") or for that much and more ("over"). None: nobody asked."""
-        a = self.d['known'].setdefault(key(q), {}) if self.online else self.d['known'].get(key(q), {})
+        a = self.d['known'].get(key(q), {})
+        if what == 'under' and what not in a:  # many for less than a lower price are many for less than this one
+            for x in self.d['others']:
+                b = x['known'].get(key(q), {})
+                if x['least'] < self.ex and b.get(what, 0) >= MANY and (not self.online or time.time() - b.get(what + '_at', b.get('at', 0)) < FRESH): return b[what]
+        if self.online: a = self.d['known'].setdefault(key(q), {})
         if self.online and time.time() - a.get(what + '_at', a.get('at', 0) if what in a else 0) >= FRESH:
             a[what] = slowly(body({**q, 'more': what == 'over'}, self.ex)).get('total', 0); a[what + '_at'] = int(time.time()); core.write_json(FILE, self.d)
             self.say(f"{a[what]:>6} {'for less' if what == 'under' else 'for more'}: {key(q)}")
@@ -123,6 +136,10 @@ class Bar:
             out[b] = next((l for l in sorted(levels) if self.sells(rarity='normal', base=b, ilvl=l) in (None, 'yes')), None)
         return out
 
+    def special(self, bases):
+        """{base: the rarities worth a click} for drops of a special kind. Few people have one of these, so only a clear no hides them."""
+        return {b: [r.capitalize() for r in ('normal', 'rare') if self.sells(rarity=r, base=b) != 'no'] for b in bases}
+
     def everything(self):
         yes = lambda **q: {None: None, 'yes': True}.get(self.sells(**q), False)
         return dict(rare=self.ladder('rare', (5, 4, 3, 2)), magic=self.ladder('magic', (5, 4)),
@@ -144,16 +161,17 @@ def main(argv=None):
     core.utf8()
     ap = argparse.ArgumentParser(prog='coach.py resale', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--show', action='store_true'); o = ap.parse_args(argv)
-    ex, say = least()
+    ex, say = least(gear=True)
     if not ex: raise SystemExit('There is no least price. Put  least = "1 chaos"  under [filter] in build.toml.')
     b = Bar(ex, online=not o.show, say=lambda x: print(x, flush=True))
     if o.show and not b.asked: raise SystemExit(f'Nobody asked the market yet. {core.CMD} resale  does that.')
     print(f'The least is {say}, {ex:g} Exalted.', flush=True)
     import loot_filter  # here, because it needs this file itself
-    try: d, plain = b.everything(), b.plain(loot_filter.plain_bases())
+    try: d, plain, special = b.everything(), b.plain(loot_filter.plain_bases()), b.special(loot_filter.special_bases()) if core.profile()['filter']['least_gear'] else {}
     except hunt.Stop as e: raise SystemExit(str(e)) from None
     print('\n'.join(told(d, say)))
     print(f"Plain bases that sell: {', '.join(f'{x} from item level {l}' if l else x for x, l in plain.items() if l is not None) or 'none'}")
+    if special: print(f"Drops of a special kind: {', '.join(f'{x} ({chr(32).join(r).lower()})' for x, r in special.items() if r) or 'none'}")
     if b.open: print(f'Not everything is asked yet, so some of this is a guess. {core.CMD} resale  goes on.')
 
 

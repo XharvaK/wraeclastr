@@ -9,7 +9,7 @@ NeverSink's part follows the game: soft in the acts, stricter in maps ("strictne
 The colour says what a thing is, the brightness what it is worth by today's prices (tools/looks.py has the looks and the sounds). Green means
 "this one is for you": better bases for the build, a gem level that can be used now, a rune that replaces an old one, a trial for ascension points.
 With "least" under [filter] in build.toml, gear in maps only shows when somebody pays that much for it: uniques by poe.ninja, the rest by what
-the market asks for the same thing right now ("coach.py resale").
+the market asks for the same thing right now ("coach.py resale"). "least_gear" is a higher bar for gear and uniques alone.
 
 After bigger changes on the character the page says when a new filter would fit better. Nothing is written without a yes.
 NeverSink's filter is under the MIT licence. The files are kept in data/filter and never changed.
@@ -136,6 +136,13 @@ def rated_bases(text):
             for b in based(p) if level else (): plain[b].add(int(level[1]))
         elif '$type->exoticbases' in head: odd |= based(p)
     return {b: sorted(x) for b, x in sorted(plain.items())}, sorted(odd)
+
+
+def special_bases(text=None):
+    """Drops of a special kind. Armour and weapons do not sell for being odd."""
+    if text is None: n = needs(); text = original(strictness(n['level'], n['act']))
+    fights = {b['name'] for b in gear.bases().values() if class_of(b) in (*resale.ARMOUR, *resale.WEAPONS, *resale.CASTING)}
+    return [b for b in rated_bases(text)[1] if b not in fights]
 
 
 def plain_bases():
@@ -329,13 +336,18 @@ ORB = {'Runes': 'socket', 'SoulCores': 'socket', 'Idols': 'socket', 'LineageSupp
 def step_of(ex, line, divine): return 4 if ex >= divine else 3 if ex >= 5 * line else 2 if ex >= .97 * line else 1 if ex >= .05 * line else 0
 
 
-def unique_steps(book, line):
+def unique_steps(book, line, sure=False):
     """{base: step or None} for every base of a unique with a price. A unique on the ground only shows its base, so it counts what one of that base
-    brings on average, and the ones that are often for sale are the ones that drop often. None: not worth a click."""
+    brings on average, and the ones that are often for sale are the ones that drop often. None: not worth a click. sure: four out of five have to bring that much, so that hardly any is
+    a disappointment. Only where a jackpot makes the average a Divine Orb or more it may be a gamble."""
     by, out = collections.defaultdict(list), {}
     for _, base, ex, count in book['uniques']: by[base].append((ex, max(count, 1)))
     for base, x in by.items():
         mean = sum(e * n for e, n in x) / sum(n for _, n in x)
+        if sure:
+            good = sum(n for e, n in x if e >= .97 * line) >= .8 * sum(n for _, n in x)
+            out[base] = (max(step_of(mean, line, book['divine']), 2) if good else 3) if good or mean >= max(book['divine'], line) else None
+            continue
         out[base] = max(step_of(mean, line, book['divine']), 2) if mean >= .97 * line else None
         if out[base] == 4 and min(e for e, _ in x) < line: out[base] = 3  # mostly junk with a jackpot in it
         elif out[base] is None and max(e for e, _ in x) >= max(book['divine'], 5 * line): out[base] = 3 if max(e for e, _ in x) >= book['divine'] else 2
@@ -345,7 +357,7 @@ def unique_steps(book, line):
 def ground(n, names_known, text, book=None):
     """The blocks for maps when "least" is set: everything with a price by its price, gear only when it sells."""
     out, mine, look = [], core.profile()['filter'], looks.look
-    book = book or made_with(); line, said = resale.least(book); bar = resale.Bar(line); d = bar.everything(); maps = f'AreaLevel >= {SPAN}'
+    book = book or made_with(); line, said = resale.least(book); high, asks = resale.least(book, gear=True); bar = resale.Bar(high); d = bar.everything(); sure = bool(mine['least_gear']); maps = f'AreaLevel >= {SPAN}'
     if book.get('league') != prices.league(): book = dict(stack={}, uniques=[], divine=0)
     add = lambda *x: out.append(block(*x))
     real = lambda x: sorted(b for b in x if b in names_known)
@@ -360,10 +372,10 @@ def ground(n, names_known, text, book=None):
     top = lambda kinds: [b['name'] for b in gear.bases().values() if (b.get('level') or 0) >= resale.HIGH and class_of(b) in kinds]  # the best bases
     bases(True, 'always shown, because the build profile says so', [], [x for x in mine['show'] if x not in book['stack'] and x != ORBS], look('yours', 1))
     # uniques
-    steps = unique_steps(book, line)
-    add(True, 'a unique with something no price list knows', ['Rarity Unique', 'HasVaalUniqueMod True'], look('unique', 2)); add(True, 'a unique with something no price list knows', ['Rarity Unique', 'TwiceCorrupted True'], look('unique', 2))
+    steps = unique_steps(book, high, sure)
+    if not sure: add(True, 'a unique with something no price list knows', ['Rarity Unique', 'HasVaalUniqueMod True'], look('unique', 2)); add(True, 'a unique with something no price list knows', ['Rarity Unique', 'TwiceCorrupted True'], look('unique', 2))
     for s in (4, 3, 2): bases(True, f'uniques, step {s}', ['Rarity Unique'], [b for b, x in steps.items() if x == s], look('unique', s))
-    bases(False, f'uniques that bring less than {said}', [maps, 'Rarity Unique'], [b for b, x in steps.items() if x is None])
+    bases(False, f'uniques that bring less than {asks}', [maps, 'Rarity Unique'], [b for b, x in steps.items() if x is None])
     if hide_classes: add(False, 'never shown, because the build profile says so', ['Rarity Normal Magic Rare', f'Class == {names(hide_classes)}'])
     if hide_gear_bases: bases(False, 'never shown, because the build profile says so', ['Rarity Normal Magic Rare'], hide_gear_bases)
     # for this character: only what is strong enough to be better than bought gear. Nothing when all of it is bought (compose empties these)
@@ -371,36 +383,37 @@ def ground(n, names_known, text, book=None):
     bases(True, 'yours: the best bases with the strongest modifiers', ['UnidentifiedItemTier >= 4', 'Rarity Rare'], strong, look('yours', 3))
     for word, (kind, best) in n['armour'].items():
         add(True, f'yours: {word}, the best bases with the strongest modifiers', ['UnidentifiedItemTier >= 4', 'Rarity Rare', f'Class == "{kind}"', *(f'{h} >= {int(.88 * v)}' if v else f'{h} 0' for h, v in best.items())], look('yours', 3))
-    # not identified, the way it drops: how good it has to be, group by group
+    # not identified, the way it drops: how good it has to be, group by group. With a bar of its own only exactly what the market was asked about shows
+    high_enough = [f'ItemLevel >= {resale.FROM}'] if sure else []
     for t in (5, 4, 3, 2):
         for g, low in d['rare'].items():
             if not low or low > t: continue
-            why, what = f'{g.lower()} of tier {t} that sells', [f'UnidentifiedItemTier >= {t}', 'Rarity Rare']
+            why, what = f'{g.lower()} of tier {t} that sells', [f'UnidentifiedItemTier >= {t}', 'Rarity Rare', *high_enough]
             if g in resale.ON_BEST: bases(True, why, what, top(resale.GROUPS[g][1]), look('rare', 3 if t == 5 else 2))
             elif ks := [k for k in resale.GROUPS[g][1] if k in classes]: add(True, why, [*what, f'Class == {names(ks)}'], look('rare', 3 if t == 5 else 2))
     for g, low in d['magic'].items():
         if not low: continue
-        why, what = f'magic {g.lower()} that sell', [f'UnidentifiedItemTier >= {low}', 'Rarity Magic']
+        why, what = f'magic {g.lower()} that sell', [f'UnidentifiedItemTier >= {low}', 'Rarity Magic', *high_enough]
         if g in resale.ON_BEST: bases(True, why, what, top(resale.GROUPS[g][1]), look('plain', 2))
         elif ks := [k for k in resale.GROUPS[g][1] if k in classes]: add(True, why, [*what, f'Class == {names(ks)}'], look('plain', 2))
     for b in resale.JEWELS:
         kinds = [r.capitalize() for r in ('magic', 'rare') if d['jewels'].get((b, r))]
         if kinds: bases(True, 'jewels that sell', [f"Rarity {' '.join(kinds)}"], [b], look('rare', 2))
     # plain ones to craft on: a socket or quality more than usual, and what NeverSink's filter rates by its price
-    whole = ['Corrupted False', 'Mirrored False']
+    whole = ['Corrupted False', 'Mirrored False']; kinds_of = (('Normal', 'plain'),) if sure else (('Rare', 'rare'), ('Normal Magic', 'plain'))
     for k, (_, holes, kinds) in resale.SOCKETS.items():
         if d['sockets'][k] is False: continue
-        for r, f in (('Rare', 'rare'), ('Normal Magic', 'plain')): bases(True, 'a socket more than usual on the best bases', [*whole, f'Sockets >= {holes}', f'Rarity {r}'], top(kinds), look(f, 2))
+        for r, f in kinds_of: bases(True, 'a socket more than usual on the best bases', [*whole, f'Sockets >= {holes}', f'Rarity {r}'], top(kinds), look(f, 2))
     for k, q in d['quality'].items():
         if q is None and any(f'kind={resale.QUALITY[k]}|' in x and '|quality=' in x for x in bar.open): q = 21
-        for r, f in (('Rare', 'rare'), ('Normal Magic', 'plain')) if q else (): bases(True, 'more quality than usual on the best bases', [*whole, f'Quality >= {q}', f'Rarity {r}'], top(resale.GROUPS[k][1]), look(f, 2))
-    wanted, odd = rated_bases(text)
-    fights = {b['name'] for b in gear.bases().values() if class_of(b) in (*resale.ARMOUR, *resale.WEAPONS, *resale.CASTING)}; odd = [b for b in odd if b not in fights]  # armour and weapons do not sell for being odd
+        for r, f in kinds_of if q else (): bases(True, 'more quality than usual on the best bases', [*whole, f'Quality >= {q}', f'Rarity {r}'], top(resale.GROUPS[k][1]), look(f, 2))
+    wanted, odd = rated_bases(text)[0], {b: ['Normal', 'Rare'] for b in special_bases(text)}
+    if sure: odd = bar.special([b for b in odd if b in names_known])
     by = collections.defaultdict(list)
     for b, l in bar.plain({b: x for b, x in wanted.items() if b in names_known}).items():
         if l is not None: by[l].append(b)
     for l, x in sorted(by.items(), reverse=True): bases(True, 'plain bases people craft on', [*whole, *([f'ItemLevel >= {l}'] if l else []), 'Rarity Normal'], x, look('plain', 2))
-    bases(True, 'drops of a special kind', ['Rarity Rare'], odd, look('rare', 2)); bases(True, 'drops of a special kind', ['Rarity Normal Magic'], odd, look('plain', 2))
+    bases(True, 'drops of a special kind', ['Rarity Rare'], [b for b, r in odd.items() if 'Rare' in r], look('rare', 2)); bases(True, 'drops of a special kind', ['Rarity Normal Magic'], [b for b, r in odd.items() if 'Normal' in r], look('plain', 2))
     # what this character looks for
     add(True, 'what the game itself says to show', ['AlwaysShow True', 'Rarity Normal Magic Rare', f'Class == {names(classes)}'], look('plain', 1))
     if n['points'] < 8 and not n.get('ascend_muted'):
@@ -441,9 +454,9 @@ def ground(n, names_known, text, book=None):
         if s < 2: bases(True, f'brings less, step {s}', [], x, look(f, s))
     bases(True, 'every orb shows, because the build profile says so', [], n['orbs'] - set(book['stack']), look('orb', 0))
     out += waystones()
-    classes_no = [k for k in classes if k not in ('Charms', 'Life Flasks', 'Mana Flasks')]
+    classes_no = [k for k in classes if sure or k not in ('Charms', 'Life Flasks', 'Mana Flasks')]
     no = ['Rarity Normal Magic Rare', 'Identified False', f'Class == {names(classes_no)}', maps]
-    if bar.asked and classes_no: add(False, f'gear nobody pays {said} for', no)
+    if bar.asked and classes_no: add(False, f'gear nobody pays {asks} for', no)
     return '\n'.join(out)
 
 
@@ -478,7 +491,7 @@ def compose(s=None, book=None):
     """(the whole filter as text, what the character needs, strictness, NeverSink's version). book: the prices, without it those of the installed filter."""
     n = needs(s); k = strictness(n['level'], n['act']); text = original(k); words = known(text); n['orbs'] = orbs_hidden(text)
     if n['act'] >= core.ENDGAME and not core.profile()['filter']['own_gear']: n.update(armour={}, weapons={}, hands=[], rings=[], jewel=None)
-    selling = bool(core.profile()['filter']['least'] and n['act'] >= core.ENDGAME and not prices.solo())
+    selling = bool((core.profile()['filter']['least'] or core.profile()['filter']['least_gear']) and n['act'] >= core.ENDGAME and not prices.solo())
     mine = ground(n, words, text, book) if selling else layer(n, money(words, *rated(text), book), words, known_classes(text))
     odd = sorted({x for line in re.findall(r'(?:BaseType|Class) == ([^\n]+)', mine) for x in re.findall(r'"([^"]+)"', line)} - words)
     if odd: raise SystemExit(f"NeverSink's filter does not know these names, and the game refuses a filter with a wrong name: {', '.join(odd)}")

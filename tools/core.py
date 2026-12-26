@@ -186,6 +186,7 @@ PROFILE_SHAPE = {
                'own_gear': (True, 'false when this character buys its gear: in maps the filter then lights up none for it'),
                'only_mine': (False, 'true hides gear for other classes: all of it in the acts, rare gear in maps unless it is valuable'),
                'least': ('', 'gear nobody pays that much for stays hidden in maps, for example "1 chaos". Empty shows it all. "coach.py resale" asks the market what that is'),
+               'least_gear': ('', 'a higher bar for gear and uniques alone, for example "5 chaos". Then only what sells for that the way it drops shows, orbs go on by "least". Empty: the same as "least"'),
                'name': ('', 'what the filter is called in the game. Empty: Wraeclastr and the character')},
 }
 ABOUT_SETTINGS = 'You and your PC. Written by setup, yours to change. It never leaves this PC.'
