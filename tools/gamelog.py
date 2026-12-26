@@ -82,20 +82,28 @@ def patched():
 
 
 def visits(events):
-    """One dict per stay in an area: code, name, level, seed, start, end (None for the last), away (seconds AFK), deaths."""
+    """One dict per stay in an area: code, name, level, seed, start, end (None for the last), away (seconds AFK), away_spans, deaths."""
     out, afk = [], None
     for e in events:
         last = out[-1] if out else None
         if e[1] in ('area', 'open') and last and last['end'] is None:
-            if afk: last['away'] += e[0] - afk; afk = None
+            if afk:
+                d = max(e[0] - afk, 0)
+                if d: last['away'] += d; last['away_spans'].append((afk, e[0]))
+                afk = None
             last['end'] = e[0]
-        if e[1] == 'area': out.append(dict(code=e[3], name=None, level=int(e[2]), seed=e[4], start=e[0], end=None, away=0, deaths=0))
+        if e[1] == 'area': out.append(dict(code=e[3], name=None, level=int(e[2]), seed=e[4], start=e[0], end=None, away=0, away_spans=[], deaths=0))
         elif e[1] == 'name' and last and last['end'] is None and e[2] not in NOWHERE: last['name'] = e[2]
         elif e[1] == 'death' and last: last['deaths'] += 1
         elif e[1] == 'afk' and last:
             if e[2] == 'ON': afk = afk or e[0]
-            elif afk: last['away'] += e[0] - afk; afk = None
-    if afk and out: out[-1]['away'] += max(time.time() - afk, 0)
+            elif afk:
+                d = max(e[0] - afk, 0)
+                if d: last['away'] += d; last['away_spans'].append((afk, e[0]))
+                afk = None
+    if afk and out:
+        now = time.time(); d = max(now - afk, 0)
+        if d: out[-1]['away'] += d; out[-1]['away_spans'].append((afk, now))
     return out
 
 
@@ -109,7 +117,10 @@ def played(stays, a, b):
     n = 0
     for v in stays:
         end = v['end'] or time.time()
-        n += max(0, min(max(0, min(end, b) - max(v['start'], a)) - v['away'], TOWN_COUNTS if is_town(v['code']) else MAP_COUNTS))
+        lo, hi = max(v['start'], a), min(end, b)
+        if hi <= lo: continue
+        away = sum(max(0, min(hi, y) - max(lo, x)) for x, y in v['away_spans']) if 'away_spans' in v else v['away']
+        n += max(0, min(hi - lo - away, TOWN_COUNTS if is_town(v['code']) else MAP_COUNTS))
     return n
 
 

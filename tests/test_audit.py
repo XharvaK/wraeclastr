@@ -5,7 +5,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'display'))
 
-import character, core, hunt, market, now, prices, resale, roster, server
+import character, core, gamelog, hunt, market, now, prices, resale, roster, server
 
 
 def test_roster_about_handles_non_dict_json(tmp_path):
@@ -106,3 +106,17 @@ def test_server_look_into_the_bag_catches_system_exit(monkeypatch):
     monkeypatch.setattr(server, 'log', lambda msg: None)
     server.look_into_the_bag(object())
     assert shown
+
+
+def test_gamelog_afk_clamp_and_partial_window():
+    events = [
+        (100, 'area', '65', 'MapOne', '1'),
+        (150, 'afk', 'ON'),
+        (120, 'afk', 'OFF'),
+        (200, 'afk', 'ON'),
+        (400, 'afk', 'OFF'),
+        (500, 'area', '65', 'MapTwo', '2'),
+    ]
+    stays = gamelog.visits(events)
+    assert stays[0]['away'] == 200
+    assert gamelog.played(stays, 100, 190) == 90
