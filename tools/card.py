@@ -29,6 +29,8 @@ SMALL = 6       # less than that from the best swap of all: nobody has to look f
 IDLE = 1 / 3    # so much of a way may do nothing before the way is called a bad one
 # What a support asks for in a fight, by its own text. Path of Building counts the damage as if that was always so.
 ONLY = re.compile(r'only be used|Usage Condition|Cooldown|Glory|Flask|spend Rage|consum|Low Life|Full Life|\bwhile\b|\bwhen\b|\bagainst\b|over time|accumulat|Recently|\bif\b|\bfirst\b|every (?:second|third|few)', re.I)
+# Supports whose own text says they act while a skill is active/socketed, even if the player does not press it.
+PASSIVE_SUPPORT = re.compile(r'while (?:the )?(?:supported )?skill is active|while .*socketed|even if .*not|when not used|while active', re.I)
 
 
 class Unknown(Exception):
@@ -86,7 +88,7 @@ class Hero:
 
 def text(title, **rows):
     """The card as it is printed. A row is a sentence or a list of them, empty ones stay away."""
-    names = dict(verdict='VERDICT', facts='FACTS', costs='COSTS', catch='CATCH', rule='RULE OF THE GAME', true='COUNTED AS TRUE', unsure='NOT SURE', next='NEXT', more='MORE'); out = [title]
+    names = dict(verdict='VERDICT', facts='FACTS', gem_text='GEM TEXT (not measured)', costs='COSTS', catch='CATCH', rule='RULE OF THE GAME', true='COUNTED AS TRUE', unsure='NOT SURE', next='NEXT', more='MORE'); out = [title]
     for k, name in names.items():
         v = [x for x in (rows.get(k) if isinstance(rows.get(k), list) else [rows.get(k)]) if x]
         if len(v) == 1: out.append(f'{name}: {v[0]}')
@@ -462,17 +464,103 @@ def cached_picks(h, skill, most=3):
     return picks_from(h, skill, r, most) if r else []
 
 
+def _attr_stop(h, x, out=()):
+    s = h.n['attributes'][0]; colour = {y['name']: y['colour'] for y in out}
+    if x['colour'] and s['have']:
+        used = s['supports'][x['colour']] + 5 - 5 * (colour.get(x['over']) == x['colour'])
+        if used > s['have'][x['colour']]: return f"{used - s['have'][x['colour']]} {x['colour']} short, each support takes 5"
+    return ''
+
+
+def _utility_support_card(h, title, skill, r, now_list, new, name=None, muted_note=None):
+    """Support card for always-on skills: utility supports that fit free sockets, Spirit and Attributes, keeping measured facts and gem text apart."""
+    import tables
+    spare = max(h.n['spirit']['spare'], 0); reach = h.drops()
+    sup_meta = tables.load().get('supports') or {}
+    fam_of = lambda nm: (sup_meta.get(nm) or [0, re.sub(r' [IV]+$', '', nm), 0])[1]
+    in_fams = {fam_of(x['name']) for x in now_list}
+    more = f'{core.CMD} card support "{skill}" "Name"  for one of them'
+    measured_of = lambda xs: [f"{x['name']}: {', '.join(x['told'][:3])}" for x in xs if x.get('told')]
+    text_of = lambda x: f"{x['name']} ({x['spirit']:.0f} Spirit" + (f", 5 {x['colour']}" if x['colour'] else '') + f"): {plain(x)}"
+    catch = ([muted_note] if muted_note else [])
+
+    if name:
+        x = next((x for x in now_list if x['name'].lower() == name.lower()), None)
+        if x:
+            m_lines = measured_of([x]) or ['Path of Building measures no numeric change for this support']
+            return text(title, verdict='It is in there already. Keep it if you want what its text says.', facts=m_lines, gem_text=[f"{x['name']}: {plain(x)}"], catch=catch, rule=mechanics.about(x['text'], most=1), more=f'{core.CMD} card support "{skill}"')
+        x = next((x for x in new if x['name'].lower() == name.lower()), None)
+        if not x: return text(title, verdict=f'It does not fit: {name} cannot support {skill}.', more=f'{core.CMD} card support "{skill}"')
+        attr = _attr_stop(h, x, now_list); sp_short = int(round(x['spirit'] - spare)) if x['spirit'] > spare else 0
+        if x['name'].lower() in h.no: verdict = 'The player turned this one down before. Do not bring it up again by yourself.'
+        elif sp_short and attr: verdict = f"Nothing fits yet, you are {sp_short} Spirit short and {attr}."
+        elif sp_short: verdict = f"Not yet: you are {sp_short} Spirit short ({x['spirit']:.0f} Spirit, {spare} are free)."
+        elif attr: verdict = f'Not yet: {attr}.'
+        else: verdict = f"It fits {skill} ({x['spirit']:.0f} Spirit). Judge by its text."
+        m_lines = [f'Spirit free: {spare}'] + (measured_of([x]) or ['Path of Building does not measure utility effects'])
+        if x['tier'] > reach: catch.append(f'Most players have to wait for it: {later(x)}')
+        return text(title, verdict=verdict, facts=m_lines, gem_text=[text_of(x)], costs=[f"{x['spirit']:.0f} Spirit" if x['spirit'] else '', f"5 {x['colour']}" if x['colour'] else ''], catch=catch, rule=mechanics.about(x['text'], most=1), more=f'{core.CMD} card support "{skill}"')
+
+    cands = [x for x in new if x['name'].lower() not in h.no and 0 < x['tier'] <= reach and not x['lineage'] and fam_of(x['name']) not in in_fams]
+    dedup = lambda xs: sorted({fam_of(x['name']): x for x in sorted(xs, key=lambda y: (y['tier'], -y['spirit'], y['name']))}.values(), key=lambda y: (y['spirit'], -y['tier'], y['name']))
+    fitting = dedup([x for x in cands if not _attr_stop(h, x, now_list) and x['spirit'] <= spare])
+    spirit_only = dedup([x for x in cands if not _attr_stop(h, x, now_list) and x['spirit'] > spare])
+    attr_only = [x for x in cands if _attr_stop(h, x, now_list)]
+    if not r['free']:
+        m_lines = [f'Spirit free: {spare}'] + (measured_of(now_list) or ['Path of Building measures no numeric change for the socketed supports'])
+        g_lines = [f"{x['name']}: {plain(x)}" for x in now_list[:4]]
+        return text(title, verdict=f'All sockets of {skill} are filled. Judge by the gem texts below.', facts=m_lines, gem_text=g_lines, catch=catch, more=more)
+    if not fitting and spirit_only:
+        short = int(round(spirit_only[0]['spirit'] - spare))
+        m_lines = [f'Spirit free: {spare}'] + (measured_of(spirit_only[:3]) or ['Path of Building does not measure utility effects'])
+        return text(title, verdict=f'Nothing fits yet, you are {short} Spirit short.', facts=m_lines, gem_text=[text_of(x) for x in spirit_only[:3]], catch=catch, more=more)
+    if fitting:
+        shown = fitting[:4]
+        m_lines = [f'Spirit free: {spare}'] + (measured_of(shown) or ['Path of Building does not measure utility effects'])
+        if spirit_only: catch.append(f"More open up with {int(round(spirit_only[0]['spirit'] - spare))} more Spirit (for example {spirit_only[0]['name']}).")
+        return text(title, verdict=f"{many(len(shown), 'utility support')} fit{'s' * (len(shown) == 1)} {skill} right now. Pick by what you want from the gem text.", facts=m_lines, gem_text=[text_of(x) for x in shown], catch=catch, more=more)
+    if attr_only:
+        return text(title, verdict=f'Nothing fits yet: short on Attributes for the compatible supports of {skill}.', facts=[f'Spirit free: {spare}'], catch=catch, more=f'{core.CMD} db supports "{skill}" --max-tier 5')
+    return text(title, verdict=f'No reachable utility supports fit {skill} right now.', facts=[f'Spirit free: {spare}'], catch=catch, more=f'{core.CMD} db supports "{skill}" --max-tier 5')
+
+
 def support(h, skill, name=None, again=False):
     mine = skills_of(h); skill = {k.lower(): k for k in mine}.get(skill.lower())
     if not skill: raise Unknown(f"{core.character()} has no such skill. In use: {', '.join(mine)}.")
     title = f"SUPPORT {name + ' for ' if name else 'for '}{skill} ({h.fits()})"
     known = {n.lower(): n for n, in reference.rows("SELECT name FROM gems WHERE kind = 'support'")}
     if name and name.lower() not in known: raise Unknown(f'There is no support called "{name}".' + close(name, known.values()))
+    skill_meta = reference.rows("SELECT gem_type, tags FROM gems WHERE kind = 'skill' AND name = ?", skill)
+    gem_type, tag_str = skill_meta[0] if skill_meta else ('', '')
+    is_persistent = 'Persistent' in (tag_str or '') or totals.reserved(mine[skill]) > 0
+    is_buff = gem_type == 'Buff' and is_persistent
+    is_muted = skill.lower() in {x.lower() for x in now.muted(h.plan)}
+    muted_note = None
+    if is_muted:
+        unmute = f'Unmute it only if you started using it again:  {core.CMD} plan unmute "{skill}"'
+        if name:
+            desc_row = reference.rows("SELECT description FROM gems WHERE kind = 'support' AND lower(name) = ?", name.lower())
+            desc = re.sub(r'\s+', ' ', (desc_row[0][0] if desc_row else '') or '').strip()
+            if not PASSIVE_SUPPORT.search(desc):
+                return text(title, verdict=f'You muted {skill}, so {known[name.lower()]} does nothing here.', facts=['Measured: skipped because this skill is muted'], gem_text=[f"{known[name.lower()]}: {plain(dict(text=desc))}"] if desc else [], next=unmute)
+            muted_note = f'{skill} is muted, though the gem text says it acts while the skill is active (only if kept toggled on).'
+        else:
+            socketed = [x.get('typeLine') for x in mine[skill].get('socketedItems') or [] if x.get('typeLine')]
+            acting = []
+            for sname in socketed:
+                drow = reference.rows("SELECT description FROM gems WHERE kind = 'support' AND name = ?", sname)
+                ddesc = re.sub(r'\s+', ' ', (drow[0][0] if drow else '') or '').strip()
+                if PASSIVE_SUPPORT.search(ddesc): acting.append((sname, plain(dict(text=ddesc))))
+            if not (acting and is_persistent):
+                return text(title, verdict=f'You muted {skill}, so its supports do nothing.', facts=['Measured: skipped because this skill is muted'], next=unmute)
+            return text(title, verdict=f"{skill} is muted, so active supports do nothing, though {facts.named([n for n, _ in acting])} say{'s' * (len(acting) == 1)} it works while the skill is active.",
+                        facts=['Measured: skipped because this skill is muted'], gem_text=[f'{n}: {t}' for n, t in acting[:4]], catch=['Only works if you keep the skill toggled on.'], next=unmute)
     r = ranked(h, skill, again); into = 'a free socket' if r['free'] or not r['now'] else None
     now_list = [as_played(h, skill, dict(x, all=x['grown']['all'] if x['grown'] and x['grown']['all'] is not None else x['gain'][0])) for x in r['now']]
     new, grown = (sorted((as_played(h, skill, dict(x, all=x['grown']['all'] if x['grown'] and x['grown']['all'] is not None else x['gain'][0])) for x in r[k]), key=lambda x: -x['gain'][0]) for k in ('new', 'more'))
     place = lambda x: 'in ' + into if into and not x['over'] else f"in place of {x['over']}" if x['over'] else 'in a free socket'
-    if not r['damage']: return text(title, verdict='Cannot be measured: this skill deals no damage itself. Go by what the player wants from it, and by the texts of the supports.', more=f'{core.CMD} db supports "{skill}" --max-tier 5')
+    if not r['damage'] or is_buff:
+        return _utility_support_card(h, title, skill, r, now_list, new, known[name.lower()] if name else None, muted_note)
     good = lambda xs: [x for x in xs if x['name'].lower() not in h.no and x['tier'] and not x['lineage'] and not waits(x) and not room(h, x, now_list) and x['gain'][0] >= CLEAR]
     fine = good(new); reach = h.drops(); free = [x for x in fine if x['tier'] <= reach]; extra = lightest([x for x in good(grown) if x['tier'] <= reach])
     steps, top, light = [], 0, lightest(free)  # the best one of each tier, when it beats all that is easier to get

@@ -88,7 +88,7 @@ hand for a day and says why. `player/auto/timer.log` and `player/auto/status.txt
 |---|---|
 | `coach.py card now` | what is broken or helps most, what comes after that, the next passive, the weakest side |
 | `coach.py card passive "Name"` | what the whole way there brings, which lines on it do nothing, and what is better for the same points |
-| `coach.py card support "Skill"` | the best supports for that skill, by the tier of gem they need, what one more socket would bring, and those that only work under a condition |
+| `coach.py card support "Skill"` | the best supports for that skill, by the tier of gem they need, what one more socket would bring, and those that only work under a condition. For muted skills it says supports do nothing unless gem text says otherwise; for always-on skills it lists fitting utility supports separately from measured facts |
 | `coach.py card support "Skill" "Support"` | that one: what it brings, in the place of which, and what is in the way |
 | `coach.py card gem "Skill" 19` | whether that gem level is worth it: line-by-line changes, measured damage and defence, requirements, uncut gem and price age |
 | `coach.py card item boots "line" "line" --base "Name"` | wear, stash or sell, against what is worn in that slot |

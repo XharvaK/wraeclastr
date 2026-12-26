@@ -18,7 +18,8 @@ Run `coach.py start` and do what its last lines say. Nothing comes before that.
 |---|---|
 | says hello, "what now?", "stuck", has new gear on | `coach.py card now` |
 | asks about a passive | `coach.py card passive "Name"` |
-| asks about supports, has an uncut support gem | `coach.py card support "Skill"`, for one of them `coach.py card support "Skill" "Support"` |
+| asks about supports, has an uncut support gem | `coach.py card support "Skill"`, for one of them `coach.py card support "Skill" "Support"`. Also covers muted and always-on skills |
+| asks about a gem level | `coach.py card gem "Skill" 19` |
 | shows an item | `coach.py card item boots "+30 to maximum Life" "..." --base "Base name"`. Type every line as printed |
 | shows several items | One card each. Best one first, one line each, junk in a single line |
 | shows a waystone | `coach.py waystone "line" "line" --mods <how many> --revives <number on it>` |
