@@ -357,7 +357,7 @@ def unique_steps(book, line, sure=False):
 def ground(n, names_known, text, book=None):
     """The blocks for maps when "least" is set: everything with a price by its price, gear only when it sells."""
     out, mine, look = [], core.profile()['filter'], looks.look
-    book = book or made_with(); line, said = resale.least(book); high, asks = resale.least(book, gear=True); bar = resale.Bar(high); d = bar.everything(); sure = bool(mine['least_gear']); maps = f'AreaLevel >= {SPAN}'
+    book = book or made_with(); line, said = resale.least(book); high, asks = resale.least(book, gear=True); sure = bool(mine['least_gear']); bar = resale.Bar(high, sure=sure); d = bar.everything(); maps = f'AreaLevel >= {SPAN}'
     if book.get('league') != prices.league(): book = dict(stack={}, uniques=[], divine=0)
     add = lambda *x: out.append(block(*x))
     real = lambda x: sorted(b for b in x if b in names_known)

@@ -272,8 +272,9 @@ def test_gear_has_a_bar_of_its_own(world, quick):
     assert lf.unique_steps(book, high)['Iron Ring'], 'without a bar of its own the average counts'
     text = NS + '\nShow # $type->exoticbases $tier->x !x\n\tRarity Normal Magic Rare\n\tBaseType == "Dusk Ring" "Gloam Ring"\n'
     b = resale.Bar(high); key = lambda **q: resale.key(q)
-    for t, under, over in ((5, 0, 30), (4, 2, 30), (3, 40, 9)): b.d['known'][key(rarity='rare', kind='accessory.ring', tier=t, ilvl=resale.FROM)] = dict(under=under, over=over)
-    for r in ('normal', 'rare'): b.d['known'][key(rarity=r, base='Dusk Ring')] = dict(under=500, over=3); b.d['known'][key(rarity=r, base='Gloam Ring')] = dict(under=0, over=4)
+    for t, under, over in ((5, 0, 30), (4, 2, 30), (3, 8, 12)): b.d['known'][key(rarity='rare', kind='accessory.ring', tier=t, ilvl=resale.FROM)] = dict(under=under, over=over)
+    for r in ('normal', 'rare'): x = dict(any=1) if r == 'rare' else {}; b.d['known'][key(rarity=r, base='Dusk Ring', **x)] = dict(under=500); b.d['known'][key(rarity=r, base='Gloam Ring', **x)] = dict(under=0)
+    assert b.sells(rarity='rare', kind='accessory.ring', tier=3, ilvl=resale.FROM) == 'yes', 'half of them for less is enough without a bar of its own'
     core.write_json(resale.FILE, b.d); names = NAMES | lf.known(text) | {'Charms', 'Golden Charm'}
     B = lf.blocks_of(lf.ground(NEED, names, text) + '\n' + lf.paint(text, 1)); lit = lambda **i: lf.first(B, AreaLevel=80, **i)[0]
     ring = lambda t, il=80: lit(BaseType='Iron Ring', Class='Rings', Rarity='Rare', UnidentifiedItemTier=t, ItemLevel=il)

@@ -67,7 +67,7 @@ def key(q): return '|'.join(f'{k}={q[k]}' for k in sorted(q))
 def body(q, ex):
     """One question as a search. Only how many there are counts, so nothing is read after it."""
     kind = {'rarity': {'option': q['rarity']}, **({'category': {'option': q['kind']}} if q.get('kind') else {}), **{k: {'min': q[k]} for k in ('ilvl', 'quality') if q.get(k)}}
-    misc = {'mirrored': {'option': 'false'}, 'corrupted': {'option': 'false'}, **({'unidentified_tier': {'min': q['tier'], 'max': q['tier']}} if q.get('tier') else {}), **({'identified': {'option': 'false'}} if q['rarity'] != 'normal' else {})}
+    misc = {'mirrored': {'option': 'false'}, 'corrupted': {'option': 'false'}, **({'unidentified_tier': {'min': q['tier'], 'max': q['tier']}} if q.get('tier') else {}), **({'identified': {'option': 'false'}} if q['rarity'] != 'normal' and not q.get('any') else {})}
     price = {'min': round(ex * .99, 2)} if q.get('more') else {'max': round(ex * .99, 2)}
     f = {'type_filters': {'filters': kind}, 'trade_filters': {'filters': {'price': price}}, 'misc_filters': {'filters': misc}}
     if q.get('level'): f['req_filters'] = {'filters': {'lvl': {'min': q['level']}}}
@@ -88,7 +88,8 @@ def slowly(q):
 
 class Bar:
     """The answers for one least price. online: ask what is missing, otherwise what nobody asked is None."""
-    def __init__(self, ex, online=False, say=lambda *_: None):
+    def __init__(self, ex, online=False, say=lambda *_: None, sure=False):
+        self.sure = sure  # a bar of its own for gear: twice as many have to ask for more as for less
         d = core.read_json(FILE, {}); self.ex, self.online, self.say = ex, online, say
         lines = [x for x in ({k: v for k, v in d.items() if k != 'others'}, *d.get('others', [])) if x.get('league') == prices.league() and x.get('known')]  # one for every least price
         mine = min((x for x in lines if ex and abs(x.get('least', 0) / ex - 1) < .5), key=lambda x: abs(x['least'] / ex - 1), default=None) or dict(league=prices.league(), least=ex, known={})
@@ -114,7 +115,7 @@ class Bar:
         q = {k: v for k, v in q.items() if v}; under = self.count(q, 'under')
         if under is None or under >= MANY: return under and 'no'
         over = self.count(q, 'over')
-        return None if over is None else 'few' if under + over < MANY else 'yes' if over > under else 'no'
+        return None if over is None else 'few' if under + over < MANY else 'yes' if over > under * (2 if self.sure else 1) else 'no'
 
     def ladder(self, rarity, tiers):
         """{group: the lowest tier that sells}. A weaker one never brings more, so the first "no" ends it, and what is better than one that sells does too."""
@@ -137,8 +138,13 @@ class Bar:
         return out
 
     def special(self, bases):
-        """{base: the rarities worth a click} for drops of a special kind. Few people have one of these, so only a clear no hides them."""
-        return {b: [r.capitalize() for r in ('normal', 'rare') if self.sells(rarity=r, base=b) != 'no'] for b in bases}
+        """{base: the rarities worth a click} for drops of a special kind. Few people have one, and hardly anybody sells a rare one before looking at it, so
+        identified ones count too. None for less is enough: then it is rare, or it does not drop at all."""
+        def fine(**q):
+            under = self.count(q, 'under')
+            if not under: return True
+            return under < MANY and (over := self.count(q, 'over')) is not None and over > 2 * under
+        return {b: [r.capitalize() for r, q in (('normal', {}), ('rare', dict(any=1))) if fine(rarity=r, base=b, **q)] for b in bases}
 
     def everything(self):
         yes = lambda **q: {None: None, 'yes': True}.get(self.sells(**q), False)
@@ -163,7 +169,7 @@ def main(argv=None):
     ap.add_argument('--show', action='store_true'); o = ap.parse_args(argv)
     ex, say = least(gear=True)
     if not ex: raise SystemExit('There is no least price. Put  least = "1 chaos"  under [filter] in build.toml.')
-    b = Bar(ex, online=not o.show, say=lambda x: print(x, flush=True))
+    b = Bar(ex, online=not o.show, say=lambda x: print(x, flush=True), sure=bool(core.profile()['filter']['least_gear']))
     if o.show and not b.asked: raise SystemExit(f'Nobody asked the market yet. {core.CMD} resale  does that.')
     print(f'The least is {say}, {ex:g} Exalted.', flush=True)
     import loot_filter  # here, because it needs this file itself

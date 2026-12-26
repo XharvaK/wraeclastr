@@ -184,6 +184,7 @@ and what the filter does not know. Every step from 2 up has a beam and a sound. 
 
 - A unique shows when four out of five of its base bring that much. A gamble only shows when the average is a Divine Orb or more.
 - Not identified gear needs the item level the market was asked about, and an extra socket or quality only counts on plain bases.
+- Twice as many have to be for sale for that price or more as for less.
 - Drops of a special kind and charms have to sell as well. About 60 more questions for `coach.py resale`, which keeps the answers for every bar.
 
 ## 7b. What is in the bag
