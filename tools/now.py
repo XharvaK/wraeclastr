@@ -240,7 +240,8 @@ def weapon_dps(it):
     p = {character.clean(x.get('name')): [v[0] for v in x['values']] for x in it.get('properties') or [] if x.get('values')}
     if 'Attacks per Second' not in p: return None
     hits = [(int(m[1]) + int(m[2])) / 2 for k, v in p.items() if k.endswith('Damage') for x in v for m in [re.fullmatch(r'(\d+)-(\d+)', str(x))] if m]
-    return round(sum(hits) * float(p['Attacks per Second'][0]), 1) if hits else None
+    m = re.search(r'\d+(?:\.\d+)?', str(p['Attacks per Second'][0])) if p['Attacks per Second'] else None
+    return round(sum(hits) * float(m[0]), 1) if hits and m else None
 
 
 def to_do(c, plan, cls, act, ahead, snaps, now_worn, road, area, gains, rated, cap=None):

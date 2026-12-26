@@ -94,7 +94,8 @@ def value(it):
     v['block'] = totals.number_of(it, 'Block chance')
     v['dps'] = now.weapon_dps(it) or 0
     props = {character.clean(p.get('name')): [str(val[0]) for val in p['values']] for p in it.get('properties') or [] if p.get('values')}
-    rate = float(props['Attacks per Second'][0]) if props.get('Attacks per Second') else 0
+    m = re.search(r'\d+(?:\.\d+)?', props['Attacks per Second'][0]) if props.get('Attacks per Second') else None
+    rate = float(m[0]) if m else 0
     def dmg_dps(label):
         total_avg = sum((int(m[1]) + int(m[2])) / 2 for s in props.get(label, ()) if (m := re.fullmatch(r'(\d+)-(\d+)', s)))
         return round(total_avg * rate, 1) if rate else 0

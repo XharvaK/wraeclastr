@@ -4,7 +4,7 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
 
-import character, core, hunt, now, prices, resale, roster
+import character, core, hunt, market, now, prices, resale, roster
 
 
 def test_roster_about_handles_non_dict_json(tmp_path):
@@ -77,3 +77,17 @@ def test_character_handles_int_and_empty_property_values():
     assert character.grants(it) == []
     assert character.quality(it) == 0
     assert character.items({'equipment': [it]})[0]['granted'] == []
+
+
+def test_weapon_dps_and_market_value_handle_annotated_aps():
+    it = {
+        'properties': [
+            {'name': 'Physical Damage', 'values': [['10-20', 0]]},
+            {'name': 'Attacks per Second', 'values': [['1.5 (local)', 0]]},
+        ],
+    }
+    assert now.weapon_dps(it) == 22.5
+    assert market.value(it)['dps'] == 22.5
+    bad = {'properties': [{'name': 'Physical Damage', 'values': [['10-20', 0]]}, {'name': 'Attacks per Second', 'values': [['?', 0]]}]}
+    assert now.weapon_dps(bad) is None
+    assert market.value(bad)['dps'] == 0
