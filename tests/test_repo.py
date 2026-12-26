@@ -109,3 +109,15 @@ def test_the_gate_knows_a_player_folder(tmp_path):
     code = "import sys; sys.path[:0] = sys.argv[1:3]; import core, gate, os; core.write_text(os.path.join(core.CHARACTERS, 'x', 'build.toml'), '[character]\\nname = \"Zoë Ash\"\\n'); print(len(gate.people()), any(p.search('about zoë ash.') for p in gate.people()), any(p.search('Zoë Ashes') for p in gate.people()))"
     r = subprocess.run([sys.executable, '-c', code, os.path.join(ROOT, 'tests'), os.path.join(ROOT, 'tools')], capture_output=True, text=True, encoding='utf-8', env=dict(os.environ, WRAECLASTR_PLAYER=str(tmp_path), PYTHONUTF8='1'))
     assert r.stdout.split() == ['1', 'True', 'False'], r.stdout + r.stderr
+
+
+def test_the_gate_passes_over_a_public_github_name_only():
+    """A character may be called like the GitHub account that signs the commits. Everything else in a commit still counts."""
+    import gate
+    commit = lambda who, message='Fix it': f'tree 1234\nauthor {who} 1766700000 +0300\ncommitter {who} 1766700000 +0300\n\n{message}\n'.encode()
+    public = 'TestaK <1234+TestaK@users.noreply.github.com>'
+    assert b'Testa' not in gate.unsigned(commit(public))
+    for who in ('TestaK <testak@example.com>', 'Testa Klein <1234+TestaK@users.noreply.github.com>', 'Other <1234+TestaK@users.noreply.github.com>', 'TestaK <1234+Other@users.noreply.github.com>'):
+        assert gate.unsigned(commit(who)) == commit(who), who
+    for message in ('Made for TestaK', f'Fix it\n\nauthor {public} 1766700000 +0300'):
+        assert b'TestaK' in gate.unsigned(commit(public, message)), message

@@ -5,13 +5,14 @@
 The list is a private file itself, so it has to stay outside the repository. Lines with # in front are notes. Upper and lower case count as
 the same. The names of whoever plays on this PC, and of all their characters, count by themselves: they are read from player/. And no file of a
 player folder may ever have been in the repository, whatever stands in it. Exit code 0 means clean. What is found is shown with its place,
-never with the text around it.
+never with the text around it. The one thing passed over is a public GitHub name in the author lines of a commit, see unsigned().
 """
 import os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIVATE = re.compile(r'(^|/)(player|data|\.venv|characters|imports)/|(^|/)(settings|build)\.toml$|(^|/)(plan|hunt|stash|poe_api_response|last_import)\.json$|(^|/)(?<!templates/)(HANDOFF|LEARNED|NOW)\.md$|\d{4}-\d\d-\d\d_\d{4,6}\.json$')
 BINARY = re.compile(r'\.(mp3|webp|png)$', re.I)
+SIGNED = re.compile(rb'^(author|committer) ([\w-]+) <\d+\+\2@users\.noreply\.github\.com>(?= \d+ [+-]\d{4}$)', re.M)
 
 
 def people():
@@ -35,6 +36,13 @@ def objects():
         at += int(size) + 1
 
 
+def unsigned(body):
+    """A commit without the GitHub name of who made it: that is public on every commit, and a character may be called the same. Only the author lines, and
+    only when name and address are both that GitHub name. A real name or a real address stays in, and so does all of the message."""
+    head, gap, message = body.partition(b'\n\n')
+    return SIGNED.sub(rb'\1', head) + gap + message
+
+
 def main():
     words_file = os.path.abspath(sys.argv[1])
     if os.path.commonpath([words_file, ROOT]) == ROOT if os.path.splitdrive(words_file)[0].lower() == os.path.splitdrive(ROOT)[0].lower() else False: sys.exit('The list of words must not be inside the repository.')
@@ -54,6 +62,7 @@ def main():
     for kind, name, body in objects():
         n += 1
         if kind == 'tree': continue  # names of files come with the files
+        if kind == 'commit': body = unsigned(body)
         if kind == 'blob' and BINARY.search(name): look(f'{kind} {name}', name)
         else: look(f'{kind} {name}', name + '\n' + body.decode('utf-8', 'replace'))
     for x in dict.fromkeys(found): print(x)
