@@ -81,6 +81,16 @@ def test_always_on_skill_utility_supports_and_spirit_short(data, tmp_path, monke
     assert '20 Spirit short' in short_one and 'GEM TEXT (not measured):' in short_one, short_one
 
 
+def test_a_support_costs_its_spirit_even_when_little_is_left(data, tmp_path, monkeypatch):
+    """Path of Building stops counting at what the character has, so with 4 Spirit left Clarity II seemed to cost 4 and not 20."""
+    skills = [characters.gem('Lightning Arrow', 0, 11, (), 3), characters.gem('Wind Dancer', 1, 17, (), 2, spirit=30)]
+    h = _hero(tmp_path, monkeypatch, 'ranger', skills, extra_amulet=['+40 to Strength', '+40 to Intelligence'])
+    left = card.totals.spirit(h.c, h.cls)['spare'] - 4; h = _hero(tmp_path / 'full', monkeypatch, 'ranger', [skills[0], characters.gem('Wind Dancer', 1, 17, (), 2, spirit=30)], extra_amulet=['+40 to Strength', '+40 to Intelligence', f'-{left} to Spirit'])
+    assert left > 0 and card.totals.spirit(h.c, h.cls)['spare'] == 4
+    cost = {x['name']: x['spirit'] for x in card.ranked(h, 'Wind Dancer')['new']}
+    assert cost['Clarity I'] == 10 and cost['Clarity II'] == 20, cost
+
+
 def test_rule_files_match_and_list_new_commands():
     from conftest import ROOT
     texts = [open(os.path.join(ROOT, f), encoding='utf-8').read() for f in ('AGENTS.md', 'CLAUDE.md', 'GEMINI.md')]

@@ -47,18 +47,21 @@ local function put(x)
 	return function() list[k] = was end
 end
 
+-- All that the skills reserve. "SpiritReserved" stops at what the character has, so with 4 left every support seemed to cost 4.
+local function reserves(o) return (o.Spirit or 0) - (o.SpiritUnreserved or o.Spirit or 0) end
+
 -- The numbers of the character as it is, for a skill and a set of switches.
 local bases = {}
 local function base(skill, on)
 	local key = skill .. "|" .. table.concat(on or {}, ",")
-	if not bases[key] then local undo = switches(on) local a, b, o = H.count(first(skill)) local all, dot = split(o) bases[key] = { a, b, H.facts(o), dot, o.SpiritReserved or 0 } undo() end
+	if not bases[key] then local undo = switches(on) local a, b, o = H.count(first(skill)) local all, dot = split(o) bases[key] = { a, b, H.facts(o), dot, reserves(o) } undo() end
 	return bases[key]
 end
 -- What came out, against that: damage, survival, then the part that hits and the part over time, both in percent of the damage of today.
 local function told(was, o)
 	local all, dot = split(o) local r = H.apart(was[3], o)
 	r.gain = H.against(all, H.lasts(o), was[1], was[2]) r.gain[3] = was[1] > 0 and ((all - dot) - (was[1] - was[4])) / was[1] or 0 r.gain[4] = was[1] > 0 and (dot - was[4]) / was[1] or 0
-	r.dot, r.spirit = dot, (o.SpiritReserved or 0) - was[5]
+	r.dot, r.spirit = dot, reserves(o) - was[5]
 	return r
 end
 
@@ -375,7 +378,7 @@ function T.gem(name, y)
 	local is_spirit = ((lv_now.spiritReservationFlat or 0) > 0 or (lv_now.spiritReservationPercent or 0) > 0 or (lv_target.spiritReservationFlat or 0) > 0 or (lv_target.spiritReservationPercent or 0) > 0) and true or false
 	local is_buff = is_spirit and (gd.gemType == "Buff" or (ge.skillTypes and ge.skillTypes[SkillType.Buff] and ge.skillTypes[SkillType.Persistent])) and true or false
 	local was_dps, was_ehp, was_o = H.count(H.first)
-	local was_facts, was_spirit = H.facts(was_o), was_o.SpiritReserved or 0
+	local was_facts, was_spirit = H.facts(was_o), reserves(was_o)
 	local own_was = 0
 	if not H.same(i, H.first) then local ok, d = pcall(H.count, i) own_was = ok and d or 0 end
 	local ok, res = pcall(function()
@@ -383,7 +386,7 @@ function T.gem(name, y)
 		local after_dps, after_ehp, after_o = H.count(H.first)
 		local seen = H.apart(was_facts, after_o)
 		seen.gain = H.against(after_dps, after_ehp, was_dps, was_ehp)
-		local spirit_delta = (after_o.SpiritReserved or 0) - was_spirit
+		local spirit_delta = reserves(after_o) - was_spirit
 		local own_after = after_dps
 		if not H.same(i, H.first) then local fine, d = pcall(H.count, i) own_after = fine and d or 0 end
 		return { main_seen = seen, spirit_delta = spirit_delta, own_was = H.same(i, H.first) and was_dps or own_was, own_after = own_after,
