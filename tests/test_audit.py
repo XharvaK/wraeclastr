@@ -41,3 +41,19 @@ def test_hunt_still_there_handles_missing_listing(monkeypatch):
     monkeypatch.setattr(hunt, 'fetch', lambda ids, q: [{'id': 'a', 'listing': None}, {'id': 'b'}])
     cards = [{'id': 'a', 'query': 'q1', 'amount': 5, 'currency': 'exalted'}, {'id': 'b', 'query': 'q1', 'amount': 5, 'currency': 'exalted'}]
     assert hunt.still_there(cards) == {'a': False, 'b': False}
+
+
+def test_hunt_exact_link_handles_mod_without_description(monkeypatch):
+    monkeypatch.setattr(hunt, 'search', lambda body: {'id': 'abc', 'result': ['id1'], 'total': 1})
+    monkeypatch.setattr(hunt, 'page', lambda: 'https://example.test/')
+    r = {
+        'id': 'id1',
+        'item': {
+            'baseType': 'Leather Belt',
+            'rarity': 'Rare',
+            'explicitMods': [{'hash': 'explicit.stat_12345'}],
+        },
+        'listing': {'price': {'amount': 5, 'currency': 'exalted'}},
+    }
+    link, total = hunt.exact_link(r)
+    assert link == 'https://example.test/abc' and total == 1

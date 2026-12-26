@@ -311,7 +311,7 @@ def exact_link(r):
     for k in ('explicitMods', 'fracturedMods', 'craftedMods', 'desecratedMods', 'implicitMods'):
         for m in it.get(k) or []:
             if not isinstance(m, dict) or not m.get('hash'): continue
-            text = character.clean(m['description']); nums = [float(x) for x in re.findall(r'-?\d+(?:\.\d+)?', text)]
+            text = character.clean(m.get('description') or ''); nums = [float(x) for x in re.findall(r'-?\d+(?:\.\d+)?', text)]
             # The market stores "adds 7 to 9" as the average, "35% reduced" as -35 and rounds 8.76, so those only have to be there.
             pins.append({'id': m['hash'].replace('stat.', '', 1), **({'value': {'min': nums[0], 'max': nums[0]}} if len(nums) == 1 and nums[0] == int(nums[0]) and ' reduced ' not in text else {})})
     d = search({'query': q, 'sort': {'price': 'asc'}})
