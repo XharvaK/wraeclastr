@@ -177,7 +177,8 @@ def about(name, folder):
     import character
     saved = [os.path.join(folder, 'auto', 'last_import.json')] + sorted((os.path.join(folder, 'imports', f) for f in (os.listdir(os.path.join(folder, 'imports')) if os.path.isdir(os.path.join(folder, 'imports')) else ())), key=os.path.getmtime, reverse=True)
     for p in saved:
-        c = core.read_json(p, {}).get('character')
+        data = core.read_json(p, {})
+        c = data.get('character') if isinstance(data, dict) else None
         if isinstance(c, dict) and c.get('name') == name: return f"{name}, level {c.get('level')} {character.ascendancy_of(c) or character.class_of(c)}, {c.get('league')}, last import {core.local(os.path.getmtime(p)):%b %d %H:%M}"
     return f'{name}, no import yet'
 
