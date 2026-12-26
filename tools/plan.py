@@ -140,12 +140,6 @@ def main(argv=None):
     ap.add_argument('what', nargs='?', choices=('say', 'focus', 'steps', 'next', 'goal', 'done', 'mute', 'unmute', 'reject', 'unreject', 'opener', 'unopener', 'full', 'unfull', 'act', 'budget')); ap.add_argument('words', nargs='*'); ap.add_argument('--first', action='store_true'); ap.add_argument('--only', action='store_true')
     a = ap.parse_args(argv)
     if not core.ready(): raise SystemExit(core.not_ready())
-    try:
-        with open(core.PLAN, encoding='utf-8-sig') as f: plan = json.load(f)
-        if not isinstance(plan, dict): raise ValueError('it must be one { } object')
-    except FileNotFoundError: plan = {}
-    except ValueError as e: raise SystemExit(f'{core.shown(core.PLAN)} cannot be read, and I do not write over it: {e}')
-    if not a.what: return print(show(plan))
     if a.what in ('reject', 'unreject'):
         if not a.words: raise SystemExit(f'What? {core.CMD} plan --help shows how.')
         return print(reject(' '.join(a.words).strip(), a.what == 'unreject'))
@@ -155,13 +149,20 @@ def main(argv=None):
     if a.what in ('full', 'unfull'):
         if not a.words: raise SystemExit(f'What? {core.CMD} plan --help shows how.')
         return print(full(' '.join(a.words).strip(), a.what == 'unfull'))
-    new, said = change(plan, a.what, a.words, a.first, a.only)
-    if a.what in ('focus', 'steps') and a.words:
-        import contextlib, now
-        with contextlib.suppress(OSError): os.remove(now.STEPS)
-        closed = [k for k in core.read_json(now.CLOSED, []) if not str(k).startswith(('steps:', 'focus:'))]
-        core.write_json(now.CLOSED, closed)
-    core.write_json(core.PLAN, new, indent=1); print(said)
+    with core.only_one('plan', wait=15, folder=os.path.dirname(os.fspath(core.PLAN)) or None):
+        try:
+            with open(core.PLAN, encoding='utf-8-sig') as f: plan = json.load(f)
+            if not isinstance(plan, dict): raise ValueError('it must be one { } object')
+        except FileNotFoundError: plan = {}
+        except ValueError as e: raise SystemExit(f'{core.shown(core.PLAN)} cannot be read, and I do not write over it: {e}')
+        if not a.what: return print(show(plan))
+        new, said = change(plan, a.what, a.words, a.first, a.only)
+        if a.what in ('focus', 'steps') and a.words:
+            import contextlib, now
+            with contextlib.suppress(OSError): os.remove(now.STEPS)
+            closed = [k for k in core.read_json(now.CLOSED, []) if not str(k).startswith(('steps:', 'focus:'))]
+            core.write_json(now.CLOSED, closed)
+        core.write_json(core.PLAN, new, indent=1); print(said)
 
 
 if __name__ == '__main__': main()

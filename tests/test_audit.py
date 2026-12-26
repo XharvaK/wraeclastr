@@ -175,3 +175,29 @@ def test_self_update_rejects_symlink_zip_member():
     with zipfile.ZipFile(buf) as z:
         with pytest.raises(ValueError, match='symlink'):
             self_update._safe_zip_members(z)
+
+
+def test_plan_main_serializes_concurrent_updates(tmp_path, monkeypatch):
+    plan_file = tmp_path / 'plan.json'
+    core.write_json(str(plan_file), {})
+    monkeypatch.setattr(core, 'PLAN', str(plan_file))
+    monkeypatch.setattr(core, 'ready', lambda: True)
+    real_change = plan.change
+    entered = threading.Event()
+    gate = threading.Event()
+    def slow_change(data, what, words, first=False, only=False):
+        if what == 'say':
+            entered.set()
+            gate.wait(0.25)
+        return real_change(data, what, words, first, only)
+    monkeypatch.setattr(plan, 'change', slow_change)
+    t1 = threading.Thread(target=plan.main, args=(['say', 'hello'],))
+    t2 = threading.Thread(target=plan.main, args=(['goal', 'win'],))
+    t1.start()
+    assert entered.wait(2)
+    t2.start()
+    t2.join(timeout=2)
+    gate.set()
+    t1.join(timeout=2)
+    saved = core.read_json(str(plan_file), {})
+    assert saved.get('say') == 'hello' and saved.get('goals') == ['win']
