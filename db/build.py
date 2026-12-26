@@ -156,29 +156,29 @@ CREATE TABLE areas(code TEXT PRIMARY KEY, name TEXT, act INT, level INT, map INT
 
 def build(say=print):
     if not os.path.exists(core.pob_file('Launch.lua')): raise SystemExit(f"There is no Path of Building in {core.pob_folder() or 'the settings'}. {core.CMD} setup finds it.")
-    lua, (nodes, classes) = Lua(), tree()
-    rows, fits = gems(lua)
-    new = core.DB + '.new'
     os.makedirs(core.DATA, exist_ok=True)
-    if os.path.exists(new): os.remove(new)
-    db = sqlite3.connect(new); j = lambda x: json.dumps(x, ensure_ascii=False) if x else None
-    db.executescript(SHAPE)
-    db.executemany('INSERT INTO about VALUES (?, ?)', [('version', str(VERSION)), ('pob', core.pob_version()), ('tree', core.tree_version())])
-    db.executemany('INSERT INTO classes VALUES (?, ?, ?, ?, ?)', [(c['name'], c['str'], c['dex'], c['int'], json.dumps(c['ascendancies'])) for c in classes])
-    db.executemany(f"INSERT INTO nodes VALUES ({', '.join('?' * 17)})", [(i, n['name'], json.dumps(n['stats'], ensure_ascii=False), n['notable'], n['keystone'], n['mastery'], n['socket'], n['attribute'], n['quest'], n['ascendancy'], n['ascendancy_id'],
-                                                                        j(n['start']), j(n['lock']), *(n['spot'] or (None, None)), j(n['other']), j(n['choice'])) for i, n in nodes.items()])
-    links = {tuple(sorted((a, b))) for a, n in nodes.items() for b in n['links'] if b in nodes and a != b}
-    db.executemany('INSERT INTO edges VALUES (?, ?)', sorted(links))
-    db.executemany(f"INSERT INTO gems VALUES ({', '.join('?' * 15)})", rows)
-    db.executemany('INSERT INTO support_compat VALUES (?, ?)', [(k, s) for k, v in sorted(fits.items()) for s in sorted(v)])
-    db.executemany('INSERT INTO bases VALUES (?, ?, ?, ?, ?, ?)', bases(lua))
-    db.executemany('INSERT INTO uniques VALUES (?, ?, ?)', uniques())
-    db.executemany('INSERT INTO areas VALUES (?, ?, ?, ?, ?)', areas(lua))
-    db.executescript('CREATE INDEX ix_edges ON edges(a); CREATE INDEX ix_gems ON gems(name); CREATE INDEX ix_compat ON support_compat(skill); CREATE INDEX ix_bases ON bases(type);')
-    db.commit()
-    count = {t: db.execute(f'SELECT count(*) FROM {t}').fetchone()[0] for t in ('nodes', 'edges', 'gems', 'support_compat', 'bases', 'uniques', 'areas')}
-    db.close()
-    os.replace(new, core.DB); core.made_new()
+    with core.only_one('reference_db', wait=120, folder=core.DATA):
+        lua, (nodes, classes) = Lua(), tree()
+        rows, fits = gems(lua)
+        new = core.temp_path(core.DB, '.new')
+        db = sqlite3.connect(new); j = lambda x: json.dumps(x, ensure_ascii=False) if x else None
+        db.executescript(SHAPE)
+        db.executemany('INSERT INTO about VALUES (?, ?)', [('version', str(VERSION)), ('pob', core.pob_version()), ('tree', core.tree_version())])
+        db.executemany('INSERT INTO classes VALUES (?, ?, ?, ?, ?)', [(c['name'], c['str'], c['dex'], c['int'], json.dumps(c['ascendancies'])) for c in classes])
+        db.executemany(f"INSERT INTO nodes VALUES ({', '.join('?' * 17)})", [(i, n['name'], json.dumps(n['stats'], ensure_ascii=False), n['notable'], n['keystone'], n['mastery'], n['socket'], n['attribute'], n['quest'], n['ascendancy'], n['ascendancy_id'],
+                                                                            j(n['start']), j(n['lock']), *(n['spot'] or (None, None)), j(n['other']), j(n['choice'])) for i, n in nodes.items()])
+        links = {tuple(sorted((a, b))) for a, n in nodes.items() for b in n['links'] if b in nodes and a != b}
+        db.executemany('INSERT INTO edges VALUES (?, ?)', sorted(links))
+        db.executemany(f"INSERT INTO gems VALUES ({', '.join('?' * 15)})", rows)
+        db.executemany('INSERT INTO support_compat VALUES (?, ?)', [(k, s) for k, v in sorted(fits.items()) for s in sorted(v)])
+        db.executemany('INSERT INTO bases VALUES (?, ?, ?, ?, ?, ?)', bases(lua))
+        db.executemany('INSERT INTO uniques VALUES (?, ?, ?)', uniques())
+        db.executemany('INSERT INTO areas VALUES (?, ?, ?, ?, ?)', areas(lua))
+        db.executescript('CREATE INDEX ix_edges ON edges(a); CREATE INDEX ix_gems ON gems(name); CREATE INDEX ix_compat ON support_compat(skill); CREATE INDEX ix_bases ON bases(type);')
+        db.commit()
+        count = {t: db.execute(f'SELECT count(*) FROM {t}').fetchone()[0] for t in ('nodes', 'edges', 'gems', 'support_compat', 'bases', 'uniques', 'areas')}
+        db.close()
+        core.replace(new, core.DB); core.made_new()
     say('Reference database: ' + ', '.join(f"{n} {t.replace('support_compat', 'fits of supports').replace('edges', 'connections').replace('nodes', 'passives')}" for t, n in count.items()) + '.')
     return count
 

@@ -81,8 +81,9 @@ def percent(v): return [round(100 * x, 2) for x in v]
 
 def measure(source, act, tests, skills=None, ahead=None):
     """Many tests, two engines at once when there are enough: about half the wait. The whole answer, gains and trouble put together."""
-    parts = [tests[0::2], tests[1::2]] if len(tests) * (4 if any(t[3:] for t in tests if t[1] == 'wear') else 1) > 30 else [tests]
-    with ThreadPoolExecutor(2) as pool: done = list(pool.map(lambda t: run(source, act, t, skills, ahead), parts))
+    jobs = max(1, min(2, int(os.environ.get('WRAECLASTR_ENGINES') or 2)))
+    parts = [tests[0::2], tests[1::2]] if jobs > 1 and len(tests) * (4 if any(t[3:] for t in tests if t[1] == 'wear') else 1) > 30 else [tests]
+    with ThreadPoolExecutor(jobs) as pool: done = list(pool.map(lambda t: run(source, act, t, skills, ahead), parts))
     return dict(done[0], gains={k: v for d in done for k, v in d['gains'].items()}, **{x: {k: v for d in done for k, v in d[x].items()} for x in ('trouble', 'left', 'seen')})
 
 

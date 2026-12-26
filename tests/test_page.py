@@ -1,6 +1,6 @@
 """How the page looks to somebody who plays: is everything in the Defences panel there, and does nothing run out of it? A browser without a window
 draws the views of two made-up characters at once and measures them. The size is that of a TV with 1920x1080 at a scale of 150%."""
-import json, os, re, subprocess, sys, threading, time
+import json, os, re, shutil, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -73,8 +73,10 @@ def seen(reports, tmp_path_factory):
     if not browser: (pytest.fail if os.environ.get('CI') else pytest.skip)('no Edge, Chrome or Chromium here')
 
     def state(kind):
+        copy_dir = tmp_path_factory.mktemp('page-' + kind) / 'player'
+        shutil.copytree(reports[kind]['folder'], copy_dir)
         code = f"import sys, json; sys.path[:0] = [{os.path.join(ROOT, 'tools')!r}, {os.path.join(ROOT, 'db')!r}]; import now; print(json.dumps(now.refresh()))"
-        r = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, encoding='utf-8', env=dict(os.environ, WRAECLASTR_PLAYER=reports[kind]['folder'], PYTHONUTF8='1')); assert r.returncode == 0, r.stderr
+        r = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, encoding='utf-8', env=dict(os.environ, WRAECLASTR_PLAYER=str(copy_dir), PYTHONUTF8='1')); assert r.returncode == 0, r.stderr
         return json.loads(r.stdout)
     all_ = views(state('warrior'), state('witch'))
     with open(os.path.join(ROOT, 'display', 'index.html'), encoding='utf-8') as f: page = f.read().replace('</body>', MEASURE + '</body>')

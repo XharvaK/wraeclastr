@@ -253,3 +253,24 @@ def test_core_and_coaching_regressions(tmp_path, monkeypatch):
     monkeypatch.setattr(core, 'profile', lambda: p)
     _, _, extra = worth.score(dict(explicitMods=['+10% to Fire Resistance']), {'+#% to Fire Resistance': [0, 0.5]})
     assert extra == 20.0 and worth.comfort(dict(explicitMods=['+10% to Fire Resistance'])) == 20.0
+
+
+def test_parallel_sheet_and_folder_locks(tmp_path, monkeypatch):
+    """Two threads calling tree_art.sheet() on the same output name must not collide on a shared .tmp file."""
+    from concurrent.futures import ThreadPoolExecutor
+    from PIL import Image
+    import tree_art
+    monkeypatch.setattr(tree_art, 'TO', str(tmp_path))
+    pics = [Image.new('RGBA', (16, 16), (k * 20, 40, 80, 255)) for k in range(4)]
+    with ThreadPoolExecutor(4) as pool:
+        res = list(pool.map(lambda _: tree_art.sheet(pics, 16, 'icons.webp', 80), range(8)))
+    assert all(r == dict(cell=16, cols=2) for r in res) and (tmp_path / 'icons.webp').exists()
+    assert not list(tmp_path.glob('*.tmp'))
+    # core.only_one with a custom folder isolates locks from core.AUTO
+    lock_dir = tmp_path / 'locks'
+    with core.only_one('shared', wait=5, folder=lock_dir):
+        assert (lock_dir / 'shared.lock').exists()
+        assert core.grab(str(lock_dir / 'shared.lock')) is None
+    held = core.grab(str(lock_dir / 'shared.lock'))
+    assert held is not None
+    held.close()

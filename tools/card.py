@@ -205,6 +205,7 @@ def ranked(h, skill, again=False, engines=2):
     """Every support that fits that skill, counted in its free socket or in the place of its weakest one: dict(now=[...], new=[...], free).
     more: the best of them once again, in a socket that is not there yet, orb: what makes that socket."""
     g = skills_of(h)[skill]; sockets = len(g.get('gemSockets') or []); free = sockets > len(g.get('socketedItems') or []); orb, lv = ORBS.get(sockets, ('', 0)); orb = '' if free or lv > (h.c.get('level') or 1) + 5 else orb
+    engines = max(1, min(engines, int(os.environ.get('WRAECLASTR_ENGINES') or engines)))
     def make():
         from concurrent.futures import ThreadPoolExecutor
         with open(os.path.join(HERE, 'synergy.lua'), encoding='utf-8') as f: lua = f.read()

@@ -1,5 +1,5 @@
 """One stat line at a time: what it does for a character, that it does nothing, or that nobody can tell. The characters are made up."""
-import json, os
+import json, os, threading
 
 import pytest
 
@@ -10,7 +10,7 @@ def said(kind, *lines):
     """{line: (verdict, reason, text)} by Path of Building, for a made-up character."""
     import characters, core, engine
     from conftest import DATA
-    folder = os.path.join(DATA, 'facts'); os.makedirs(folder, exist_ok=True); source = os.path.join(folder, f'{kind}-{os.getpid()}.json')
+    folder = os.path.join(DATA, 'facts'); os.makedirs(folder, exist_ok=True); source = os.path.join(folder, f'{kind}-{os.getpid()}-{threading.get_ident()}.json')
     with open(source, 'w', encoding='utf-8') as f: json.dump(characters.made(kind), f)
     try: r = engine.run(source, core.ENDGAME, [['line:' + x, 'stat', x] for x in lines])
     finally: os.remove(source)

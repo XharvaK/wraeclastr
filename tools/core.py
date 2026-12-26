@@ -86,16 +86,26 @@ def stamp(path):
 def made_new(): _stamps.clear()  # whoever writes one of those files says so
 
 
-def write_text(path, text):
-    """All or nothing, so that a reader never sees half a file."""
-    if parent := os.path.dirname(path): os.makedirs(parent, exist_ok=True)
-    tmp = f'{path}.{os.getpid()}.{threading.get_ident()}.{time.monotonic_ns()}.tmp'
-    with open(tmp, 'w', encoding='utf-8', newline='\n') as f: f.write(text)
+def temp_path(path, suffix='.tmp'):
+    """A temporary file name next to path that no other thread or process will pick."""
+    return f'{path}.{os.getpid()}.{threading.get_ident()}.{time.monotonic_ns()}{suffix}'
+
+
+def replace(tmp, path):
+    """Replace path with tmp, retrying briefly while Windows holds a reader open."""
     for i in range(12):
         try: return os.replace(tmp, path)
         except PermissionError:  # Windows: somebody is reading it this very moment
             if i == 11: os.remove(tmp); raise
             time.sleep(0.03 * (i + 1))
+
+
+def write_text(path, text):
+    """All or nothing, so that a reader never sees half a file."""
+    if parent := os.path.dirname(path): os.makedirs(parent, exist_ok=True)
+    tmp = temp_path(path)
+    with open(tmp, 'w', encoding='utf-8', newline='\n') as f: f.write(text)
+    return replace(tmp, path)
 
 
 def write_json(path, value, **how): write_text(path, json.dumps(value, ensure_ascii=False, **how))
@@ -113,10 +123,11 @@ def grab(path):
 
 
 @contextlib.contextmanager
-def only_one(what, wait=100):
+def only_one(what, wait=100, folder=None):
     """The page and a coach may want the same slow thing at once: the second waits, and then finds it done. After that time it goes ahead anyway."""
-    end = time.time() + wait; os.makedirs(AUTO, exist_ok=True)
-    while not (held := grab(os.path.join(AUTO, what + '.lock'))) and time.time() < end: time.sleep(.3)
+    where = os.fspath(folder) if folder else AUTO
+    end = time.time() + wait; os.makedirs(where, exist_ok=True)
+    while not (held := grab(os.path.join(where, what + '.lock'))) and time.time() < end: time.sleep(.3)
     try: yield
     finally:
         if held: held.close()

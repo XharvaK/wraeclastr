@@ -61,13 +61,19 @@ class Art:
         return im.crop((x, y, x + w, y + h))
 
 
+def _save_webp(im, out_path, quality):
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    tmp = core.temp_path(out_path)
+    im.save(tmp, format='WEBP', quality=quality, method=4)
+    core.replace(tmp, out_path)
+
+
 def sheet(pictures, cell, name, quality):
     from PIL import Image
     cols = math.ceil(math.sqrt(len(pictures)))
     out = Image.new('RGBA', (cols * cell, math.ceil(len(pictures) / cols) * cell))
     for k, im in enumerate(pictures): out.paste(im.resize((cell, cell), Image.LANCZOS), (k % cols * cell, k // cols * cell))
-    out_path = os.path.join(TO, name); tmp = out_path + '.tmp'
-    out.save(tmp, format='WEBP', quality=quality, method=4); os.replace(tmp, out_path)
+    _save_webp(out, os.path.join(TO, name), quality)
     return dict(cell=cell, cols=cols)
 
 
@@ -84,7 +90,7 @@ def hero(coords):
     side, down = Image.new('L', (w, 1)), Image.new('L', (1, h))
     side.putdata([round(255 * ease((x / w - .02) / .5)) for x in range(w)]); down.putdata([round(255 * ease((1 - y / h) / .45)) for y in range(h)])
     im.putalpha(ImageChops.multiply(im.getchannel('A'), ImageChops.multiply(side.resize((w, h)), down.resize((w, h)))))
-    tmp = path + '.tmp'; im.save(tmp, format='WEBP', quality=88, method=4); os.replace(tmp, path)
+    _save_webp(im, path, 88)
 
 
 def medals(skills):
@@ -100,8 +106,7 @@ def medals(skills):
             hue, more = TINT[name]; _, s, v = im.convert('HSV').split()
             im = Image.merge('HSV', (Image.new('L', im.size, hue), s.point(lambda x: min(round(x * more), 255)), v)).convert('RGB')
         out.paste(im, (128 * k, 0), mask)
-    out_path = os.path.join(TO, 'medals.webp'); tmp = out_path + '.tmp'
-    out.save(tmp, format='WEBP', quality=92, method=4); os.replace(tmp, out_path)
+    _save_webp(out, os.path.join(TO, 'medals.webp'), 92)
 
 
 def curve(a, b, n, m, orbit, c, groups):
@@ -127,8 +132,14 @@ def make(say=print):
     if not os.path.exists(source('tree.json')): raise SystemExit(f"Path of Building has no tree of 1.0 or later in {core.pob_folder() or 'the settings'}. Is it up to date?")
     with open(source('tree.json'), encoding='utf-8') as f: t = json.load(f)
     CLASS = core.profile()['character']['class']
-    c, groups, every = t['constants'], t['groups'], t['nodes']
     os.makedirs(TO, exist_ok=True)
+    with core.only_one('tree_art', wait=120, folder=TO):
+        _make(t, CLASS, say)
+
+
+def _make(t, CLASS, say):
+    from PIL import Image, ImageChops, ImageDraw
+    c, groups, every = t['constants'], t['groups'], t['nodes']
     keep, spot = {}, {}
     for k, n in every.items():
         if n.get('group') is None or any(n.get(x) for x in ('ascendancyName', 'classesStart', 'isOnlyImage', 'unlockConstraint', 'isQuestReward', 'isMultipleChoiceOption')): continue

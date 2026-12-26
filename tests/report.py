@@ -78,6 +78,7 @@ with part('aim'):
     a = weapons.weigh(source, ahead, slots.worn_in(c, 'weapon'), 'Weapon', gear.category('weapon', c), c['level'])
     out['aim'] = a and dict({k: v for k, v in a.items() if k != 'need'}, ways=weapons.corners(a))
 with part('hunt'):
+    prices.FILE = os.path.join(where, 'prices.json')
     core.write_json(prices.FILE, dict(at=9e12, league=prices.league(), divine=250, stack={}, uniques=[], missing=[]))
     told = lambda f, s: dict(cards=f['cards'], note=f['note'], asked=f['asked'], broke=f['broke'], want=f['spec']['want'], calls=s.calls)
     hunt.call = s = ring_market(); out['hunt'] = told(hunt.hunt(dict(slot='ring')), s)
@@ -89,5 +90,5 @@ with part('tree'): out['tree'] = said(tree_scan, '--points', '4')
 with part('lines'): out['lines'] = said(tree_scan, '--lines', *[n.strip() for n in __import__('re').findall(r'^- ([^,\n]+), \d point', out['tree'], 8)[:2]])
 with part('share'): out['share'] = share.code(source, act)[0]
 out['times'] = times
-with open(dest, 'w', encoding='utf-8') as f: json.dump(out, f, ensure_ascii=False, default=str)
+core.write_text(dest, json.dumps(out, ensure_ascii=False, default=str))
 print(kind, times)

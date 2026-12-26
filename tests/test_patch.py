@@ -1,5 +1,5 @@
 """Patch day, offline: how a patch is noticed, what made-up notes mean for made-up characters, the new Path of Building, and one brief, never two."""
-import hashlib, json, os, threading, time, types, zipfile
+import copy, hashlib, json, os, threading, time, types, zipfile
 
 import pytest
 
@@ -49,7 +49,7 @@ def pc(tmp_path, monkeypatch, data):
     log = tmp_path / 'Client.txt'; log.write_text('', encoding='utf-8')
     monkeypatch.setenv('WRAECLASTR_STEAM', str(tmp_path / 'steam')); monkeypatch.setenv('WRAECLASTR_POB', str(pob)); monkeypatch.setenv('POE2_LOG', str(log))
     (base / 'settings.toml').write_text('[you]\nname = "Sam"\nplaying = "Testa"\n[pob]\nsync = "manual"\n[display]\nmode = "none"\n', encoding='utf-8')
-    for who, cls in ((characters.sorceress(), 'Sorceress'), (characters.warrior(), 'Warrior')):
+    for who, cls in ((copy.deepcopy(characters.made('sorceress')), 'Sorceress'), (copy.deepcopy(characters.made('warrior')), 'Warrior')):
         name = who['character']['name']; folder = base / 'characters' / name; (folder / 'auto').mkdir(parents=True)
         (folder / 'build.toml').write_text(f'[character]\nname = "{name}"\nclass = "{cls}"\n', encoding='utf-8')
         (folder / 'auto/last_import.json').write_text(json.dumps(who), encoding='utf-8')
@@ -73,7 +73,7 @@ def pc(tmp_path, monkeypatch, data):
 def notes():
     """The made-up notes. The warrior's first notable stands in a list about a unique, and again as something of the Atlas."""
     import characters
-    c = characters.warrior()['character']; import reference
+    c = copy.deepcopy(characters.made('warrior'))['character']; import reference
     name = next(n for h, n, _ in character.passives(c, 'Warrior') if reference.nodes()[h]['notable'])
     return types.SimpleNamespace(text=NOTES.replace('NAME', name), name=name)
 

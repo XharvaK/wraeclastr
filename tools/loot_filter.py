@@ -73,8 +73,9 @@ def get(say=print):
                 if not again: raise
                 time.sleep(again)
         if b'NeverSink' not in raw[:2000] or b'Show' not in raw: raise ValueError(f'{file_of(k)} is not a filter')
-        with open(os.path.join(STORE, file_of(k) + '.new'), 'wb') as f: f.write(raw)
-        os.replace(os.path.join(STORE, file_of(k) + '.new'), os.path.join(STORE, file_of(k)))
+        dest = os.path.join(STORE, file_of(k)); tmp = core.temp_path(dest, '.new')
+        with open(tmp, 'wb') as f: f.write(raw)
+        core.replace(tmp, dest)
     say(f"NeverSink's filter {version_of(original(0))} is in data/filter.")
 
 
@@ -476,8 +477,9 @@ def target():
 
 def write(path, full):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + '.new', 'w', encoding='utf-8', newline='\r\n') as f: f.write(full)
-    os.replace(path + '.new', path)
+    tmp = core.temp_path(path, '.new')
+    with open(tmp, 'w', encoding='utf-8', newline='\r\n') as f: f.write(full)
+    core.replace(tmp, path)
 
 
 def check(s=None):

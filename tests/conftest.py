@@ -4,7 +4,7 @@
 
 Without WRAECLASTR_POB the tests that need the engine are skipped, unless CI is set: there they have to run.
 """
-import glob, hashlib, json, os, shutil, subprocess, sys, tempfile
+import glob, hashlib, json, os, shutil, subprocess, sys, tempfile, threading
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -42,9 +42,10 @@ def pob():
 @pytest.fixture(scope='session')
 def data(pob):
     """The database and the tables, made once for each version of Path of Building."""
-    import build, tables
-    if not build.current(): build.build(lambda *_: None)
-    if not tables.current(): tables.make(lambda *_: None)
+    import build, core, tables
+    with core.only_one('test_data', wait=180, folder=DATA):
+        if not build.current(): build.build(lambda *_: None)
+        if not tables.current(): tables.make(lambda *_: None)
     return DATA
 
 
@@ -65,14 +66,24 @@ def reports(data):
     It takes some minutes, so the answers are kept until a line of code changes. In CI they are always new.
     Suites that use this belong in one run of pytest: characters, lights and page."""
     from pathlib import Path
+    import core
     base = Path(DATA) / 'reports' / fingerprint(); base.mkdir(parents=True, exist_ok=True)
+    fresh_ci = bool(os.environ.get('CI'))
+    flags = core.HIDDEN | getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0)
 
     def run(kind):
         out = base / f'{kind}.json'
-        if out.exists() and not os.environ.get('CI'): return kind, json.loads(out.read_text(encoding='utf-8'))
-        shutil.rmtree(base / kind, ignore_errors=True)  # half of one, from a run that was stopped
-        r = subprocess.run([sys.executable, os.path.join(HERE, 'report.py'), kind, str(base / kind), str(out)], capture_output=True, text=True, encoding='utf-8', errors='replace', env=dict(os.environ, PYTHONUTF8='1'), timeout=600)
-        return kind, json.loads(out.read_text(encoding='utf-8')) if out.exists() else dict(failed=(r.stdout + r.stderr)[-3000:])
+        if out.exists() and not fresh_ci: return kind, json.loads(out.read_text(encoding='utf-8'))
+        with core.only_one(f'report_{kind}', wait=600, folder=base):
+            if out.exists() and not fresh_ci: return kind, json.loads(out.read_text(encoding='utf-8'))
+            shutil.rmtree(base / kind, ignore_errors=True)  # half of one, from a run that was stopped
+            tmp = base / f'{kind}.{os.getpid()}.{threading.get_ident()}.tmp'
+            r = subprocess.run([sys.executable, os.path.join(HERE, 'report.py'), kind, str(base / kind), str(tmp)], capture_output=True, text=True, encoding='utf-8', errors='replace',
+                               env=dict(os.environ, PYTHONUTF8='1'), timeout=600, creationflags=flags)
+            if tmp.exists():
+                core.replace(str(tmp), str(out))
+                return kind, json.loads(out.read_text(encoding='utf-8'))
+            return kind, dict(failed=(r.stdout + r.stderr)[-3000:])
     with ThreadPoolExecutor(int(os.environ.get('TEST_JOBS', 2))) as pool: got = dict(pool.map(run, KINDS))
     for kind, r in got.items(): assert 'failed' not in r, f"{kind}: {r['failed']}"; r['folder'] = str(base / kind)
     return got

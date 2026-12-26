@@ -234,3 +234,13 @@ The steps for the coach are under "Patch day" in the rules, and `coach.py patch`
 | A setting cannot be read | The message names file and line. A text in quotes is missing one most of the time |
 | A question was never asked, because setup went the quick way | `coach.py setup` asks everything, `coach.py setup display` only that part. Imports: `sync`, the market hunt: `market`, the loot filter: `filter`, the wiki: `wiki` |
 | Everything looks odd after moving the folder | Delete `.venv` and run setup again |
+
+## 11. Running tests
+
+Run all test files side by side (up to 4 at a time, at low priority):
+
+```
+python tests/run.py
+```
+
+Add `--cold` to rebuild cached character reports first, or `--jobs 2` to use fewer workers. Shared caches in `.pytest_cache/wraeclastr` use locks and unique temporary file names, so parallel runs reuse what is already built without clobbering each other.

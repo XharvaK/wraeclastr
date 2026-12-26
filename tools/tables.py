@@ -88,8 +88,10 @@ def make(say=print):
     used = {s for v in fits.values() for s in v}
     colour = {n: max((('Strength', s), ('Dexterity', d), ('Intelligence', i)), key=lambda x: x[1])[0] for n, s, d, i in reference.rows("SELECT name, req_str, req_dex, req_int FROM gems WHERE kind = 'support'") if s or d or i}
     mods = modifiers(lua); later = {k: sorted({s for t in m['tiers'] for s in t[3]}) for k, m in modifiers(lua, LATER).items()}
-    core.write_text(core.TABLES, json.dumps(dict(pob=core.pob_version(), shape=SHAPE, levels=levels, gems=gems, runes=runes, flasks={k: sorted(v) for k, v in flasks.items()}, supports={k: v for k, v in supports.items() if k in used}, fits=fits, colour=colour, mods=mods, later=later, sockets=sockets()), ensure_ascii=False, separators=(',', ':')))
-    core.made_new()
+    os.makedirs(core.DATA, exist_ok=True)
+    with core.only_one('tables', wait=120, folder=core.DATA):
+        core.write_text(core.TABLES, json.dumps(dict(pob=core.pob_version(), shape=SHAPE, levels=levels, gems=gems, runes=runes, flasks={k: sorted(v) for k, v in flasks.items()}, supports={k: v for k, v in supports.items() if k in used}, fits=fits, colour=colour, mods=mods, later=later, sockets=sockets()), ensure_ascii=False, separators=(',', ':')))
+        core.made_new()
     say(f'Tables: {len(gems)} gems, {len(runes)} rune families, {sum(map(len, flasks.values()))} flasks, {len(mods)} modifiers.')
 
 
