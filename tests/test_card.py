@@ -114,6 +114,22 @@ def test_an_item(cards):
     assert 'Type every line' in w['nothing said'] and 'has to be one of' in w['no such slot']
 
 
+def test_an_item_as_the_game_copies_it():
+    import card
+    assert card.typed(['--------', '{ Prefix Modifier "Duchess\'" (Tier: 3) }', '+52(51-53) to Spirit', '-28(-30--15)% to Fire Resistance', 'Adds 27(17-27) to 32(30-45) Physical Damage', '32% increased Physical Damage (rune)', 'Leeches 8.76(8-8.9)% of Physical Damage as Mana']) \
+        == ['+52 to Spirit', '-28% to Fire Resistance', 'Adds 27 to 32 Physical Damage', '32% increased Physical Damage', 'Leeches 8.76% of Physical Damage as Mana']
+
+
+def test_empty_sockets_take_the_runes_of_the_old_one():
+    import hunt
+    rune = lambda *names: [dict(typeLine=n, socket=k) for k, n in enumerate(names)]; holes = lambda n: [dict(group=k, type='rune') for k in range(n)]
+    old = dict(sockets=holes(2), socketedItems=rune('Glacial Rune', 'Glacial Rune'), runeMods=['+24% to Cold Resistance', 'Bonded: +20 to maximum Life'])
+    said = lambda it, worn=old: [m['description'] if isinstance(m, dict) else m for m in hunt.with_runes(it, worn).get('runeMods') or []]
+    assert said(dict(sockets=holes(2))) == ['+24% to Cold Resistance'] and said(dict(sockets=holes(1))) == ['+12% to Cold Resistance'] and said(dict(sockets=holes(3))) == ['+36% to Cold Resistance']
+    assert said(dict(sockets=[])) == [] and said(dict(sockets=holes(1), socketedItems=rune('Iron Rune'), runeMods=['x'])) == ['x'], 'no empty socket, nothing to put in'
+    assert said(dict(sockets=holes(2)), None) == [] and said(dict(sockets=holes(1)), dict(old, socketedItems=rune('Glacial Rune', 'Iron Rune'))) == [], 'nobody knows which of two it would be'
+
+
 def test_now(cards):
     said = cards['warrior']['now']
     assert row(said, 'VERDICT').startswith('Fix this first: Spirit is 30 over') and 'weakest side is lightning' in row(said, 'FACTS') and 'card support "Boneshatter"' in said

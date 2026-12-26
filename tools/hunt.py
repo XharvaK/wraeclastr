@@ -125,12 +125,24 @@ def fetch(ids, query):
 
 # ---------- what an item is worth to this character ----------
 
+def with_runes(it, worn):
+    """The item with the runes of the old one in its empty sockets. The engine counts damage and defences that way too (wear in engine.lua), and a
+    resistance that sits in a rune is not lost with the item: the player puts the same one into the new one."""
+    has = lambda x: [r for r in x.get('socketedItems') or [] if 'Rune' in str(r.get('typeLine'))]
+    mine, free = has(worn or {}), market.sockets(it) - len(it.get('socketedItems') or [])
+    if not mine or free <= 0: return it
+    lines, share = [x for kind, x in character.lines(worn) if kind == 'rune' and not x.startswith('Bonded')], 1
+    if len({r.get('typeLine') for r in mine}) == 1: share = free / len(mine)
+    elif free < len(mine): return it  # nobody knows which of them it would be
+    return dict(it, runeMods=[*(it.get('runeMods') or []), *(dict(description=re.sub(r'\d+(?:\.\d+)?', lambda m: f'{float(m[0]) * share:g}', x)) for x in lines)])
+
+
 def put_on(c, it, slot):
     """The character with this item on."""
     c = copy.deepcopy(c); it = dict(copy.deepcopy(it), inventoryId=slot)
     key = 'jewels' if slot == 'PassiveJewels' else 'equipment'; rest = c.get(key) or []
     worn = next((x for x in rest if x.get('inventoryId') == slot and (key != 'jewels' or x.get('x') == it.get('x'))), None)
-    c[key] = [x for x in rest if x is not worn] + [it]
+    c[key] = [x for x in rest if x is not worn] + [it if key == 'jewels' else with_runes(it, worn)]
     return c
 
 

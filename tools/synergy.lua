@@ -41,7 +41,7 @@ local function gem(gd, level) return { level = level or 1, quality = 0, count = 
 local function family(a, b) for _, x in ipairs(a.gemFamily or {}) do for _, y in ipairs(b.gemFamily or {}) do if x == y then return true end end end return false end
 -- { skill, out, in }: a support out, another in. Without "out" it goes into a free socket.
 local function put(x)
-	local list = groups[first(x[1])].gemList local k, was = #list + 1, nil
+	local list = first(x[1]).gemList local k, was = #list + 1, nil
 	if (x[2] or "") ~= "" then for n = 2, #list do if list[n].nameSpec == x[2] then k, was = n, list[n] end end if not was then error(x[1] .. " has no " .. x[2]) end end
 	if (x[3] or "") ~= "" then list[k] = gem(support(x[3]) or error("no support is called " .. x[3])) else list[k] = gem(was.gemData) list[k].enabled = false end
 	return function() list[k] = was end
@@ -69,7 +69,7 @@ local function change(s)
 	for _, x in ipairs(s.skills or {}) do
 		local gd for _, g in pairs(build.data.gems) do if g.name == x[1] and not g.grantedEffect.support then gd = g break end end
 		local group = { enabled = true, includeInFullDPS = false, gemList = { gem(gd or error("no skill is called " .. x[1]), x[2]) }, label = "", mainActiveSkill = 1, mainActiveSkillCalcs = 1 }
-		groups[#groups + 1] = group build.skillsTab:ProcessSocketGroup(group) undo[#undo + 1] = function() table.remove(groups) end
+		groups[#groups + 1] = group build.skillsTab:ProcessSocketGroup(group) undo[#undo + 1] = function() table.remove(groups, H.place(group)) end
 	end
 	if s.lines then local _, _, u = H.change.line(s.lines) undo[#undo + 1] = u end
 	return function() for k = #undo, 1, -1 do undo[k]() end end
@@ -110,9 +110,9 @@ end
 function T.what(name)
 	local i = first(name) local _, _, o = H.count(i) local e = env() local sk = e.player.mainSkill local minion = e.minion and e.minion.mainSkill
 	local all, dot = split(o) local worn = {}
-	for k = 2, #groups[i].gemList do worn[#worn + 1] = groups[i].gemList[k].nameSpec end
+	for k = 2, #i.gemList do worn[#worn + 1] = i.gemList[k].nameSpec end
 	return { types = names(sk.skillTypes, SkillType), minion_types = minion and names(minion.skillTypes, SkillType) or nil, average = sk.skillData.showAverage and true or false, weapon = (e.player.weaponData1 or {}).type, damage = all, dot = dot,
-		numbers = numbers(o), minion = o.Minion and numbers(o.Minion) or nil, supports = worn, level = groups[i].gemList[1].level }
+		numbers = numbers(o), minion = o.Minion and numbers(o.Minion) or nil, supports = worn, level = i.gemList[1].level }
 end
 
 -- 2. Does a stat line matter to this skill? The names Path of Building asks for while it counts are written down once, then every line is held against them.
@@ -221,7 +221,7 @@ local function blank(r)  -- nothing moved but the cost: Path of Building does no
 	return true
 end
 function T.supports(name, y)
-	local s = json.decode(y) local i, res = first(name), { now = {}, new = {} } local was, list = base(name, s.on), groups[i].gemList
+	local s = json.decode(y) local i, res = first(name), { now = {}, new = {} } local was, list = base(name, s.on), i.gemList
 	local back = switches(s.on) H.count(i)
 	local sk, mine, only, skip = env().player.mainSkill, {}, nil, {}
 	for _, n in ipairs(s.only or {}) do only = only or {} only[n] = true end
@@ -377,7 +377,7 @@ function T.gem(name, y)
 	local was_dps, was_ehp, was_o = H.count(H.first)
 	local was_facts, was_spirit = H.facts(was_o), was_o.SpiritReserved or 0
 	local own_was = 0
-	if i ~= H.first then local ok, d = pcall(H.count, i) own_was = ok and d or 0 end
+	if not H.same(i, H.first) then local ok, d = pcall(H.count, i) own_was = ok and d or 0 end
 	local ok, res = pcall(function()
 		g.level = target
 		local after_dps, after_ehp, after_o = H.count(H.first)
@@ -385,14 +385,14 @@ function T.gem(name, y)
 		seen.gain = H.against(after_dps, after_ehp, was_dps, was_ehp)
 		local spirit_delta = (after_o.SpiritReserved or 0) - was_spirit
 		local own_after = after_dps
-		if i ~= H.first then local fine, d = pcall(H.count, i) own_after = fine and d or 0 end
-		return { main_seen = seen, spirit_delta = spirit_delta, own_was = i == H.first and was_dps or own_was, own_after = own_after,
-			own_gain = (i == H.first and was_dps or own_was) > 0 and own_after / (i == H.first and was_dps or own_was) - 1 or 0 }
+		if not H.same(i, H.first) then local fine, d = pcall(H.count, i) own_after = fine and d or 0 end
+		return { main_seen = seen, spirit_delta = spirit_delta, own_was = H.same(i, H.first) and was_dps or own_was, own_after = own_after,
+			own_gain = (H.same(i, H.first) and was_dps or own_was) > 0 and own_after / (H.same(i, H.first) and was_dps or own_was) - 1 or 0 }
 	end)
 	g.level = now_lv
 	H.count(H.first)
 	if not ok then error(res, 0) end
-	local first_name = groups[H.first] and groups[H.first].gemList[1] and groups[H.first].gemList[1].nameSpec or ""
+	local first_name = H.first and H.first.gemList[1] and H.first.gemList[1].nameSpec or ""
 	return { skill = name, now_level = now_lv, target_level = target, corrupted = g.corrupted and true or false, is_spirit = is_spirit, is_buff = is_buff,
 		reqs = { gd.reqStr or 0, gd.reqDex or 0, gd.reqInt or 0 }, main_now = main_now, main_target = main_target, extra_now = extra_now, extra_target = extra_target,
 		main_seen = res.main_seen, own_was = res.own_was, own_after = res.own_after, own_gain = res.own_gain, spirit_delta = res.spirit_delta, first = first_name }

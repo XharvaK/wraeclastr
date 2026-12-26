@@ -20,7 +20,7 @@ import argparse, collections, difflib, hashlib, json, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import acts, character, core, engine, facts, gamelog, gear, imports, mechanics, now, pretend, prices, reference, slots, todo, totals, tree_scan, worth  # noqa: E402
+import acts, character, core, engine, facts, gamelog, gear, imports, market, mechanics, now, pretend, prices, reference, slots, todo, totals, tree_scan, worth  # noqa: E402
 
 FILE = core.Mine('auto', 'cards.json')
 REACH = 8       # points: further away than that nobody compares notables
@@ -613,8 +613,14 @@ def support(h, skill, name=None, again=False):
 
 # ---------- an item ----------
 
-def made(h, slot, lines, base=None, quality=None, level=None, name=None, unique=False):
+def typed(lines):
+    """The lines of an item as the game copies them, without what is only said about them: { Prefix Modifier ... }, the range in 52(51-53), (rune)."""
+    return [x for l in lines if (x := re.sub(r'\s*\((?:rune|implicit|enchant|crafted|fractured|desecrated)\)$', '', re.sub(r'(?<=\d)\(-?[\d.]+--?[\d.]+\)', '', l)).strip()) and not x.startswith(('{', '--'))]
+
+
+def made(h, slot, lines, base=None, quality=None, level=None, name=None, unique=False, sockets=0):
     """(the item in the shape of an import, what was taken for granted about it)"""
+    in_it = any(re.search(r'\(rune\)\s*$', x) for x in lines); lines = typed(lines)
     worn = slots.worn_in(h.c, slot); have = now.attributes_short(h.c, h.n); took = []
     if base:
         b = gear.bases().get(base) or next((x for n, x in gear.bases().items() if n.lower() == base.lower()), None)
@@ -630,12 +636,14 @@ def made(h, slot, lines, base=None, quality=None, level=None, name=None, unique=
     mean = [x for x in mean if re.sub(r'[\d.]+', '#', x.lower()) not in low]
     if mean and any('(' in x for x in own): took.append(f"the line every {b['name']} has is counted with a middle roll: {'; '.join(mean)}")
     if quality is None and worn and character.quality(worn) and (b.get('weapon') or b.get('armour')): quality = character.quality(worn); took.append(f'{quality}% quality like yours')
-    it = pretend.item(b['name'], gear.SLOTS[slot][0], lines, level=level or b['level'], implicit=mean, name=name or 'This one', quality=quality or 0, needs=gear.needs(b), rarity='Unique' if unique else 'Rare', x=slots.place(h.c)[1] if slot == 'jewel' else 0)
-    if worn and worn.get('grantedSkills') and gear.base_of(worn) and gear.base_of(worn)['type'] == b['type']: it['grantedSkills'] = worn['grantedSkills']
+    it = pretend.item(b['name'], gear.SLOTS[slot][0], lines, level=level or b['level'], implicit=mean, name=name or 'This one', quality=quality or 0, needs=gear.needs(b), rarity='Unique' if unique else 'Rare', x=slots.place(h.c)[1] if slot == 'jewel' else 0, sockets=0 if in_it else sockets)
+    runes = market.sockets(worn) and [r.get('typeLine') for r in worn.get('socketedItems') or []]
+    if runes and not in_it: took.append(f"its {many(sockets, 'socket')} take the runes of the old one: {', '.join(dict.fromkeys(runes))}" if sockets else f'it has no rune in it, and what is worn has {len(runes)}. Empty sockets on it? Ask again with --sockets and how many')
+    if worn and worn.get('grantedSkills') and 'Grants Skill' in (b.get('implicit') or '') and gear.base_of(worn) and gear.base_of(worn)['type'] == b['type']: it['grantedSkills'] = worn['grantedSkills']
     return it, took
 
 
-def item(h, slot, lines, base=None, quality=None, level=None, name=None, unique=False):
+def item(h, slot, lines, base=None, quality=None, level=None, name=None, unique=False, sockets=0):
     import hunt
     slot = 'weapon' if slot.lower() in map(str.lower, gear.WEAPONS) else gear.OTHER_WORDS.get(slot.lower(), slot.lower())
     if slot not in gear.SLOTS: raise Unknown(f"The slot has to be one of: {', '.join(gear.SLOTS)}.")
@@ -643,7 +651,7 @@ def item(h, slot, lines, base=None, quality=None, level=None, name=None, unique=
     if not lines: raise Unknown('Type every line of the item in quotes, as it is printed.')
     worth.measure(h.source, h.act, h.ahead); rows = []
     for s in ['ring', 'second ring'] if slot == 'ring' else [slot]:  # an empty one too: that is where a ring does most
-        it, took = made(h, s, lines, base, quality, level, name, unique); worn = slots.worn_in(h.c, s)
+        it, took = made(h, s, lines, base, quality, level, name, unique, sockets); worn = slots.worn_in(h.c, s)
         rows.append(dict(slot=s, it=it, took=took, worn=worn, after=totals.numbers(hunt.put_on(h.c, it, gear.SLOTS[s][0]), h.cls, h.ahead)))
     for r, m in zip(rows, engine.try_on(h.source, h.ahead, [r['it'] for r in rows], True)): r['m'] = m; r['feel'] = worth.comfort(r['it']) - worth.comfort(r['worn']); r['total'] = worth.total(m['damage'], m['survival']) + r['feel'] if m else 0
     r = max(rows, key=lambda r: r['total']); it, m, worn, after = r['it'], r['m'], r['worn'], r['after']; title = f"ITEM for {r['slot']} ({h.fits()})"
@@ -693,7 +701,7 @@ def main(argv=None):
     core.utf8()
     ap = argparse.ArgumentParser(prog='coach.py card', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('what', choices=('now', 'passive', 'support', 'item', 'gem')); ap.add_argument('words', nargs='*'); ap.add_argument('--again', action='store_true')
-    ap.add_argument('--base'); ap.add_argument('--quality', type=int); ap.add_argument('--level', type=int, help='the level the item asks for'); ap.add_argument('--name'); ap.add_argument('--unique', action='store_true')
+    ap.add_argument('--base'); ap.add_argument('--quality', type=int); ap.add_argument('--level', type=int, help='the level the item asks for'); ap.add_argument('--name'); ap.add_argument('--unique', action='store_true'); ap.add_argument('--sockets', type=int, default=0, help='how many empty rune sockets the item has')
     words = list(sys.argv[1:] if argv is None else argv); own = [x for a in ap._actions for x in a.option_strings]
     a = ap.parse_args([x if x.split('=')[0] in own or not x.startswith('-') else ' ' + x for x in words]); a.words = [x.strip() for x in a.words]  # a line of an item may start with a minus
     if not core.ready(): raise SystemExit(core.not_ready())
@@ -706,7 +714,7 @@ def main(argv=None):
         elif a.what == 'gem':
             if len(a.words) < 2 or not a.words[-1].isdigit(): raise Unknown(f'Say the skill and the target level, for example: {core.CMD} card gem "Wind Dancer" 19')
             print(gem(h, ' '.join(a.words[:-1]), int(a.words[-1]), a.again))
-        else: print(item(h, a.words[0], a.words[1:], a.base, a.quality, a.level, a.name, a.unique))
+        else: print(item(h, a.words[0], a.words[1:], a.base, a.quality, a.level, a.name, a.unique, a.sockets))
     except Unknown as e: raise SystemExit(str(e))
     except engine.Trouble as e: raise SystemExit(f'Path of Building could not measure it: {e}')
 

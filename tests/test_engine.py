@@ -120,6 +120,25 @@ def test_new_supports_and_keystones_weigh_every_line_again(data):
     assert at(c) != at(more) and at(c) != at(characters.with_road('warrior', 'Chaos Inoculation')['character']) and at(c) == at(dict(c, experience=5))
 
 
+def test_a_skill_of_an_item_does_not_push_the_others_away(data):
+    """A belt with a skill came off, every skill behind it moved up by one, and the same belt back on was worth 40% more damage."""
+    import characters, copy, core, engine
+    from conftest import DATA
+    who = copy.deepcopy(characters.made('sorceress')); skills = ['Spark', 'Frost Bomb', 'Bone Blast']; source = os.path.join(DATA, f'granted-{os.getpid()}.json')
+    granted = {k: v for k, v in characters.gem('Bone Blast', 0, 3, (), 1).items() if k not in ('inventoryId', 'x', 'y')}; who['character']['skills'].insert(0, granted)  # the game lists the skills of items first, and says of none where it sits
+    again = [[f"again:{i['inventoryId']}", 'wear', dict(copy.deepcopy(i), id='another ' + i['id']), True] for i in who['character']['equipment'] if i['inventoryId'] != 'Flask']
+    tests = [['off', 'off', 'Weapon 1'], *again, *[['level:' + s, 'gemlevel', s, 5] for s in skills]]
+    profile = core.load_toml(os.devnull, core.PROFILE_SHAPE); profile['build']['main_skills'] = skills
+    with open(source, 'w', encoding='utf-8') as f: json.dump(who, f)
+    try: one, other = (engine.run(source, 1, t, profile=profile) for t in (tests, tests[::-1]))
+    finally: os.remove(source)
+    assert not one['trouble'] and not other['trouble'] and set(one['gains']) == set(other['gains']) == {t[0] for t in tests}, 'the skill of an item is there again right after it'
+    for k in one['gains']: assert all(abs(a - b) < .002 for a, b in zip(one['gains'][k][:7], other['gains'][k][:7])), f'{k} depends on what was asked before'
+    for t in again:
+        assert all(abs(x) < .002 for x in one['gains'][t[0]][:7]), f'{t[0]}: what is worn already changes nothing'
+        assert {s['name'] for s in one['seen'][t[0]]['skills']} == set(skills) and all(abs(s['gain']) < .002 for s in one['seen'][t[0]]['skills']), t[0]
+
+
 def test_a_weapon_is_tried_with_more_than_physical_damage(data):
     import character, characters, now, slots, totals
     c = characters.made('ranger')['character']; n = totals.numbers(c, character.class_of(c), 5); tried = {k: it for k, _, it in slots.tests(c, now.attributes_short(c, n), n)}

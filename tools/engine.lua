@@ -146,8 +146,21 @@ end
 
 local out = build.calcsTab.mainOutput
 local groups = build.skillsTab.socketGroupList
+-- A skill is known by its group, never by its place in the list. Path of Building takes the skill an item grants out of the list together with the
+-- item and puts it back at the end, as a new group. So one belt taken off moves every skill behind it up by one.
+local function same(a, b)
+	if a == b then return true end
+	local x, y = a and a.gemList[1], b and b.gemList[1]
+	return x and y and a.source and a.source == b.source and x.nameSpec == y.nameSpec and a.slot == b.slot or false
+end
+local function place(group)
+	for i, g in ipairs(groups) do if g == group then return i end end
+	for i, g in ipairs(groups) do if same(g, group) then return i end end
+	local name = group.source and group.gemList[1] and group.gemList[1].nameSpec  -- the new item brings the same skill
+	for i, g in ipairs(groups) do if name and g.source and g.gemList[1] and g.gemList[1].nameSpec == name then return i end end
+end
 local function groupOf(name)
-	for i, g in ipairs(groups) do if g.gemList[1] and g.gemList[1].nameSpec == name then return i, g.gemList[1] end end
+	for _, g in ipairs(groups) do if g.gemList[1] and g.gemList[1].nameSpec == name then return g, g.gemList[1] end end
 end
 local function itemOf(name)
 	for slot, s in pairs(build.itemsTab.slots) do
@@ -168,14 +181,19 @@ do local calcs, last = build.calcsTab.calcs, nil
 		return function(...) real = real or ready(b) return real(...) end, last and last.player.output
 	end
 end
-local first, bases = 1, {}
+local first, bases = groups[1], {}
 local function count(group)
-	build.mainSocketGroup = group or first
-	wipeGlobalCache()
-	build.outputRevision, build.buildFlag = build.outputRevision + 1, false
-	build.calcsTab:BuildOutput()
+	group = group or first
+	for _ = 1, 2 do  -- once more when the skill only came back with its item while this was counted
+		local there = place(group)
+		build.mainSocketGroup = there or 1
+		wipeGlobalCache()
+		build.outputRevision, build.buildFlag = build.outputRevision + 1, false
+		build.calcsTab:BuildOutput()
+		if there or not place(group) then break end
+	end
 	local o = build.calcsTab.mainOutput
-	return damage(o), lasts(o), o
+	return (not group or place(group)) and damage(o) or 0, lasts(o), o  -- a skill that went with its item does nothing any more
 end
 -- Damage is measured on the first of the skills that does any.
 for _, name in ipairs(REQUEST.skills) do
@@ -184,7 +202,13 @@ for _, name in ipairs(REQUEST.skills) do
 end
 if not answer.first then
 	local best = 0
-	for i, g in ipairs(groups) do if g.gemList[1] then local dps = count(i) if dps > best then best, first, answer.first = dps, i, g.gemList[1].nameSpec end end end
+	for _, g in ipairs({ unpack(groups) }) do if g.gemList[1] then local dps = count(g) if dps > best then best, first, answer.first = dps, g, g.gemList[1].nameSpec end end end
+end
+-- What was worn before is back on: { slot = item }. The skills of an item only come back when something is counted, so nobody looks for them before that.
+local function dress(was)
+	local slots, changed = build.itemsTab.slots, false
+	for name, id in pairs(was) do if slots[name].selItemId ~= id then slots[name]:SetSelItemId(id) changed = true end end
+	if changed then build.itemsTab:PopulateSlots() count() end
 end
 local function base(group)
 	local k = group or 0
@@ -237,8 +261,8 @@ local hurting
 local function others()
 	if not hurting then
 		hurting = {}
-		for i, g in ipairs(groups) do
-			if i ~= first and g.enabled ~= false and g.gemList[1] then local ok, dps, _, o, now = pcall(base, i) if ok and (dps > 0 or o.Minion) then hurting[#hurting + 1] = { i, g.gemList[1].nameSpec, dps, now } end end
+		for _, g in ipairs({ unpack(groups) }) do
+			if not same(g, first) and g.enabled ~= false and g.gemList[1] then local ok, dps, _, o, now = pcall(base, g) if ok and (dps > 0 or o.Minion) then hurting[#hurting + 1] = { g, g.gemList[1].nameSpec, dps, now } end end
 		end
 		count()
 	end
@@ -337,7 +361,7 @@ change = {
 	end,
 	stat = function(words) return change.line(words) end,
 	-- Without what is worn in that slot.
-	off = function(slot) local s = build.itemsTab.slots[slot] if s and s.selItemId ~= 0 then base() local was = s.selItemId s:SetSelItemId(0) build.itemsTab:PopulateSlots() return true, nil, function() s:SetSelItemId(was) build.itemsTab:PopulateSlots() end end end,
+	off = function(slot) local s = build.itemsTab.slots[slot] if s and s.selItemId ~= 0 then base() local was = s.selItemId s:SetSelItemId(0) build.itemsTab:PopulateSlots() return true, nil, function() dress({ [slot] = was }) end end end,
 }
 
 -- Penetration does nothing against an enemy without resistances, and that is the enemy of all the other tests. So those lines are counted
@@ -366,7 +390,7 @@ local finds = REQUEST.items and json.decode(REQUEST.items) or {}
 local function wear(n, key, every)
 	local dps, ehp = base()
 	local mine = {}
-	for _, name in ipairs(every and REQUEST.skills or {}) do local i = groupOf(name) if i and groups[i].enabled ~= false then
+	for _, name in ipairs(every and REQUEST.skills or {}) do local i = groupOf(name) if i and i.enabled ~= false then
 		local ok, d, _, _, now = pcall(base, i)
 		if ok and d > 0 then mine[#mine + 1] = { i, name, d, now } end
 	end end
@@ -410,9 +434,7 @@ local function wear(n, key, every)
 		end
 		return r
 	end)
-	local changed = false
-	for name, s in pairs(slots) do if s.selItemId ~= was[name] then s:SetSelItemId(was[name]) changed = true end end
-	if changed then build.itemsTab:PopulateSlots() end
+	dress(was)
 	if not ok then error(r, 0) end
 	return r
 end
@@ -420,7 +442,7 @@ end
 -- The synergy map has tests of its own (synergy.lua). What they find goes into answer.map, in any shape.
 answer.map = {}
 local more = REQUEST.more and assert(loadstring(REQUEST.more, "@synergy.lua"))({ build = build, config = config, groups = groups, first = first, count = count, base = base, damage = damage, lasts = lasts,
-	facts = facts, apart = apart, against = against, groupOf = groupOf, weigh = weigh, change = change, switch = switch }) or {}
+	facts = facts, apart = apart, against = against, groupOf = groupOf, place = place, same = same, weigh = weigh, change = change, switch = switch }) or {}
 local ready = false  -- is the character as it is counted, for the skill that all is measured on? Then the next passives need no new start
 for _, t in ipairs(REQUEST.tests) do
 	local key, kind, x, y = t[1], t[2], t[3], t[4]
