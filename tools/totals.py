@@ -20,6 +20,12 @@ def worn_items(c, weapon_set=1):
     return [i for i in (c.get('equipment') or []) + (c.get('jewels') or []) if i.get('inventoryId') not in (*idle, 'Flask')]
 
 
+def by_level(line, level):
+    """"-1 to Spirit per 2 Levels" at level 89 is "-44 to Spirit". Every other line stays as it is."""
+    m = re.fullmatch(r'([+-])(\d+) to (.+?) per (?:(\d+) )?Levels?', line.strip())
+    return f'{m[1]}{int(m[2]) * (level // int(m[4] or 1))} to {m[3]}' if m else line
+
+
 def mod_lines(c, cls, weapon_set=1):
     """Every stat line that counts on that weapon set: gear, jewels, passives."""
     out, shaman = [], character.bonded(c)
@@ -29,7 +35,7 @@ def mod_lines(c, cls, weapon_set=1):
             elif shaman: out.append(line.partition(':')[2].strip())
     for _, _, stats in character.passives(c, cls, weapon_set):
         for s in stats: out += clean(s).split('\n')
-    return out
+    return [by_level(x, c.get('level') or 1) for x in out]
 
 
 def resistances(lines, act):

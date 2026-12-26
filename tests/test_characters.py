@@ -155,3 +155,13 @@ def test_share(reports, kind):
     import base64, zlib
     xml = zlib.decompress(base64.urlsafe_b64decode(reports[kind]['share'])).decode('utf-8')
     assert '<PathOfBuilding2' in xml and '<Tree' in xml and '<Items' in xml
+
+
+def test_a_rune_that_takes_spirit_with_every_level():
+    """Rune of the Blossom: 50 Spirit, and one less for every 2 levels. At level 90 only 5 are left, and a hunt called such a chest a clear upgrade."""
+    import copy, character, totals
+    assert [totals.by_level('-1 to Spirit per 2 Levels', n) for n in (1, 89, 90)] == ['-0 to Spirit', '-44 to Spirit', '-45 to Spirit']
+    assert totals.by_level('+1 to all Attributes per Level', 40) == '+40 to all Attributes' and totals.by_level('+48 to Spirit', 90) == '+48 to Spirit'
+    c = copy.deepcopy(characters.made('sorceress')); c = c.get('character', c); cls = character.class_of(c); before = totals.spirit(c, cls)['total']
+    piece = next(x for x in c['equipment'] if x['inventoryId'] == 'BodyArmour'); piece['runeMods'] = [*(piece.get('runeMods') or []), dict(description='+50 to Spirit'), dict(description='-1 to Spirit per 2 Levels')]
+    assert totals.spirit(c, cls)['total'] == before + 50 - c['level'] // 2
