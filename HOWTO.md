@@ -90,6 +90,7 @@ hand for a day and says why. `player/auto/timer.log` and `player/auto/status.txt
 | `coach.py card passive "Name"` | what the whole way there brings, which lines on it do nothing, and what is better for the same points |
 | `coach.py card support "Skill"` | the best supports for that skill, by the tier of gem they need, what one more socket would bring, and those that only work under a condition |
 | `coach.py card support "Skill" "Support"` | that one: what it brings, in the place of which, and what is in the way |
+| `coach.py card gem "Skill" 19` | whether that gem level is worth it: line-by-line changes, measured damage and defence, requirements, uncut gem and price age |
 | `coach.py card item boots "line" "line" --base "Name"` | wear, stash or sell, against what is worn in that slot |
 
 - The first card about something takes some seconds, the same question again none. `--again` measures anew.

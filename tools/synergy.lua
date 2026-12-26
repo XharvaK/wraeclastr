@@ -324,4 +324,77 @@ function T.skills(name, y)
 	back()
 	return r
 end
+-- 5. Comparing a skill gem at its level now against another level: exact stat lines from Path of Building, plus measured damage and defence.
+local function describe_effect(gd, ge, level, quality)
+	local inst = { level = level, quality = quality or 0, count = 1, enabled = true, gemData = gd }
+	local lv = ge.levels and ge.levels[level] or {}
+	local meta = { levelReq = lv.levelRequirement or 0, spirit = lv.spiritReservationFlat or 0, spiritPct = lv.spiritReservationPercent or 0,
+		mana = lv.cost and lv.cost.Mana or 0, cooldown = lv.cooldown or 0, baseMultiplier = lv.baseMultiplier, critChance = lv.critChance }
+	local lines, raw = {}, {}
+	local incAlt = build.calcsTab.mainEnv and build.calcsTab.mainEnv.modDB and build.calcsTab.mainEnv.modDB:Flag(nil, "GemlingQuality") or false
+	for _, ss in ipairs(ge.statSets or {}) do
+		local sslv = ss.levels and (ss.levels[level] or ss.levels[1]) or {}
+		if not meta.baseMultiplier and sslv.baseMultiplier then meta.baseMultiplier = sslv.baseMultiplier end
+		if not meta.critChance and sslv.critChance then meta.critChance = sslv.critChance end
+		local stats = calcLib.buildSkillInstanceStats(inst, ge, ss, incAlt)
+		for k, v in pairs(stats or {}) do if type(v) == "number" and raw[k] == nil then raw[k] = v end end
+		if build.data.describeStats then
+			local descs = build.data.describeStats(stats, ss.statDescriptionScope)
+			local prefix = (ss.label and ss.label ~= "" and #(ge.statSets or {}) > 1) and (ss.label .. ": ") or ""
+			for _, desc in ipairs(descs or {}) do
+				for part in (desc .. "\n"):gmatch("([^\n]*)\n") do
+					if part ~= "" then lines[#lines + 1] = prefix .. part end
+				end
+			end
+		end
+	end
+	return { name = ge.name or gd.name, level = level, meta = meta, lines = lines, raw = raw }
+end
+function T.gem(name, y)
+	local s = json.decode(y)
+	local i, g = H.groupOf(name)
+	if not i or not g then error("the character has no skill called " .. tostring(name)) end
+	local gd = g.gemData
+	if not gd then
+		for _, cand in pairs(build.data.gems) do if cand.name == name and not cand.grantedEffect.support then gd = cand break end end
+	end
+	if not gd then error("Path of Building has no gem data for " .. tostring(name)) end
+	local ge = gd.grantedEffect
+	local now_lv, target = g.level or 1, tonumber(s.level) or g.level or 1
+	local quality = g.quality or 0
+	local main_now = describe_effect(gd, ge, now_lv, quality)
+	local main_target = describe_effect(gd, ge, target, quality)
+	local extra_now, extra_target
+	if gd.additionalGrantedEffectId1 and build.data.skills[gd.additionalGrantedEffectId1] then
+		local ge2 = build.data.skills[gd.additionalGrantedEffectId1]
+		extra_now = describe_effect(gd, ge2, now_lv, quality)
+		extra_target = describe_effect(gd, ge2, target, quality)
+	end
+	local lv_now = ge.levels and ge.levels[now_lv] or {}
+	local lv_target = ge.levels and ge.levels[target] or {}
+	local is_spirit = ((lv_now.spiritReservationFlat or 0) > 0 or (lv_now.spiritReservationPercent or 0) > 0 or (lv_target.spiritReservationFlat or 0) > 0 or (lv_target.spiritReservationPercent or 0) > 0) and true or false
+	local is_buff = is_spirit and (gd.gemType == "Buff" or (ge.skillTypes and ge.skillTypes[SkillType.Buff] and ge.skillTypes[SkillType.Persistent])) and true or false
+	local was_dps, was_ehp, was_o = H.count(H.first)
+	local was_facts, was_spirit = H.facts(was_o), was_o.SpiritReserved or 0
+	local own_was = 0
+	if i ~= H.first then local ok, d = pcall(H.count, i) own_was = ok and d or 0 end
+	local ok, res = pcall(function()
+		g.level = target
+		local after_dps, after_ehp, after_o = H.count(H.first)
+		local seen = H.apart(was_facts, after_o)
+		seen.gain = H.against(after_dps, after_ehp, was_dps, was_ehp)
+		local spirit_delta = (after_o.SpiritReserved or 0) - was_spirit
+		local own_after = after_dps
+		if i ~= H.first then local fine, d = pcall(H.count, i) own_after = fine and d or 0 end
+		return { main_seen = seen, spirit_delta = spirit_delta, own_was = i == H.first and was_dps or own_was, own_after = own_after,
+			own_gain = (i == H.first and was_dps or own_was) > 0 and own_after / (i == H.first and was_dps or own_was) - 1 or 0 }
+	end)
+	g.level = now_lv
+	H.count(H.first)
+	if not ok then error(res, 0) end
+	local first_name = groups[H.first] and groups[H.first].gemList[1] and groups[H.first].gemList[1].nameSpec or ""
+	return { skill = name, now_level = now_lv, target_level = target, corrupted = g.corrupted and true or false, is_spirit = is_spirit, is_buff = is_buff,
+		reqs = { gd.reqStr or 0, gd.reqDex or 0, gd.reqInt or 0 }, main_now = main_now, main_target = main_target, extra_now = extra_now, extra_target = extra_target,
+		main_seen = res.main_seen, own_was = res.own_was, own_after = res.own_after, own_gain = res.own_gain, spirit_delta = res.spirit_delta, first = first_name }
+end
 return T

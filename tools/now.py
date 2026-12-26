@@ -264,7 +264,7 @@ def to_do(c, plan, cls, act, ahead, snaps, now_worn, road, area, gains, rated, c
         return todo.lines(dict(skills=both[0], gear=both[1], level=c.get('level') or 1, have=attributes_short(c, n), act=act, ahead=ahead, area=area, points=totals.ascension_points(c), ascended=bool(character.ascendancy_of(c)), traps=totals.number_traps(n),
                                owed=max([totals.quest_points(x) for x in history] + [spent]) - spent, lacking=acts.owed_points(act) - spent, weak=weak, base=None if everything or weak and weak['slot'] == 'weapon' else slots.new_base(c, gains),
                                empty=[] if everything else [r['slot'] for r in rated if r['empty']], res=later['resistances'], missed=acts.missed(c, act, area), road=road, goals=goals, cap=cap, spare=n['spirit']['spare'],
-                               picks=picks, attr_room=attr_room, rejected=rejected), everything)
+                               picks=picks, attr_room=attr_room, rejected=rejected, gains=gains), everything)
     old = [character.load(p) for p in snaps[-9:]]
     out, done = lines(c, now_worn, old, False), []
     for k in range(max(len(old) - 3, 1), len(old)):  # only what is fresh enough for a tick
@@ -283,7 +283,13 @@ def lights(n, skills, level, cap=None, hidden=()):
     one that is closer to too little counts. Nothing when no list knows the character's own Attributes."""
     sets, out = [s for s in n['attributes'] if s['have']], []
     if not sets: return out
-    shut = [short for short, _, _ in todo.doors(skills, level, {k: min(s['have'][a] for s in sets) for k, a in totals.SHORT.items()}, cap) if max(short.values()) <= todo.NEAR]
+    by_name = {s['name']: s for s in skills}
+    shut = []
+    for short, k, name in todo.doors(skills, level, {k: min(s['have'][a] for s in sets) for k, a in totals.SHORT.items()}, cap):
+        if max(short.values()) > todo.NEAR: continue
+        s = by_name.get(name); g = todo.gem_now(s) if s else None
+        if g and not todo.gem_level_worth(name, g[0], k)[0]: continue
+        shut.append(short)
     for k, a in totals.SHORT.items():
         have, room = min(((s['have'][a], s['have'][a] - s['need'][a]) for s in sets), key=lambda x: x[1])
         more = -room if room < 0 else 0 if f'attribute:{k}' in hidden else min((short[k] for short in shut if k in short), default=0)

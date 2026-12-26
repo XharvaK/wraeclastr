@@ -85,6 +85,42 @@ def gem_steps(skills, level, have, cap=None):
     return out
 
 
+TIMING_STAT = re.compile(r'_ms$|duration|cooldown|interval|delay|frequency|every_x|\bevery\b', re.I)
+META_STAT = re.compile(r'deal_no_damage|actorLevel|statInterpolation|levelRequirement|storedUses|mana|cost', re.I)
+TRIFLE_PCT = 0.05  # under 5% relative change on a timing/interval stat is a trifle
+
+
+def gem_worth(is_buff, changes, main_gain=0, surv_gain=0, own_gain=0, defence_facts=()):
+    """Shared measure for card.gem() and todo.attribute_step(): (worth_it, reason).
+    changes: [(stat_name_or_line, old_num, new_num)] on the gem's main effect (not hidden triggered procs)."""
+    if main_gain >= 3 or surv_gain >= 3 or defence_facts: return True, 'measured'
+    if not is_buff and own_gain >= 3: return True, 'own damage grows'
+    meaningful = []
+    for key, old, new in changes:
+        if META_STAT.search(str(key)): continue
+        if not isinstance(old, (int, float)) or not isinstance(new, (int, float)) or old == new: continue
+        pct = abs(new - old) / max(abs(old), 1e-6)
+        if TIMING_STAT.search(str(key)) and pct < TRIFLE_PCT: continue
+        meaningful.append(key)
+    if meaningful: return True, 'core stats improve'
+    return False, ('only trifles change' if changes else 'nothing on the main effect changes')
+
+
+def gem_level_worth(name, cur_lv, target_lv, main_gain=0, surv_gain=0, own_gain=0, defence_facts=()):
+    """Fast worthiness check from tables.json (using the same gem_worth rule as card.gem())."""
+    if target_lv <= cur_lv: return False, 'already at that level'
+    t = tables.load()
+    bs = t.get('buff_stats') or {}
+    if name not in bs: return True, 'active skill scales with level'
+    series = bs[name]
+    changes = []
+    for st, vals in series.items():
+        if 1 <= cur_lv <= len(vals) and 1 <= target_lv <= len(vals):
+            a, b = vals[cur_lv - 1], vals[target_lv - 1]
+            if a is not None and b is not None and a != b: changes.append((st, a, b))
+    return gem_worth(True, changes, main_gain, surv_gain, own_gain, defence_facts)
+
+
 def doors(skills, level, have, cap=None):
     """[({attribute: points short}, gem level, skill)]: the next level of each gem that only the Attributes keep shut."""
     levels, out = tables.load()['levels'], []
@@ -102,11 +138,18 @@ def doors(skills, level, have, cap=None):
 NEAR = 10  # so many points of an Attribute are one or two travel nodes. More than that is not a step but a plan
 
 
-def attribute_step(skills, level, have, cap=None):
-    """The few points of one Attribute that would let the gems go a level higher."""
+def attribute_step(skills, level, have, cap=None, gains=None):
+    """The few points of one Attribute that would let worthwhile gems go a level higher."""
+    by_name = {s['name']: s for s in skills}
     opens = {}
     for short, k, name in doors(skills, level, have, cap):
-        if len(short) == 1: opens.setdefault((*short.items(), k), []).append(name)
+        if len(short) != 1: continue
+        s = by_name.get(name); g = gem_now(s) if s else None
+        if g:
+            measured = (gains or {}).get(f'level:{name}') or (0, 0)
+            worth, _ = gem_level_worth(name, g[0], k, main_gain=measured[0], surv_gain=measured[1])
+            if not worth: continue
+        opens.setdefault((*short.items(), k), []).append(name)
     if not opens: return []
     ((a, n), k), names = max(opens.items(), key=lambda o: (len(o[1]), -o[0][0][1]))
     if n > NEAR: return []
@@ -186,7 +229,7 @@ def lines(s, everything=False):
             out.append(dict(key='anoint:Amulet', kind='next', a='Amulet: no anoint yet', b='A notable without a passive point', icon=g['icon']))
     gems = gem_steps(skills, level, s['have'], s['cap'])
     out += gems if everything else gems[:GEMS_AT_ONCE]
-    out += attribute_step(skills, level, s['have'], s['cap'])
+    out += attribute_step(skills, level, s['have'], s['cap'], s.get('gains'))
     if weak and not weak['empty']:
         import gear as gearing, market
         worn_g = next((g for g in gear if g['slot'] == weak['at']), None)

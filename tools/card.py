@@ -6,6 +6,7 @@ has to say it. Made for the assistant with the smallest head as well: nothing ha
   coach.py card passive "Notable"                is that passive worth its points, and what would be better?
   coach.py card support "Skill"                  the supports that would do most for that skill, by the tier of gem they need
   coach.py card support "Skill" "Support"        is that support good there?
+  coach.py card gem "Skill" 19                   is that gem level worth it? What changes, requirements, uncut gem and price
   coach.py card item boots "+30 to maximum Life" "35% increased Movement Speed" --base "Iron Greaves"
                                                  wear, stash or sell? Type every line as it is printed on the item
 
@@ -15,11 +16,11 @@ number for it" means nobody can tell from here, it does not mean worthless.
 
 A card is kept until the character, the act, the profile, the plan or Path of Building changes. --again makes it new.
 """
-import argparse, collections, difflib, hashlib, json, os, re, sys
+import argparse, collections, difflib, hashlib, json, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import acts, character, core, engine, facts, gamelog, gear, imports, mechanics, now, pretend, reference, slots, totals, tree_scan, worth  # noqa: E402
+import acts, character, core, engine, facts, gamelog, gear, imports, mechanics, now, pretend, prices, reference, slots, todo, totals, tree_scan, worth  # noqa: E402
 
 FILE = core.Mine('auto', 'cards.json')
 REACH = 8       # points: further away than that nobody compares notables
@@ -190,6 +191,165 @@ def passive(h, name, again=False):
                 + [f'{x}{facts.best(x)}' for x in works if facts.best(x)][:2] + (['It is counted by itself. A keystone often breaks something else, so go through its words with the player'] if key else []),
                 rule=rule, true='; '.join(dict.fromkeys(true + fight)) if true or fight else None, unsure=[f'{x}: {facts.judged(*lines[x])[1]}' for x in open_ if x not in alien][:3],
                 next=f"If the player wants it:  {core.CMD} plan next \"{name}\"  puts the way on the page" if not up else None, more=f'{core.CMD} tree --lines "{name}"  shows every line' if not up else None)
+
+
+# ---------- a gem level ----------
+
+def _price_age(at):
+    if not at: return 'no saved prices yet'
+    secs = max(0, time.time() - at)
+    if secs < 3600: return f'{max(1, int(secs // 60))} min ago'
+    if secs < 86400: return f'{int(secs // 3600)} h ago'
+    days = int(secs // 86400)
+    return f"{days} day{'s' * (days != 1)} ago, old"
+
+
+def _money(ex, divine):
+    if divine and ex >= divine: return f'{ex / divine:.1f} Divine'
+    return f'{ex:.0f} Exalted' if ex >= 10 else f'{ex:.1f} Exalted'
+
+
+def _line_pattern(line): return re.sub(r'\d+(?:\.\d+)?', '#', line)
+
+
+def _diff_lines(before, after):
+    """(changed descriptions, unchanged lines) comparing PoB's rendered lines for two gem levels."""
+    a_map = {}
+    for line in before: a_map.setdefault(_line_pattern(line), []).append(line)
+    b_map = {}
+    for line in after: b_map.setdefault(_line_pattern(line), []).append(line)
+    changed, same = [], []
+    for pat in dict.fromkeys([*a_map, *b_map]):
+        xs, ys = a_map.get(pat, []), b_map.get(pat, [])
+        for k in range(max(len(xs), len(ys))):
+            old = xs[k] if k < len(xs) else None
+            new = ys[k] if k < len(ys) else None
+            if old == new and old is not None: same.append(old)
+            elif old is None: changed.append(f'Added: {new}')
+            elif new is None: changed.append(f'Removed: {old}')
+            else:
+                nums_a = re.findall(r'\d+(?:\.\d+)?', old)
+                nums_b = re.findall(r'\d+(?:\.\d+)?', new)
+                if len(nums_a) == 1 and len(nums_b) == 1:
+                    changed.append(f'{new} instead of {nums_a[0]}')
+                else:
+                    changed.append(f'{new} (was: {old})')
+    return changed, same
+
+
+def _meta_changes(m1, m2):
+    out, raw = [], []
+    specs = (('baseMultiplier', 'Attack Damage', lambda v: f'{100 * v:.0f}%'),
+             ('critChance', 'Critical Hit Chance', lambda v: f'{v:.2f}%'),
+             ('mana', 'Mana cost', lambda v: f'{v:.0f}'),
+             ('cooldown', 'Cooldown', lambda v: f'{v:g} seconds'),
+             ('spirit', 'Spirit', lambda v: f'{v:.0f}'),
+             ('spiritPct', 'Spirit reservation', lambda v: f'{v:g}%'))
+    for key, label, fmt in specs:
+        a, b = m1.get(key) or 0, m2.get(key) or 0
+        if a != b and (a or b):
+            out.append(f'{label}: {fmt(b)} instead of {fmt(a)}')
+            if key not in ('mana',): raw.append((key, a, b))
+    return out, raw
+
+
+def _gem_measure(h, skill, target, again=False):
+    def make():
+        with open(os.path.join(HERE, 'synergy.lua'), encoding='utf-8') as f: lua = f.read()
+        r = engine.run(h.source, h.act, [['g', 'gem', skill, json.dumps(dict(level=target))]], ahead=h.ahead, more=lua)
+        if 'g' not in r['map']: raise engine.Trouble('; '.join(r['trouble'].values()) or 'no answer')
+        return dict(r['map']['g'], assumed=r['assumed'])
+    return h.kept(f'gem:{skill}:{target}', make, again)
+
+
+def gem(h, skill, target, again=False):
+    mine = skills_of(h); skill = {k.lower(): k for k in mine}.get(skill.lower())
+    if not skill: raise Unknown(f"{core.character()} has no such skill. In use: {', '.join(mine)}.")
+    if not (1 <= target <= 40): raise Unknown('Give a gem level from 1 to 40.')
+    d = _gem_measure(h, skill, target, again)
+    now_lv = d['now_level']
+    title = f'GEM {skill} level {now_lv} to {target} ({h.fits()})'
+    uncut = f"Uncut {'Spirit' if d['is_spirit'] else 'Skill'} Gem"
+    if target <= now_lv:
+        return text(title, verdict=f'Already at level {now_lv}.', more=f'{core.CMD} card now')
+    m_now, m_to = d['main_now'], d['main_target']
+    changed, same = _diff_lines(m_now['lines'] or [], m_to['lines'] or [])
+    meta_changed, meta_raw = _meta_changes(m_now['meta'] or {}, m_to['meta'] or {})
+    raw_a, raw_b = m_now.get('raw') or {}, m_to.get('raw') or {}
+    stat_changes = list(meta_raw)
+    for k in sorted(set(raw_a) | set(raw_b)):
+        a, b = raw_a.get(k, 0), raw_b.get(k, 0)
+        if isinstance(a, (int, float)) and isinstance(b, (int, float)) and a != b:
+            stat_changes.append((k, a, b))
+    seen = d['main_seen'] or {}
+    gain = [100 * v for v in (seen.get('gain') or [0, 0])]
+    own_gain = 100 * (d.get('own_gain') or 0)
+    def_facts = [x for x in facts.told(None, dict(seen, moved=seen.get('moved') or {}), small=True) if 'damage' not in x and 'Mana cost' not in x]
+    worth_it, why = todo.gem_worth(bool(d['is_buff']), stat_changes, main_gain=gain[0], surv_gain=gain[1], own_gain=own_gain, defence_facts=def_facts)
+
+    # Level, Attributes (both weapon sets) and Spirit requirements.
+    lv_req = (m_to['meta'] or {}).get('levelReq') or 0
+    blockers = []
+    if lv_req > (h.c.get('level') or 1):
+        blockers.append(f"needs character level {lv_req}, you are {h.c.get('level') or 1}")
+    req_base = d.get('reqs') or [0, 0, 0]
+    for (short_k, full_a), base_req in zip(totals.SHORT.items(), req_base):
+        if not base_req: continue
+        need_a = totals.attribute_need(lv_req, base_req)
+        sets = [s for s in h.n['attributes'] if s.get('have')]
+        if sets:
+            low_have = min(s['have'][full_a] for s in sets)
+            if low_have < need_a: blockers.append(f'{need_a - low_have} {full_a} short (needs {need_a}, has {low_have})')
+    sp_delta = d.get('spirit_delta') or 0
+    spare = max(h.n['spirit']['spare'], 0)
+    if sp_delta > spare: blockers.append(f'{sp_delta:.0f} more Spirit, {spare} are free')
+
+    # Uncut gem price and age (live, never cached inside the engine output).
+    book = prices.load(); age = _price_age(book.get('at') or 0)
+    if target > 20:
+        price_line = f'No {uncut} of level {target}: uncut gems stop at level 20 (higher needs corruption or +level gear).'
+    else:
+        item_name = f'{uncut} (Level {target})'
+        entry = (book.get('stack') or {}).get(item_name)
+        if entry:
+            price_line = f'{item_name}: {_money(entry[0], book.get("divine") or 0)} (prices from {age})'
+        else:
+            price_line = f'{item_name}: price not in saved list ({age})'
+
+    # Extra granted effect (for example Wind Dancer's triggered Gale Force).
+    extra_notes = []
+    if d.get('extra_now') and d.get('extra_target'):
+        e_name = d['extra_now'].get('name') or 'Triggered skill'
+        e_meta, _ = _meta_changes(d['extra_now'].get('meta') or {}, d['extra_target'].get('meta') or {})
+        e_lines, _ = _diff_lines(d['extra_now'].get('lines') or [], d['extra_target'].get('lines') or [])
+        if e_meta or e_lines:
+            extra_notes.append(f"Triggered {e_name} (not the main buff): {'; '.join((e_meta + e_lines)[:2])}")
+
+    if not worth_it:
+        verdict = f'Not worth buying an {uncut} of level {target}: {why}.'
+    elif blockers:
+        verdict = f"Not yet: {'; '.join(blockers)}. Worth upgrading once you meet those."
+    else:
+        verdict = f'Worth it: upgrade {skill} to level {target}.'
+
+    measured = facts.told(gain, seen, small=True)
+    if not d['is_buff'] and d.get('first') and d['first'].lower() != skill.lower() and abs(own_gain) >= 1:
+        measured.insert(0, f'{skill} itself: {percent(own_gain)} damage')
+    fact_rows = ([f"Changes: {'; '.join(meta_changed + changed)}"] if (meta_changed or changed) else ['Changes: none on the main effect'])
+    if same:
+        fact_rows.append(f"Unchanged: {'; '.join(same[:4])}")
+    if measured:
+        fact_rows.append(f"Measured: {', '.join(measured[:5])}" + (f". Damage is that of {d['first']}" if any('% damage' in x for x in measured) and d.get('first') else ''))
+    else:
+        fact_rows.append('Measured: no change to damage or defence in Path of Building')
+    fact_rows += extra_notes
+
+    catch = []
+    if d.get('corrupted'): catch.append('This gem is corrupted, so it cannot be upgraded directly: you need a fresh uncut gem')
+    if blockers and not worth_it: catch.append(f"Also blocked: {'; '.join(blockers)}")
+    costs = [price_line] + ([f'{sp_delta:+.0f} Spirit reserved'] if sp_delta else []) + ([f'needs level {lv_req}'] if lv_req else [])
+    true = facts.assumed(d.get('assumed') or []).replace('Counted as true in a fight: ', '').rstrip('.') or None
+    return text(title, verdict=verdict, facts=fact_rows, costs=costs, catch=catch, true=true, more=f'{core.CMD} card support "{skill}"')
 
 
 # ---------- a support ----------
@@ -444,7 +604,7 @@ def standing(s):
 def main(argv=None):
     core.utf8()
     ap = argparse.ArgumentParser(prog='coach.py card', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('what', choices=('now', 'passive', 'support', 'item')); ap.add_argument('words', nargs='*'); ap.add_argument('--again', action='store_true')
+    ap.add_argument('what', choices=('now', 'passive', 'support', 'item', 'gem')); ap.add_argument('words', nargs='*'); ap.add_argument('--again', action='store_true')
     ap.add_argument('--base'); ap.add_argument('--quality', type=int); ap.add_argument('--level', type=int, help='the level the item asks for'); ap.add_argument('--name'); ap.add_argument('--unique', action='store_true')
     words = list(sys.argv[1:] if argv is None else argv); own = [x for a in ap._actions for x in a.option_strings]
     a = ap.parse_args([x if x.split('=')[0] in own or not x.startswith('-') else ' ' + x for x in words]); a.words = [x.strip() for x in a.words]  # a line of an item may start with a minus
@@ -452,7 +612,13 @@ def main(argv=None):
     if a.what == 'now': return now.main(['--card'])
     if not a.words: raise SystemExit(f'Which one? {core.CMD} card --help shows how to ask.')
     imports.save(); h = Hero()
-    try: print(passive(h, ' '.join(a.words), a.again) if a.what == 'passive' else support(h, a.words[0], ' '.join(a.words[1:]) or None, a.again) if a.what == 'support' else item(h, a.words[0], a.words[1:], a.base, a.quality, a.level, a.name, a.unique))
+    try:
+        if a.what == 'passive': print(passive(h, ' '.join(a.words), a.again))
+        elif a.what == 'support': print(support(h, a.words[0], ' '.join(a.words[1:]) or None, a.again))
+        elif a.what == 'gem':
+            if len(a.words) < 2 or not a.words[-1].isdigit(): raise Unknown(f'Say the skill and the target level, for example: {core.CMD} card gem "Wind Dancer" 19')
+            print(gem(h, ' '.join(a.words[:-1]), int(a.words[-1]), a.again))
+        else: print(item(h, a.words[0], a.words[1:], a.base, a.quality, a.level, a.name, a.unique))
     except Unknown as e: raise SystemExit(str(e))
     except engine.Trouble as e: raise SystemExit(f'Path of Building could not measure it: {e}')
 
