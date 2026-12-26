@@ -43,7 +43,8 @@ WATCH = [
     (r'(?:Poison|Bleed|Wither)', 'Damage over time or Wither: get out after a hit', 1, None),
     (r'(?:Ignite|Freeze|Shock|Chill|Electrocute)(?! .*Ground)', 'More ailments: keep a charm ready', 1, None),
     (r'increased (?:Monster )?Area of Effect', 'Bigger slams: dodge further', 1, None),
-    (r'Stun (?:Threshold|Build)|Monsters cannot be Stunned', 'They are harder to stun', 1, 'melee'),
+    (r'Stun Build', 'They stun you more easily', 1, None),
+    (r'Stun Threshold|Monsters cannot be Stunned', 'They are harder to stun', 1, 'melee'),
 ]
 CHAOS_HURTS = 'energy shield'  # Chaos empties Energy Shield twice as fast
 
