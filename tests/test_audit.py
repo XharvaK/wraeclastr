@@ -4,7 +4,7 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
 
-import core, now, roster
+import core, now, prices, resale, roster
 
 
 def test_roster_about_handles_non_dict_json(tmp_path):
@@ -29,3 +29,9 @@ def test_now_board_handles_incomplete_card_json(tmp_path, monkeypatch):
     monkeypatch.setattr(now, 'CLOSED', str(closed))
     monkeypatch.setattr(now, 'MARKET', str(market))
     assert now.board({}, []) is None
+
+
+def test_resale_least_handles_multiword_orb_name(monkeypatch):
+    monkeypatch.setattr(core, 'profile', lambda: {'filter': {'least': '1 greater exalted'}})
+    monkeypatch.setattr(prices, 'load', lambda: {'divine': 100.0, 'stack': {'Greater Exalted Orb': [12.0, 1]}})
+    assert resale.least() == (12.0, '1 greater exalted')

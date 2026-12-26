@@ -46,8 +46,9 @@ def least():
     if orb not in alias and orb not in name_map: orb = orb.rstrip('s')
     one = alias.get(orb)
     if one is None:
-        key_name = name_map.get(orb, orb.capitalize() + ' Orb')
-        one = (book['stack'].get(key_name) or [0])[0]
+        key_name = name_map.get(orb, orb.title() + ' Orb')
+        stack = {k.lower(): v for k, v in book['stack'].items()}
+        one = (book['stack'].get(key_name) or stack.get(key_name.lower()) or stack.get(orb) or [0])[0]
     try: val = float(n.replace(',', '.'))
     except ValueError: raise SystemExit(f'"least" under [filter] in build.toml is "{say}". It should look like "1 chaos".') from None
     if one <= 0 or val <= 0: raise SystemExit(f'"least" under [filter] in build.toml is "{say}", which I cannot price right now.')
