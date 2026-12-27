@@ -53,6 +53,7 @@ player/
   settings.toml            you and this PC, and who is played now ([you] playing)
   LEARNED.md               how you work with the coach
   stash.json               what is in your stash, when the coach wrote it down
+  prices/                  what everything sold for, one file a day for each league
   auto/                    the page and the import on this PC: window, port, what Path of Building says, searches counted, tips seen
   characters/
     <name>/

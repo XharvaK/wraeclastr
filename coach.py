@@ -31,6 +31,7 @@
   coach.py update             after an update of Path of Building
   coach.py upgrade            update Wraeclastr itself and its Python packages (--check, --code, --deps, --auto on/off)
   coach.py bag                a key that shows what the bag is worth: --key Home, --pictures
+  coach.py trends             what to sell, keep and buy, from the log of every day's prices
   coach.py prices, farm, log  what orbs are worth, what is worth picking up, what the game's log says
 
 Every command knows --help. It starts the tool with the Python that setup prepared, so nothing has to be activated first.
@@ -39,7 +40,7 @@ import os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TOOLS = {'start': 'start', 'card': 'card', 'plan': 'plan', 'now': 'now', 'hunt': 'hunt', 'waystone': 'waystone', 'db': 'reference', 'wiki': 'wiki', 'tree': 'tree_scan', 'worth': 'worth', 'numbers': 'engine', 'filter': 'loot_filter', 'resale': 'resale', 'share': 'share',
-         'sync': 'imports', 'login': 'login', 'profile': 'draft', 'update': 'update', 'upgrade': 'self_update', 'patch': 'patch', 'art': 'tree_art', 'prices': 'prices', 'bag': 'bag', 'farm': 'farm', 'log': 'gamelog', 'characters': 'roster', 'play': 'roster', 'display': '../display/server', 'setup': '../setup'}
+         'sync': 'imports', 'login': 'login', 'profile': 'draft', 'update': 'update', 'upgrade': 'self_update', 'patch': 'patch', 'art': 'tree_art', 'prices': 'prices', 'trends': 'trends', 'bag': 'bag', 'farm': 'farm', 'log': 'gamelog', 'characters': 'roster', 'play': 'roster', 'display': '../display/server', 'setup': '../setup'}
 
 
 def python():

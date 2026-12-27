@@ -26,6 +26,7 @@ acts in it (https://www.pathofexile.com/developer/docs). So:
 - **A click on a line** in the lists puts it away for 12 hours, a second click keeps it. A heads-up that was put away can be kept for some seconds. A click on the second suggestion shows that one on the tree, the button in the corner makes the tree bigger.
 - **Exchange:** in maps of a trade league the page shows what a Divine and a Chaos Orb are worth, from poe.ninja, new every hour: a card under the road, or a line at the top when there is no room. New rates fill the screen for a minute,
   never over market finds or the bag. A click on the rates opens that view at any time, a click or Escape ends it. The percent is the change since yesterday, the line is the last week.
+  Under it stand up to three things each to sell, to keep and to buy, with how often such a signal was right in the log ("The log of prices" in section 8).
 - Everything on it can be reached with Tab and Enter. The arrows next to the act are only there when the game's log cannot be read.
 - After a change in the code run `coach.py display` again: the new server takes over the port, the open window stays and loads itself again.
 - It ends four minutes after nobody looks at it any more. With `phone` or `none` it stays as long as the game runs.
@@ -201,7 +202,12 @@ and what the filter does not know. Every step from 2 up has a beam and a sound. 
 
 - `coach.py db` is the reference database, made by `coach.py update` from Path of Building: passives with the names of every class, gems, supports, bases, uniques, areas.
 - `coach.py wiki` searches the offline copy of the PoE 2 wiki. `--update` fetches what changed. Look at the mark on every result: `unverified_pre_1_0` may be out of date.
-- `coach.py prices` asks poe.ninja once an hour at most. `coach.py farm` says what is worth picking up at the player's level, from `db/farm.json`.
+- `coach.py prices` gets the whole price list of poe.ninja. With the page open in maps that happens once an hour, and the bag uses that list.
+- **The log of prices:** each list also goes into `player/prices/<league>/<day>.json`, in Divine Orbs, stacks and uniques, one file a day. Days nobody played are filled from poe.ninja's line of the last week.
+  `coach.py trends` says what to sell or keep of the stash and what is worth buying, `coach.py trends "Omen of Whittling"` shows every day of one thing, and `coach.py trends --have "9 Divine Orb" "0 Vaal Orb"` writes down
+  what lies in the stash. Sell: 15% or more down in a week and near its lowest. Buy or keep: 15% or more up, near its highest and 5% up in 3 days. Below 50 Divine traded a day there is no signal, and a buy costs at most a third of
+  the Divine Orbs in the stash. On the first 17 days of Conquerors of Wraeclast a buy was up 3 days later 69% of the time, a sell was down 56%. That is one league and a small edge, the page counts it again on your own log.
+- `coach.py farm` says what is worth picking up at the player's level, from `db/farm.json`.
   That file comes with Wraeclastr, so nobody edits it. What a coach finds goes in `player/farm.json`, in the same shape. The same `id` takes the place of a tip, `{"id": "...", "off": true}` takes it out.
 
 ## 9. After a patch

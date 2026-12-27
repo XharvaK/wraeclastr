@@ -55,6 +55,9 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 #hourly section{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;padding:1.6rem 1.8rem 1.4rem;text-align:center}
 #hourly h2{color:var(--gold);font-size:2rem}#hourly .orbs_{width:6.5rem;height:6.5rem;vertical-align:middle}#hourly .pair{display:flex;align-items:center;gap:1.1rem;font-family:var(--big);font-size:3rem;color:var(--ash)}
 #hourly b{font-family:var(--big);font-size:7rem;line-height:1}#hourly p{font-size:1.7rem;color:var(--ash);line-height:1.3}#hourly p span{color:var(--bone)}
+#hourly.more{grid-template-rows:minmax(0,1fr) auto}#hourly.more section{padding:.9rem 1.8rem .8rem}#hourly.more .orbs_{width:4.2rem;height:4.2rem}#hourly.more b{font-size:5rem}#hourly.more .pair{font-size:2.2rem}
+#hourly.more svg{height:3.6rem}#hourly.more section>p:last-child{display:none}#hourly .sign{padding:.9rem 1.2rem 1rem;min-width:0}#hourly .sign h2{font-size:1.45rem;display:flex;justify-content:space-between;align-items:baseline}#hourly .sign h2 span{font-size:1.1rem;color:var(--ash)}
+#hourly .sign li{display:grid;grid-template-columns:2.2rem minmax(0,1fr) auto;gap:.6rem;align-items:center;margin-top:.45rem;font-size:1.3rem;color:var(--bone);list-style:none}#hourly .sign li .orbs_{width:2.2rem;height:2.2rem}#hourly .sign li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hourly .sign em{font-style:normal;color:var(--ash)}
 #hourly svg{width:100%;height:6.5rem;overflow:visible;fill:none;stroke:var(--gold);stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
 #state{color:var(--ash)}#state i{display:inline-grid;place-items:center;width:1.7rem;height:1.7rem;margin-right:.6rem;border-radius:50%;background:var(--warn);color:#190b04;font-style:normal;font-size:1.3rem;line-height:1}#state .note,#state button{color:var(--warn)}#state button{text-decoration:underline;text-underline-offset:.2em}
 #clock{font-family:var(--big);font-size:2.9rem;line-height:1;margin-left:.6rem}
@@ -307,10 +310,14 @@ function exchange(){return S.rates?`<div class="rates"${OPENS()}><h2 class="head
    A click or Escape ends it */
 const MINUTE=60,wideRates=()=>!PHONE&&innerWidth>innerHeight,OPENS=()=>wideRates()?' role="button" tabindex="0" data-rates title="Show it big"':'';let seenRates=0,openRates=0;
 function showRates(on){openRates=on?Date.now()+MINUTE*1000:0;if(!on)seenRates=S.rates.at;hourly()}
+/* what falls for a week mostly goes on falling, what rises mostly goes on rising. right: how often that was so in the log */
+const signs=g=>[['sell','Sell, it falls'],['keep','Keep, it rises'],['buy','Buy, it rises']].map(([k,t])=>{const[a,n]=g.right[k==='sell'?'sell':'buy'];
+  return`<div class="panel framed sign"><h2>${t}${n>=20?`<span>right ${Math.round(100*a/n)}%</span>`:''}</h2><ul>${g[k].map(x=>`<li>${x.icon?orb(x.icon,''):'<i></i>'}<span>${x.n?x.n+' ':''}${esc(x.name)}</span><em>${k==='buy'?x.price:(x.week>0?'+':'')+x.week+'%'}</em></li>`).join('')||'<li><i></i><span>Nothing now</span></li>'}</ul></div>`}).join('');
 function hourly(){
   const r=S?.rates,e=$('hourly'),on=!!r&&wideRates()&&!wantsTour()&&(Date.now()<openRates||Date.now()/1000-r.at<MINUTE&&seenRates!==r.at&&!['market','bag'].includes(S.board?.kind));
+  const g=S?.signals,more=!!g&&['sell','keep','buy'].some(k=>g[k].length);e.classList.toggle('more',more);
   if(on)put('hourly',r.lines.map(l=>{const d=l.days,top=d.length>2&&l.rate>=Math.max(...d),low=d.length>2&&l.rate<=Math.min(...d);
-    return`<section class="panel framed"><h2>1 ${esc(l.one)}</h2><div class="pair">${orb(l.icons[0],l.one)}=${orb(l.icons[1],l.other)}</div><b class="leaf">${rate(l.rate)}</b><p>${esc(l.other)}${l.change==null?'':`<br><span>${moved(l.change)}</span> since yesterday`}</p>${week(d)}<p>${top?'<span>Highest</span> in a week':low?'<span>Lowest</span> in a week':d.length>2?`${rate(Math.min(...d))} to ${rate(Math.max(...d))} this week`:''}</p></section>`}).join(''));
+    return`<section class="panel framed"><h2>1 ${esc(l.one)}</h2><div class="pair">${orb(l.icons[0],l.one)}=${orb(l.icons[1],l.other)}</div><b class="leaf">${rate(l.rate)}</b><p>${esc(l.other)}${l.change==null?'':`<br><span>${moved(l.change)}</span> since yesterday`}</p>${week(d)}<p>${top?'<span>Highest</span> in a week':low?'<span>Lowest</span> in a week':d.length>2?`${rate(Math.min(...d))} to ${rate(Math.max(...d))} this week`:''}</p></section>`}).join('')+(more?signs(g):''));
   e.classList.toggle('on',on);
 }
 function top_(say){

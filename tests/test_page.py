@@ -62,7 +62,9 @@ def views(warrior, witch):
     bag = lambda things, other=0: dict(calm, said=says, board=dict(kind='bag', quiet=True, id='b', total='3.4 Divine', old=True, things=things, other=other, strange=['data:image/webp;base64,UklGRg=='] * min(8, other)))
     rate = lambda one, other, n: dict(one=one, other=other, icons=['ab12.webp', None], rate=n, days=[n * .9, n * 1.1, n * .8, n], change=-12)
     rates = lambda old: dict(at=now + 45 - old, lines=[rate('Divine', 'Exalted', 1354.6), rate('Chaos', 'Exalted', 14.92), rate('Divine', 'Chaos', 123.77)])  # 45: the browser needs a moment
-    return dict(bag=(bag(rich + poor, 14), 1280, 720), bagwindow=(bag(rich + poor, 14), 946, 503), bagphone=(bag(rich + poor, 14), 390, 844), bagtwo=(bag(rich[1:3] + poor[:1]), 1280, 720), bagpoor=(bag(poor, 1), 1280, 720),
+    mine = lambda *names: [dict(name=n, n=11, week=-28, worth=157, price='2.5 Divine', icon='ab12.webp') for n in names]
+    signs = dict(sell=mine('Orb of Chance', 'Greater Essence of the Infinite', 'Ancient Rune of Discovery'), keep=[], buy=mine('Perfect Orb of Transmutation'), right=dict(buy=[346, 498], sell=[3, 9]))
+    return dict(signs=(dict(calm, rates=rates(0), signals=signs), 1280, 720), signswindow=(dict(calm, rates=rates(0), signals=signs), 946, 503), bag=(bag(rich + poor, 14), 1280, 720), bagwindow=(bag(rich + poor, 14), 946, 503), bagphone=(bag(rich + poor, 14), 390, 844), bagtwo=(bag(rich[1:3] + poor[:1]), 1280, 720), bagpoor=(bag(poor, 1), 1280, 720),
                 market=(shop, 1280, 720), marketwindow=(shop, 946, 503), marketphone=(shop, 390, 844), step=(step, 1280, 720), stepwindow=(step, 946, 503), broken=(dict(calm, spirit=spirit(-30), jobs=broken + calm['jobs']), 1280, 720),
                 headsup=(dict(calm, routes=two, heads=[dict(key='head:x', a='Act 6 takes 10% off every element', b='Then this', hunt=None)]), 1280, 720), picks=(dict(calm, routes=two), 1280, 720), nolog=(dict(act, session=None, log=False), 1280, 720), closed=(dict(act, session=None, log=True, game=False), 1280, 720), coach=(dict(calm, said=says), 1280, 720), calm=(calm, 1280, 720), big=(dict(calm, jobs=[dict(key='points', kind='fix', a='2 points to spend', b='', icon=None, where='look'), *calm['jobs']]), 1280, 720),
                 act=(act, 1280, 720), actcoach=(dict(act, said=says), 1280, 720), spirit=(dict(calm, said=says, spirit=dict(total=142, reserved=100, spare=42)), 1280, 720), unknown=(dict(calm, lights=[]), 1280, 720), phone=(calm, 390, 844),
@@ -143,6 +145,12 @@ def test_the_rates_have_one_place(seen):
 def test_new_rates_fill_the_screen_and_a_click_ends_it(seen, view):
     x = seen[view]['rates']; assert x['big'] and not x['cut'] and not x['after'], x
     assert all(n in x['said'] for n in ('1,355', '14.9', '124')), x
+
+
+@pytest.mark.parametrize('view', ['signs', 'signswindow'])
+def test_what_to_sell_and_to_buy_stands_under_the_rates(seen, view):
+    x = seen[view]['rates']; assert x['big'] and not x['cut'] and not x['after'] and x['opened'] and x['closed'], x
+    assert all(n in x['said'] for n in ('Orb of Chance', '-28%', 'Nothing now', '2.5 Divine', 'right 69%')) and x['said'].count('right') == 2, 'nine times are too few for a percentage'
 
 
 @pytest.mark.parametrize('view', ['rates', 'ratestop', 'hourly', 'hourlyshop'])

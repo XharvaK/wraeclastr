@@ -70,7 +70,7 @@ def state():
         cache['last_ask'] = time.time()
         snaps, a = imports.snapshots(), sync.status(); mine = hidden.others(engine.pid)
         stamp = (mtime(core.answers()), mtime(core.PLAN) + mtime(core.PROFILE) + mtime(core.SETTINGS), mtime(now.MARKET) + mtime(now.MAPCARD) + mtime(now.BAG) + (time.time() - mtime(now.BAG) < 60), mtime(now.CLOSED) + mtime(now.AWAY) + mtime(engine_.STATS) + mtime(card.FILE), snaps[-1] if snaps else '',
-                 a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER) + mtime(now.PATCH), mtime(WELCOME) + mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.OWN) + mtime(farm.STATE) + mtime(prices.FILE) + mtime(prices.RATES))
+                 a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER) + mtime(now.PATCH), mtime(WELCOME) + mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.OWN) + mtime(farm.STASH) + mtime(farm.STATE) + mtime(prices.FILE) + mtime(prices.RATES))
         if stamp != cache['stamp']:
             s = now.refresh()
             s['pob'] = 'open' if mine else 'timer' if engine.running() else 'manual' if not sync.automatic() else 'closed'
@@ -150,7 +150,7 @@ def update_filter():
 def look_into_the_bag(window):
     try:
         odd = []; found = bag.read(pc.picture_of(window), odd); bag.show(found, odd)
-        if found and time.time() - prices.load()['at'] > 6 * 3600:
+        if found and time.time() - prices.load()['at'] > HOUR + AGAIN:  # not while the hourly look is about to get them
             try: prices.fetch(); bag.show(found, odd)
             except (Exception, SystemExit) as e: log(f'bag prices: {type(e).__name__}: {e}')
     except Exception as e: log(f'bag: {type(e).__name__}: {e}'); bag.say('That did not work', ['The picture of the bag could not be read. Tell your coach.'])
@@ -318,11 +318,12 @@ def keep_syncing(turn):
 
 
 rates_due = 0
-HOUR, AGAIN = 3600, 600  # seconds between two looks at the rates, and after one that failed
+HOUR, AGAIN = 3600, 600  # seconds between two looks at the prices, and after one that failed
 
 
 def look_at_rates():
-    """What the orbs are worth against each other, once an hour and only in maps. In a thread, so a slow answer holds nothing up."""
+    """What the orbs are worth against each other, and the whole price list for the bag, the signals and the log of prices: once an hour and only in maps.
+    In a thread, so a slow answer holds nothing up."""
     global rates_due
     if time.time() < rates_due: return
     rates_due = time.time() + AGAIN
@@ -333,7 +334,10 @@ def look_at_rates():
     def go():
         global rates_due
         try: prices.fetch_rates(); rates_due = time.time() + HOUR
-        except Exception as e: log(f'the rates: {type(e).__name__}: {e}')
+        except Exception as e: return log(f'the rates: {type(e).__name__}: {e}')
+        if time.time() - prices.load()['at'] > HOUR - 300:
+            try: prices.fetch()
+            except (Exception, SystemExit) as e: log(f'the price list: {type(e).__name__}: {e}')
     threading.Thread(target=go, daemon=True).start()
 
 

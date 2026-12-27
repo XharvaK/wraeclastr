@@ -14,7 +14,7 @@ def world(monkeypatch, tmp_path):
         if '/overview' in path: return dict(core=dict(rates=dict(exalted=360, chaos=24)))
         return dict(pairs=[dict(id=k, history=[dict(timestamp=day(n), rate=r * (10 - n) / 10) for n in range(9)]) for k, r in (('exalted', 400), ('chaos', 20), ('annul', 3))])
     monkeypatch.setattr(prices, 'RATES', str(tmp_path / 'rates.json')); monkeypatch.setattr(prices, 'ask', ask)
-    monkeypatch.setattr(prices, 'league', lambda: 'Somewhere'); monkeypatch.setattr(prices, 'solo', lambda: False)
+    monkeypatch.setattr(prices, 'league', lambda: 'Somewhere'); monkeypatch.setattr(prices, 'solo', lambda: False); monkeypatch.setattr(prices, 'fetch', lambda: None)
     return asked
 
 
