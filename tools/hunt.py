@@ -43,8 +43,8 @@ SITE = 'https://www.pathofexile.com'
 CALLS = os.path.join(core.AUTO, 'market_calls.json')
 # (calls, seconds): the market's own limits per address (Dec 2026) with room to spare, because the player's browser counts too.
 LIMITS = {'POST': [(4, 10), (12, 60), (25, 300)], 'GET': [(9, 4), (13, 12), (42, 300)]}
-# Within all of those, 27 calls of both kinds in two minutes still earned a 10 minute pause, and so did 19. So: never more than this in 5 minutes.
-ALL_CALLS, ONE_HUNT = 16, 12
+# Within all of those, 27 calls of both kinds in two minutes still earned a 10 minute pause, and so did 19, and 16 in five minutes. So: never more than this in 5 minutes.
+ALL_CALLS, ONE_HUNT = 14, 12
 # A clear upgrade: damage and survival together go up by CLEAR percent, and by DEAR more the closer the price comes to "max"
 # (so 5% for next to nothing, 12% for the whole budget). When something the character survives or deals falls by more than SLIP, that loss counts double.
 CLEAR, DEAR, SLIP = 5, 7, 2
