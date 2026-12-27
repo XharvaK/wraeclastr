@@ -199,6 +199,29 @@ def judge(c, cls, act, before, worn, it, slot, spec):
                 warn=[f'{n} {a} short' for a, n in short.items()] + [f'{n} {a} short for gem level {wants[1]}' for a, n in soon.items() if a not in short] + under + ([f'carries {carries} Attributes'] if carries >= 15 and not core.profile()['gear']['attributes'] else []))
 
 
+# ---------- the anoint ----------
+
+def anoint_of(it):
+    """The notable an amulet gives, by its name, or None."""
+    said = (re.match(r'Allocates (?:\[[^|\]]*\|)?([^\]]+)', x if isinstance(x, str) else x.get('description') or '') for x in (it or {}).get('enchantMods') or [])
+    return next((m[1] for m in said if m), None)
+
+
+def anoint_cost(name):
+    """What the three Liquid Emotions for it cost today, in Exalted. None when that is not known."""
+    try: nodes = core.read_json(core.pob_file('TreeData', core.tree_version(), 'tree.json'), {}).get('nodes', {}).values()
+    except (OSError, ValueError, SystemExit): return None
+    recipe = next((n['recipe'] for n in nodes if n.get('recipe') and n.get('name') == name), None)
+    stack = prices.load()['stack']; each = [next((v[0] for k, v in stack.items() if k.endswith('Liquid ' + x) and not k.startswith('Ancient')), None) for x in recipe or []]
+    return sum(each) if each and None not in each else None
+
+
+def anointed(it, worn):
+    """The same amulet with the anoint of the worn one. As it is when it has its own already, or when it is corrupted and takes none."""
+    if not anoint_of(worn) or anoint_of(it) or it.get('corrupted') or it.get('duplicated'): return it
+    return dict(it, enchantMods=[*(it.get('enchantMods') or []), *[x for x in worn['enchantMods'] if anoint_of({'enchantMods': [x]})]])
+
+
 # ---------- queries ----------
 
 ORBS = {'chaos': 'Chaos Orb', 'regal': 'Regal Orb', 'alch': 'Orb of Alchemy', 'vaal': 'Vaal Orb', 'annul': 'Orb of Annulment', 'chance': 'Orb of Chance', 'aug': 'Orb of Augmentation', 'transmute': 'Orb of Transmutation', 'mirror': 'Mirror of Kalandra',
@@ -451,13 +474,18 @@ def hunt(spec=None):
     found, total, every, asked = aimed(spec, c, least, weighed) if weighed else gather(spec, c, least, worn)
     ways = asked.pop('ways', None)
     rated, broke = [], collections.Counter()
+    oil = anoint_of(worn) if spec['slot'] == 'amulet' else None; again = anoint_cost(oil) if oil else None  # a new amulet comes without it, and it is part of the price
     for r, qid in found:
-        r['item'] = dict(r['item'], **at); j, cost = judge(c, cls, ahead, before, worn, r['item'], slot, spec), in_exalted((r.get('listing') or {}).get('price') or {})
+        r['item'] = dict(r['item'], **at); fit = anointed(r['item'], worn) if oil else r['item']
+        j, cost = judge(c, cls, ahead, before, worn, fit, slot, spec), in_exalted((r.get('listing') or {}).get('price') or {})
         if isinstance(j, str): broke[j] += 1
-        elif cost: rated.append((r, j, qid, cost))
+        elif cost:
+            j['fit'] = fit
+            if fit is not r['item']: cost += again or 0; j['warn'].append(f'counted with {oil} anointed again' + (f', about {again:.0f} Exalted more' if again else ', and what that costs is not known'))
+            rated.append((r, j, qid, cost))
         else: broke['priced in an orb without a known value'] += 1
     rated = sorted(rated, key=lambda x: -x[1]['score'])[:TRY]
-    tried = engine.try_on(source, ahead, [r['item'] for r, _, _, _ in rated], True)
+    tried = engine.try_on(source, ahead, [j['fit'] for _, j, _, _ in rated], True)
     for (r, j, _, _), m in zip(rated, tried):
         j['tried'] = m and {k: m[k] for k in engine.TRIED}; j['facts'] = facts.told((m['damage'],), m['seen']) + m['more'] + facts.heavy(m['seen']) if m else []
         if m and m['dressed']: j['warn'].append('counted with the quality and runes yours has')

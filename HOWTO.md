@@ -144,6 +144,7 @@ Areas far above the character's level belong to another character and do not cou
 - A word the market does not know stops the hunt and names the closest lines. So does one that kind of item cannot have, like block on a ring.
 - When nothing at all is for sale, the hunt says what it asked for. Read that before you believe that nobody sells it, and ask for less.
 - A jewel goes into a Jewel Socket that is still empty, otherwise in the place of the one that does least. The hunt and `coach.py card item jewel "line" "line"` both say which.
+- An amulet for sale has no anoint. When the worn one has, the hunt puts the same notable on each it tries, and counts what the three Liquid Emotions for it cost today as part of the price. A corrupted amulet takes none, and one with its own keeps that.
 - A unique only needs its name: `coach.py hunt jewel --unique "Prism of Belief" --want "level of all flicker strike skills"`. `--unique` without a name lists the uniques for that slot with their prices.
 - Without a budget it follows the act: 1 Exalted Orb in Act 1, 10 in maps.
 - It finds what costs up to the budget and shows something dearer only when it is much better, never above three times the budget (in maps 1 Divine Orb).
