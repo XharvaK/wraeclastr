@@ -16,7 +16,7 @@ MEASURE = '''<script>setTimeout(async function look(n){
     line:document.querySelector('#say').textContent,cards:0,cutoff:[...document.querySelectorAll('.find')].filter(e=>e.scrollHeight>e.clientHeight+1||e.getBoundingClientRect().bottom>document.querySelector('#board').getBoundingClientRect().bottom+1).map(e=>e.textContent),
     watch:[...document.querySelectorAll('.find .watch')].map(e=>e.textContent),finds:document.querySelectorAll('.find').length,on_top:pairs('.find')||pairs('#page>*'),nested:document.querySelectorAll('button button,[role=button] button').length,fix:[...document.querySelectorAll('#todo .fix .slot')].map(e=>e.textContent),
     head:document.querySelector('#orbs h2').textContent,arrows:document.querySelectorAll('[data-act]').length,spirit:[...document.querySelectorAll('#orbs .bad')].filter(e=>e.offsetHeight).length===1,close:!!document.querySelector('.bar [data-post="/close"]'),puts:document.querySelectorAll('#todo .put').length,inert:document.querySelector('#page').inert,
-    small:[...document.querySelectorAll('.act,#help,.bar button,#zoom:not([hidden])')].filter(e=>e.offsetHeight&&(e.offsetHeight<44||e.offsetWidth<44)).map(e=>e.textContent||e.id),bag:bag(),rates:rates_(),...look_at_tour(),...click(),card:await card()},'*')},1500,40);
+    small:[...document.querySelectorAll('.act,#help,.bar button,#zoom:not([hidden])')].filter(e=>e.offsetHeight&&(e.offsetHeight<44||e.offsetWidth<44)).map(e=>e.textContent||e.id),bag:bag(),less:less(),rates:rates_(),...look_at_tour(),...click(),card:await card()},'*')},1500,40);
   function pairs(q){const r=[...document.querySelectorAll(q)].map(e=>e.getBoundingClientRect()).filter(b=>b.height);return r.some((a,i)=>r.some((b,j)=>j>i&&a.left<b.right-2&&b.left<a.right-2&&a.top<b.bottom-2&&b.top<a.bottom-2))}
   /* a heads-up is put away and offers the way back, a click on the second suggestion shows it, and the button makes the tree bigger and small again */
   function click(){const x={},page=document.querySelector('#page'),no=document.querySelector('#say [data-post^="/away/"]'),pick=document.querySelectorAll('.pick[data-step]')[1],z=()=>document.querySelector('#zoom');
@@ -35,6 +35,9 @@ MEASURE = '''<script>setTimeout(async function look(n){
   function bag(){const all=[...document.querySelectorAll('#bag *')],p=document.querySelector('#board').getBoundingClientRect();
     return{prizes:document.querySelectorAll('.prize').length,coins:document.querySelectorAll('.coin').length,foot:document.querySelector('#odd')?.innerText,text:[...document.querySelectorAll('.prize strong')].map(e=>e.textContent),
       out:all.filter(e=>{const b=e.getBoundingClientRect();return b.bottom>p.bottom+1||b.right>p.right+1||e.matches('.prize,.prize p,.prize strong,#odd,#prizes')&&(e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+3)}).map(e=>e.className||e.tagName),small:[...document.querySelectorAll('.prize .pic')].filter(e=>e.offsetHeight<3.5*parseFloat(getComputedStyle(document.documentElement).fontSize)).length}}
+  /* the bag comes over a page that is there already: the words of the list stay the same, its room does not */
+  function less(){const b=S.board;if(b?.kind!=='bag')return null;S.board=null;draw();const before=document.querySelectorAll('#todo li').length;S.board=b;draw();
+    const t=document.querySelector('#todo'),end=t.getBoundingClientRect().bottom;return{before,after:document.querySelectorAll('#todo li').length,out:[...t.querySelectorAll('li')].filter(e=>e.getBoundingClientRect().bottom>end).length}}
   /* the orbs against each other: where they stand, and whether anything is cut */
   function rates_(){const big=document.querySelector('#hourly'),x={card:seen_('#next .rates'),line:seen_('#rates img')||seen_('#rates b'),big:big.offsetHeight>0,said:big.innerText,cut:[...big.querySelectorAll('section')].filter(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1).length};if(x.big)big.click();x.after=big.offsetHeight>0;const o=document.querySelector('[data-rates]');if(o){o.click();x.opened=big.offsetHeight>0;big.click();x.closed=!big.offsetHeight}return x}
   function seen_(q){const e=document.querySelector(q);return!!e&&e.offsetHeight>0}</script>'''
@@ -64,7 +67,8 @@ def views(warrior, witch):
     rates = lambda old: dict(at=now + 45 - old, lines=[rate('Divine', 'Exalted', 1354.6), rate('Chaos', 'Exalted', 14.92), rate('Divine', 'Chaos', 123.77)])  # 45: the browser needs a moment
     mine = lambda *names: [dict(name=n, n=11, week=-28, worth=157, price='2.5 Divine', icon='ab12.webp') for n in names]
     signs = dict(sell=mine('Orb of Chance', 'Greater Essence of the Infinite', 'Ancient Rune of Discovery'), keep=[], buy=mine('Perfect Orb of Transmutation'), right=dict(buy=[346, 498], sell=[3, 9]))
-    return dict(signs=(dict(calm, rates=rates(0), signals=signs), 1280, 720), signswindow=(dict(calm, rates=rates(0), signals=signs), 946, 503), bag=(bag(rich + poor, 14), 1280, 720), bagwindow=(bag(rich + poor, 14), 946, 503), bagphone=(bag(rich + poor, 14), 390, 844), bagtwo=(bag(rich[1:3] + poor[:1]), 1280, 720), bagpoor=(bag(poor, 1), 1280, 720),
+    goals = [dict(key=f'goal:{n}', kind='goal', a=n, b='A few words', icon=None) for n in ('Six Atlas points', 'Ten Ritual maps', 'After Doryani')]
+    return dict(baggoals=(dict(bag(rich[:4]), jobs=goals), 1280, 720), signs=(dict(calm, rates=rates(0), signals=signs), 1280, 720), signswindow=(dict(calm, rates=rates(0), signals=signs), 946, 503), bag=(bag(rich + poor, 14), 1280, 720), bagwindow=(bag(rich + poor, 14), 946, 503), bagphone=(bag(rich + poor, 14), 390, 844), bagtwo=(bag(rich[1:3] + poor[:1]), 1280, 720), bagpoor=(bag(poor, 1), 1280, 720),
                 market=(shop, 1280, 720), marketwindow=(shop, 946, 503), marketphone=(shop, 390, 844), step=(step, 1280, 720), stepwindow=(step, 946, 503), broken=(dict(calm, spirit=spirit(-30), jobs=broken + calm['jobs']), 1280, 720),
                 headsup=(dict(calm, routes=two, heads=[dict(key='head:x', a='Act 6 takes 10% off every element', b='Then this', hunt=None)]), 1280, 720), picks=(dict(calm, routes=two), 1280, 720), nolog=(dict(act, session=None, log=False), 1280, 720), closed=(dict(act, session=None, log=True, game=False), 1280, 720), coach=(dict(calm, said=says), 1280, 720), calm=(calm, 1280, 720), big=(dict(calm, jobs=[dict(key='points', kind='fix', a='2 points to spend', b='', icon=None, where='look'), *calm['jobs']]), 1280, 720),
                 act=(act, 1280, 720), actcoach=(dict(act, said=says), 1280, 720), spirit=(dict(calm, said=says, spirit=dict(total=142, reserved=100, spare=42)), 1280, 720), unknown=(dict(calm, lights=[]), 1280, 720), phone=(calm, 390, 844),
@@ -159,6 +163,10 @@ def test_a_click_on_the_rates_shows_them_big(seen, view): x = seen[view]['rates'
 
 @pytest.mark.parametrize('view', ['hourlyshop', 'hourlyphone'])
 def test_new_rates_never_cover_finds_or_a_phone(seen, view): assert not seen[view]['rates']['big'] if view == 'hourlyshop' else seen[view]['rates']['card']
+
+
+def test_a_list_is_cut_again_when_the_bag_takes_its_room(seen):
+    x = seen['baggoals']['less']; assert x['before'] == 3 and 0 < x['after'] < 3 and not x['out'], x
 
 
 def test_the_first_look_comes_only_once(seen): assert seen['calm']['cards'] == 0

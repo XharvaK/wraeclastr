@@ -264,8 +264,9 @@ const medal=(e,v,top)=>`<span class="medal${v>=top?' full':''}" style="--c:var(-
 const plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`,num=n=>n.toLocaleString('en-US');
 let S=null,raw='',misses=0,newsTimer;
 
-function panel(id,html){const e=$(id);if(e._html===html)return;const key=e.contains(document.activeElement)&&document.activeElement.closest('[data-key]')?.dataset.key; /* who works with the keyboard stays on the line */
-  e._html=html;e.innerHTML=html;if(id==='orbs')e.classList.remove('tight-pool');fit(id);if(key)[...e.querySelectorAll('[data-key]')].find(x=>x.dataset.key===key)?.querySelector('.put')?.focus({preventScroll:true})}
+function panel(id,html){const e=$(id),size=()=>e.clientWidth+'x'+e.clientHeight;if(e._html===html&&e._size===size())return; /* the same words in less room, under a bag or finds, have to be fitted again */
+  const key=e.contains(document.activeElement)&&document.activeElement.closest('[data-key]')?.dataset.key; /* who works with the keyboard stays on the line */
+  e._html=html;e.innerHTML=html;if(id==='orbs')e.classList.remove('tight-pool');fit(id);e._size=size();if(key)[...e.querySelectorAll('[data-key]')].find(x=>x.dataset.key===key)?.querySelector('.put')?.focus({preventScroll:true})}
 /* a list never runs out of its panel: the last lines go, and they are the ones that matter least */
 function fit(id){const e=$(id),over=()=>{const end=e.getBoundingClientRect().bottom-parseFloat(getComputedStyle(e).paddingBottom)+2;return[...e.children].some(x=>!x.matches('.art')&&[x,...x.children].some(y=>y.getBoundingClientRect().bottom>end))};
   if(id==='orbs')for(const x of['#pool','#attr'])if(over()){const el=e.querySelector(x);if(el){el.remove();if(x==='#pool')e.classList.add('tight-pool')}}
