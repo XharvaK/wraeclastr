@@ -96,7 +96,8 @@ def fetch_rates():
 
 
 def rates():
-    """The rates for the page, or None: each with the days before it and the change since yesterday in percent."""
+    """The rates for the page, or None: each with the days before it and the change since yesterday in percent.
+    dates: the days of all of them, the last one is today."""
     d = core.read_json(RATES, {})
     if d.get('league') != league() or solo() or time.time() - d['at'] > OLD_RATES: return None
     icons, days = core.read_json(os.path.join(core.DATA, 'icons', 'index.json'), {}), d['days']
@@ -104,7 +105,7 @@ def rates():
     def line(one, other, worth):
         now_, was = worth(d['exalted'], d['chaos']), [worth(ex, chaos) for _, ex, chaos in days]
         return dict(one=one, other=other, icons=[icons.get(f'{one} Orb'), icons.get(f'{other} Orb')], rate=now_, days=[*was, now_], change=round(100 * (now_ / was[-1] - 1)) if yesterday else None)
-    return dict(at=d['at'], lines=[line('Divine', 'Exalted', lambda ex, chaos: ex), line('Chaos', 'Exalted', lambda ex, chaos: ex / chaos), line('Divine', 'Chaos', lambda ex, chaos: chaos)])
+    return dict(at=d['at'], dates=[x[0] for x in days] + [time.strftime('%Y-%m-%d', time.gmtime(d['at']))], lines=[line('Divine', 'Exalted', lambda ex, chaos: ex), line('Chaos', 'Exalted', lambda ex, chaos: ex / chaos), line('Divine', 'Chaos', lambda ex, chaos: chaos)])
 
 
 def main(argv=None):

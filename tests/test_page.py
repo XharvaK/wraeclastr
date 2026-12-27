@@ -39,7 +39,12 @@ MEASURE = '''<script>setTimeout(async function look(n){
   function less(){const b=S.board;if(b?.kind!=='bag')return null;S.board=null;draw();const before=document.querySelectorAll('#todo li').length;S.board=b;draw();
     const t=document.querySelector('#todo'),end=t.getBoundingClientRect().bottom;return{before,after:document.querySelectorAll('#todo li').length,out:[...t.querySelectorAll('li')].filter(e=>e.getBoundingClientRect().bottom>end).length}}
   /* the orbs against each other: where they stand, and whether anything is cut */
-  function rates_(){const big=document.querySelector('#hourly'),x={card:seen_('#next .rates'),line:seen_('#rates img')||seen_('#rates b'),big:big.offsetHeight>0,said:big.innerText,cut:[...big.querySelectorAll('section')].filter(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1).length};if(x.big)big.click();x.after=big.offsetHeight>0;const o=document.querySelector('[data-rates]');if(o){o.click();x.opened=big.offsetHeight>0;big.click();x.closed=!big.offsetHeight}return x}
+  function rates_(){const big=document.querySelector('#hourly'),x={card:seen_('#next .rates'),line:seen_('#rates img')||seen_('#rates b'),big:big.offsetHeight>0,said:big.innerText,cut:[...big.querySelectorAll('section')].filter(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1).length};if(x.big)big.click();x.after=big.offsetHeight>0;const o=document.querySelector('[data-rates]');if(o){o.click();x.opened=big.offsetHeight>0;big.click();x.closed=!big.offsetHeight}
+    const two=()=>big.querySelectorAll('[data-pair]')[1];
+    if(o&&!x.closed)return x;if(o){o.click();if(two()){two().click();const c=big.querySelector('.chart'),box=big.getBoundingClientRect(),marks=[...big.querySelectorAll('.plot span,.plot em,.shut,.pair>*')].filter(e=>e.offsetHeight).map(e=>e.getBoundingClientRect());
+      x.week=big.innerText;x.alone=big.querySelectorAll('section').length;x.dots=big.querySelectorAll('.plot i').length;x.out=!c||marks.some(r=>r.left<box.left||r.right>box.right||r.top<box.top||r.bottom>box.bottom);
+      x.over=marks.some((a,i)=>marks.some((b,k)=>k>i&&a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1));if(c)c.click();x.back=big.querySelectorAll('section').length;two().click();big.querySelector('.shut').click();x.shut=!big.offsetHeight;o.click();x.fresh=!big.querySelector('.chart');big.click()}}
+    return x}
   function seen_(q){const e=document.querySelector(q);return!!e&&e.offsetHeight>0}</script>'''
 
 
@@ -63,8 +68,8 @@ def views(warrior, witch):
     rich = [thing('Perfect Orb of Transmutation', 5000, '333.3 Divine', 1e5), thing('Omen of Chaotic Effectiveness'), thing('Greater Essence of the Infinite', 11, sure=False), thing('Ancient Rune of Discovery'), thing('Chaos Orb', 1, '13 Exalted', 13)]
     poor = [thing('Verisium', 254, '5.1 Exalted', 5.1), thing('Greater Orb of Augmentation', 2, '0.9 Exalted', .9), thing('Regal Shard', 2, '0.9 Exalted', .9), thing('Exalted Orb', 1, '1.0 Exalted', 1)]
     bag = lambda things, other=0: dict(calm, said=says, board=dict(kind='bag', quiet=True, id='b', total='3.4 Divine', old=True, things=things, other=other, strange=['data:image/webp;base64,UklGRg=='] * min(8, other)))
-    rate = lambda one, other, n: dict(one=one, other=other, icons=['ab12.webp', None], rate=n, days=[n * .9, n * 1.1, n * .8, n], change=-12)
-    rates = lambda old: dict(at=now + 45 - old, lines=[rate('Divine', 'Exalted', 1354.6), rate('Chaos', 'Exalted', 14.92), rate('Divine', 'Chaos', 123.77)])  # 45: the browser needs a moment
+    rate = lambda one, other, n: dict(one=one, other=other, icons=['ab12.webp', None], rate=n, days=[n * x for x in (.9, 1.1, .8, .82, .81, .97, 1.04, 1)], change=-12)
+    rates = lambda old: dict(at=now + 45 - old, dates=[f'2026-12-{d}' for d in range(20, 28)], lines=[rate('Divine', 'Exalted', 1354.6), rate('Chaos', 'Exalted', 14.92), rate('Divine', 'Chaos', 123.77)])  # 45: the browser needs a moment
     mine = lambda *names: [dict(name=n, n=11, week=-28, worth=157, price='2.5 Divine', icon='ab12.webp') for n in names]
     signs = dict(sell=mine('Orb of Chance', 'Greater Essence of the Infinite', 'Ancient Rune of Discovery'), keep=[], buy=mine('Perfect Orb of Transmutation'), right=dict(buy=[346, 498], sell=[3, 9]))
     goals = [dict(key=f'goal:{n}', kind='goal', a=n, b='A few words', icon=None) for n in ('Six Atlas points', 'Ten Ritual maps', 'After Doryani')]
@@ -159,6 +164,13 @@ def test_what_to_sell_and_to_buy_stands_under_the_rates(seen, view):
 
 @pytest.mark.parametrize('view', ['rates', 'ratestop', 'hourly', 'hourlyshop'])
 def test_a_click_on_the_rates_shows_them_big(seen, view): x = seen[view]['rates']; assert x['opened'] and x['closed'], x
+
+
+@pytest.mark.parametrize('view', ['ratestop', 'hourly', 'hourlywindow', 'signs', 'signswindow'])
+def test_a_click_on_a_pair_shows_its_week_alone(seen, view):
+    """Every day with its number, nothing over the edge or over something else. A click goes back to all pairs, the cross closes it, and next time all pairs come first."""
+    x = seen[view]['rates']; assert x['alone'] == 1 and x['dots'] == 8 and not x['out'] and not x['over'], x
+    assert 'Sun\n20 Dec' in x['week'] and 'Now' in x['week'] and '14.9' in x['week'] and x['back'] >= 3 and x['shut'] and x['fresh'], x
 
 
 @pytest.mark.parametrize('view', ['hourlyshop', 'hourlyphone'])

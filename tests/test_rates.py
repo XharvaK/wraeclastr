@@ -22,6 +22,7 @@ def test_the_rates_and_the_days_before(world):
     prices.fetch_rates(); divine, chaos, both = prices.rates()['lines']
     assert (divine['rate'], chaos['rate'], both['rate']) == (360, 15, 24)
     assert divine['days'][-2:] == [360, 360] and len(divine['days']) == 8 and divine['change'] == 0, 'today counts as now, not as a day before'
+    dates = prices.rates()['dates']; assert len(dates) == 8 and dates == sorted(set(dates)) and dates[-1] == time.strftime('%Y-%m-%d', time.gmtime())
     assert both['change'] == 33 and chaos['change'] == -25
 
 
