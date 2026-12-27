@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core  # noqa: E402
 
 FILE = os.path.join(core.DATA, 'prices.json')
+RATES = os.path.join(core.DATA, 'rates.json')  # Divine, Chaos and Exalted Orbs against each other, for the page
 API = 'https://poe.ninja/poe2/api/economy/'
 STACKS = 'Currency Essences Runes Ritual UncutGems Fragments Abyss SoulCores Breach Idols Verisium Expedition Delirium Forgemarks LineageSupportGems'.split()
 UNIQUES = 'UniqueArmours UniqueAccessories UniqueWeapons UniqueJewels UniqueFlasks UniqueCharms UniqueTablets'.split()
@@ -68,6 +69,38 @@ def load():
     if key not in _cache: _cache.clear(); _cache[key] = core.read_json(FILE, {})
     d = _cache[key]
     return d if d.get('league') == league() else dict(at=0, divine=0, stack={}, uniques=[], missing=[])
+
+
+# ---------- the orbs against each other ----------
+
+OLD_RATES = 6 * 3600  # seconds until rates are no longer worth showing
+
+
+def fetch_rates():
+    """What a Divine is worth now and was on the days before. Two small questions, not the whole list."""
+    q = urllib.parse.quote(league()); r = ask(f'exchange/current/overview?league={q}&type=Currency')['core']['rates']; days = {}
+    if not (r.get('exalted') and r.get('chaos')): raise ValueError(f'no rates for {league()}')
+    try:
+        for p in ask(f'exchange/current/details?league={q}&type=Currency&id=divine-orb')['pairs']:
+            for x in p.get('history') or []:
+                if p['id'] in ('exalted', 'chaos') and x.get('rate'): days.setdefault(x['timestamp'][:10], {})[p['id']] = x['rate']
+    except (OSError, ValueError, KeyError): pass  # the rates of now are what counts
+    today = time.strftime('%Y-%m-%d', time.gmtime())
+    out = dict(at=int(time.time()), league=league(), exalted=r['exalted'], chaos=r['chaos'], days=[[d, x['exalted'], x['chaos']] for d, x in sorted(days.items()) if d < today and len(x) == 2][-7:])
+    core.write_json(RATES, out)
+    return out
+
+
+def rates():
+    """The rates for the page, or None: each with the days before it and the change since yesterday in percent."""
+    d = core.read_json(RATES, {})
+    if d.get('league') != league() or solo() or time.time() - d['at'] > OLD_RATES: return None
+    icons, days = core.read_json(os.path.join(core.DATA, 'icons', 'index.json'), {}), d['days']
+    yesterday = bool(days) and days[-1][0] == time.strftime('%Y-%m-%d', time.gmtime(d['at'] - 86400))
+    def line(one, other, worth):
+        now_, was = worth(d['exalted'], d['chaos']), [worth(ex, chaos) for _, ex, chaos in days]
+        return dict(one=one, other=other, icons=[icons.get(f'{one} Orb'), icons.get(f'{other} Orb')], rate=now_, days=[*was, now_], change=round(100 * (now_ / was[-1] - 1)) if yesterday else None)
+    return dict(at=d['at'], lines=[line('Divine', 'Exalted', lambda ex, chaos: ex), line('Chaos', 'Exalted', lambda ex, chaos: ex / chaos), line('Divine', 'Chaos', lambda ex, chaos: chaos)])
 
 
 def main(argv=None):

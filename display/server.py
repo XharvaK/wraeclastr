@@ -70,7 +70,7 @@ def state():
         cache['last_ask'] = time.time()
         snaps, a = imports.snapshots(), sync.status(); mine = hidden.others(engine.pid)
         stamp = (mtime(core.answers()), mtime(core.PLAN) + mtime(core.PROFILE) + mtime(core.SETTINGS), mtime(now.MARKET) + mtime(now.MAPCARD) + mtime(now.BAG) + (time.time() - mtime(now.BAG) < 60), mtime(now.CLOSED) + mtime(now.AWAY) + mtime(engine_.STATS) + mtime(card.FILE), snaps[-1] if snaps else '',
-                 a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER) + mtime(now.PATCH), mtime(WELCOME) + mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.OWN) + mtime(farm.STATE) + mtime(prices.FILE))
+                 a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER) + mtime(now.PATCH), mtime(WELCOME) + mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.OWN) + mtime(farm.STATE) + mtime(prices.FILE) + mtime(prices.RATES))
         if stamp != cache['stamp']:
             s = now.refresh()
             s['pob'] = 'open' if mine else 'timer' if engine.running() else 'manual' if not sync.automatic() else 'closed'
@@ -317,6 +317,26 @@ def keep_syncing(turn):
             if engine.start(): turn['started'] = engine.since; log('started Path of Building without a window')
 
 
+rates_due = 0
+HOUR, AGAIN = 3600, 600  # seconds between two looks at the rates, and after one that failed
+
+
+def look_at_rates():
+    """What the orbs are worth against each other, once an hour and only in maps. In a thread, so a slow answer holds nothing up."""
+    global rates_due
+    if time.time() < rates_due: return
+    rates_due = time.time() + AGAIN
+    if prices.solo() or now.where()[0] < core.ENDGAME: return
+    d = core.read_json(prices.RATES, {}); left = d.get('at', 0) + HOUR - time.time()
+    if d.get('league') == prices.league() and left > 0: rates_due = time.time() + left; return
+
+    def go():
+        global rates_due
+        try: prices.fetch_rates(); rates_due = time.time() + HOUR
+        except Exception as e: log(f'the rates: {type(e).__name__}: {e}')
+    threading.Thread(target=go, daemon=True).start()
+
+
 def keep_going():
     """Sync, count again after an import, look at the filter, and see whether market finds are still for sale."""
     beat, looked, counted, rest, dressed, turn = 0, time.time(), None, 0, None, dict(again=0, silent=0, started=0)
@@ -337,6 +357,7 @@ def keep_going():
                 else: counted = stand
             who = (now.stats_body(), mtime(os.path.join(os.path.expanduser(core.settings()['game']['filters'] or '-'), loot_filter.title() + '.filter')))
             if who != dressed and imports.newest(): dressed = who; look_at_filter()
+            if imports.newest(): look_at_rates()
             if time.time() - looked > 150: looked = time.time(); check_market()
         except (Exception, SystemExit) as e: log(f'keep_going: {type(e).__name__}: {e}')
     with engine_lock: engine.stop(sync.ask_quit)

@@ -16,7 +16,7 @@ import argparse, hashlib, json, math, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'display')]
-import acts, character, core, engine, draft, facts, farm, gamelog, gear as gearing, imports, reference, roster, slots, sync, todo, totals, worth  # noqa: E402
+import acts, character, core, engine, draft, facts, farm, gamelog, gear as gearing, imports, prices, reference, roster, slots, sync, todo, totals, worth  # noqa: E402
 from core import clock, read_json, write_json  # noqa: E402
 from totals import SHORT  # noqa: E402
 
@@ -441,7 +441,7 @@ def build(note=None):
         skills=skills, gear=gear, uncounted=draft.missing(c), routes=[r for r in routes if r['found'] and not r['done']], done=[r['target'] for r in routes if r['done']], map=tree_map(c), jobs=open_,
         traps=wrong + [say(j) for j in open_ if j['kind'] == 'fix' or j['kind'] != 'done' and j['key'].startswith(('socket:', 'campaign', 'empty:'))], todo=[say(j) for j in open_ if j['kind'] != 'done'], away=[say(j) for j in jobs if j['key'] in hidden],
         goals=standing(plan.get('goals') or []), heads=heads(hero, open_, play, act, ahead, area, later['resistances'], bool(card) and card['kind'] == 'step'), hunting=next((h for h in [read_json(HUNTING, {})] if time.time() - h.get('at', 0) < 90), None),
-        sound=core.settings()['display']['sound'], market=core.market_on(), said=said(plan), board=card, coach=watching(), auto=sync.status(), journal=journal(snaps, muted(plan)), swaps=rated, kept=kept, zone=core.settings()['you']['time_zone'])
+        sound=core.settings()['display']['sound'], market=core.market_on(), said=said(plan), board=card, coach=watching(), auto=sync.status(), journal=journal(snaps, muted(plan)), swaps=rated, kept=kept, rates=prices.rates() if act >= core.ENDGAME else None, zone=core.settings()['you']['time_zone'])
 
 
 # ---------- for the coach ----------

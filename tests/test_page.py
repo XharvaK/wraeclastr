@@ -16,7 +16,7 @@ MEASURE = '''<script>setTimeout(async function look(n){
     line:document.querySelector('#say').textContent,cards:0,cutoff:[...document.querySelectorAll('.find')].filter(e=>e.scrollHeight>e.clientHeight+1||e.getBoundingClientRect().bottom>document.querySelector('#board').getBoundingClientRect().bottom+1).map(e=>e.textContent),
     watch:[...document.querySelectorAll('.find .watch')].map(e=>e.textContent),finds:document.querySelectorAll('.find').length,on_top:pairs('.find')||pairs('#page>*'),nested:document.querySelectorAll('button button,[role=button] button').length,fix:[...document.querySelectorAll('#todo .fix .slot')].map(e=>e.textContent),
     head:document.querySelector('#orbs h2').textContent,arrows:document.querySelectorAll('[data-act]').length,spirit:[...document.querySelectorAll('#orbs .bad')].filter(e=>e.offsetHeight).length===1,close:!!document.querySelector('.bar [data-post="/close"]'),puts:document.querySelectorAll('#todo .put').length,inert:document.querySelector('#page').inert,
-    small:[...document.querySelectorAll('.act,#help,.bar button,#zoom:not([hidden])')].filter(e=>e.offsetHeight&&(e.offsetHeight<44||e.offsetWidth<44)).map(e=>e.textContent||e.id),bag:bag(),...look_at_tour(),...click(),card:await card()},'*')},1500,40);
+    small:[...document.querySelectorAll('.act,#help,.bar button,#zoom:not([hidden])')].filter(e=>e.offsetHeight&&(e.offsetHeight<44||e.offsetWidth<44)).map(e=>e.textContent||e.id),bag:bag(),rates:rates_(),...look_at_tour(),...click(),card:await card()},'*')},1500,40);
   function pairs(q){const r=[...document.querySelectorAll(q)].map(e=>e.getBoundingClientRect()).filter(b=>b.height);return r.some((a,i)=>r.some((b,j)=>j>i&&a.left<b.right-2&&b.left<a.right-2&&a.top<b.bottom-2&&b.top<a.bottom-2))}
   /* a heads-up is put away and offers the way back, a click on the second suggestion shows it, and the button makes the tree bigger and small again */
   function click(){const x={},page=document.querySelector('#page'),no=document.querySelector('#say [data-post^="/away/"]'),pick=document.querySelectorAll('.pick[data-step]')[1],z=()=>document.querySelector('#zoom');
@@ -35,6 +35,8 @@ MEASURE = '''<script>setTimeout(async function look(n){
   function bag(){const all=[...document.querySelectorAll('#bag *')],p=document.querySelector('#board').getBoundingClientRect();
     return{prizes:document.querySelectorAll('.prize').length,coins:document.querySelectorAll('.coin').length,foot:document.querySelector('#odd')?.innerText,text:[...document.querySelectorAll('.prize strong')].map(e=>e.textContent),
       out:all.filter(e=>{const b=e.getBoundingClientRect();return b.bottom>p.bottom+1||b.right>p.right+1||e.matches('.prize,.prize p,.prize strong,#odd,#prizes')&&(e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+3)}).map(e=>e.className||e.tagName),small:[...document.querySelectorAll('.prize .pic')].filter(e=>e.offsetHeight<3.5*parseFloat(getComputedStyle(document.documentElement).fontSize)).length}}
+  /* the orbs against each other: where they stand, and whether anything is cut */
+  function rates_(){const big=document.querySelector('#hourly'),x={card:seen_('#next .rates'),line:seen_('#rates img')||seen_('#rates b'),big:big.offsetHeight>0,said:big.innerText,cut:[...big.querySelectorAll('section')].filter(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1).length};big.click();x.after=big.offsetHeight>0;return x}
   function seen_(q){const e=document.querySelector(q);return!!e&&e.offsetHeight>0}</script>'''
 
 
@@ -58,12 +60,15 @@ def views(warrior, witch):
     rich = [thing('Perfect Orb of Transmutation', 5000, '333.3 Divine', 1e5), thing('Omen of Chaotic Effectiveness'), thing('Greater Essence of the Infinite', 11, sure=False), thing('Ancient Rune of Discovery'), thing('Chaos Orb', 1, '13 Exalted', 13)]
     poor = [thing('Verisium', 254, '5.1 Exalted', 5.1), thing('Greater Orb of Augmentation', 2, '0.9 Exalted', .9), thing('Regal Shard', 2, '0.9 Exalted', .9), thing('Exalted Orb', 1, '1.0 Exalted', 1)]
     bag = lambda things, other=0: dict(calm, said=says, board=dict(kind='bag', quiet=True, id='b', total='3.4 Divine', old=True, things=things, other=other, strange=['data:image/webp;base64,UklGRg=='] * min(8, other)))
+    rate = lambda one, other, n: dict(one=one, other=other, icons=['ab12.webp', None], rate=n, days=[n * .9, n * 1.1, n * .8, n], change=-12)
+    rates = lambda old: dict(at=now + 45 - old, lines=[rate('Divine', 'Exalted', 1354.6), rate('Chaos', 'Exalted', 14.92), rate('Divine', 'Chaos', 123.77)])  # 45: the browser needs a moment
     return dict(bag=(bag(rich + poor, 14), 1280, 720), bagwindow=(bag(rich + poor, 14), 946, 503), bagphone=(bag(rich + poor, 14), 390, 844), bagtwo=(bag(rich[1:3] + poor[:1]), 1280, 720), bagpoor=(bag(poor, 1), 1280, 720),
                 market=(shop, 1280, 720), marketwindow=(shop, 946, 503), marketphone=(shop, 390, 844), step=(step, 1280, 720), stepwindow=(step, 946, 503), broken=(dict(calm, spirit=spirit(-30), jobs=broken + calm['jobs']), 1280, 720),
                 headsup=(dict(calm, routes=two, heads=[dict(key='head:x', a='Act 6 takes 10% off every element', b='Then this', hunt=None)]), 1280, 720), picks=(dict(calm, routes=two), 1280, 720), nolog=(dict(act, session=None, log=False), 1280, 720), closed=(dict(act, session=None, log=True, game=False), 1280, 720), coach=(dict(calm, said=says), 1280, 720), calm=(calm, 1280, 720), big=(dict(calm, jobs=[dict(key='points', kind='fix', a='2 points to spend', b='', icon=None, where='look'), *calm['jobs']]), 1280, 720),
                 act=(act, 1280, 720), actcoach=(dict(act, said=says), 1280, 720), spirit=(dict(calm, said=says, spirit=dict(total=142, reserved=100, spare=42)), 1280, 720), unknown=(dict(calm, lights=[]), 1280, 720), phone=(calm, 390, 844),
                 tour=(dict(act, tour=True), 1280, 720), tourwindow=(dict(calm, tour=True), 946, 503), tourphone=(dict(calm, tour=True, said=says), 390, 844),
-                twice=(dict(calm, heads=[dict(key='x', a=calm['jobs'][0]['a'], b='The same again')]), 1280, 720))
+                rates=(dict(step, spirit=calm['spirit'], rates=rates(600)), 1280, 720), ratestop=(dict(calm, rates=rates(600)), 1280, 720), hourly=(dict(calm, rates=rates(0)), 1280, 720), hourlywindow=(dict(calm, rates=rates(0)), 946, 503),
+                hourlyshop=(dict(shop, rates=rates(0)), 1280, 720), hourlyphone=(dict(calm, rates=rates(0)), 390, 844), twice=(dict(calm, heads=[dict(key='x', a=calm['jobs'][0]['a'], b='The same again')]), 1280, 720))
 
 
 @pytest.fixture(scope='module')
@@ -125,6 +130,23 @@ def test_the_first_look_explains_the_page_and_goes_away(seen, view):
     x = seen[view]
     assert x['cards'] == 4 and not x['cut'] and not x['aside'] and not x['over'], x
     assert not x['after'] and x['again'] == 4 and x['gone'], 'a click ends it, the "?" brings it back, Escape ends it too'
+
+
+def test_the_rates_have_one_place(seen):
+    """A card under the road when there is room, otherwise the line at the top. Without rates neither."""
+    assert seen['rates']['rates']['card'] and not seen['rates']['rates']['line'] and not seen['rates']['rates']['big'], seen['rates']['rates']
+    assert seen['ratestop']['rates']['line'] and not seen['ratestop']['rates']['card'], seen['ratestop']['rates']
+    assert not any(seen['calm']['rates'][k] for k in ('card', 'line', 'big'))
+
+
+@pytest.mark.parametrize('view', ['hourly', 'hourlywindow'])
+def test_new_rates_fill_the_screen_and_a_click_ends_it(seen, view):
+    x = seen[view]['rates']; assert x['big'] and not x['cut'] and not x['after'], x
+    assert all(n in x['said'] for n in ('1,355', '14.9', '124')), x
+
+
+@pytest.mark.parametrize('view', ['hourlyshop', 'hourlyphone'])
+def test_new_rates_never_cover_finds_or_a_phone(seen, view): assert not seen[view]['rates']['big'] if view == 'hourlyshop' else seen[view]['rates']['card']
 
 
 def test_the_first_look_comes_only_once(seen): assert seen['calm']['cards'] == 0
