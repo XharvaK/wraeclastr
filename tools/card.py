@@ -675,7 +675,7 @@ def item(h, slot, lines, base=None, quality=None, level=None, name=None, unique=
                 facts=[f"Against {old or 'nothing in that slot'}: {', '.join(gains[:8]) or 'no difference that can be measured'}" + (f". Damage is that of {facts.named(list(m['skills'])) if m['skills'] else 'the first skill'}{' together' if len(m['skills']) > 1 else ''}" if abs(m['damage']) >= 1 else '')] + ([f"The weakest side {'gets better' if side > 0 else 'gets worse'}: from a {weak} hit of {before[weak]:.0f} to a {low} hit of {then[low]:.0f}, the biggest one survived"] if abs(side) >= CLEAR else []) + ([f"What the numbers leave out: {', '.join((['gains ' + ', '.join(gone[0][:2])] if gone[0] else []) + (['loses ' + ', '.join(gone[1][:2])] if gone[1] else []))}"] if gone[0] or gone[1] else []),
                 catch=holes + [f'{n} {a} short for the next gem level' for a, n in soon.items() if a not in short],
                 true='; '.join(r['took']) or None, unsure=[f"Path of Building cannot read, so not counted: {'; '.join(m['unread'][:3])}"] if m['unread'] else [],
-                next='What it would bring on the market is not known here, only what it does for this character.' if verdict.startswith('SELL') else None)
+                next='What it would bring on the market is not known here, only what it does for this character. coach.py sell asks the market.' if verdict.startswith('SELL') else None)
 
 
 # ---------- now ----------

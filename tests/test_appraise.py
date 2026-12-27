@@ -1,0 +1,101 @@
+"""What an item sells for: made up items and listings, no internet."""
+import pytest
+
+import appraise, hunt, market, prices
+
+GLOVES = '''Item Class: Gloves
+Rarity: Rare
+Gale Hold
+Embroidered Gloves
+--------
+Energy Shield: 39
+--------
+Requires: Level 54, 67 Int
+--------
+Sockets: S 
+--------
+Item Level: 67
+--------
++14% to Lightning Resistance (rune)
+--------
+{ Prefix Modifier "Teal" (Tier: 6) — Mana }
++38(35-54) to maximum Mana
+{ Prefix Modifier "Tempered" (Tier: 2) — Damage, Physical, Attack }
+Adds 14(10-15) to 23(18-26) Physical Damage to Attacks
+{ Suffix Modifier "of Dueling" (Tier: 1) — Attack }
++2 to Level of all Melee Skills
+{ Suffix Modifier "of the Furnace" (Tier: 4) — Elemental, Fire, Resistance }
++30(26-30)% to Fire Resistance
+{ Suffix Modifier "of Valour" (Tier: 1) — Life }
+Gain 43(41-53) Life per enemy killed
+'''
+VERTEX = '''Item Class: Helmets
+Rarity: Unique
+The Vertex
+Tribal Mask
+--------
+Evasion Rating: 212 (augmented)
+--------
+Item Level: 79
+--------
+{ Unique Modifier — Critical }
+25(20-30)% increased Critical Hit Chance
+{ Unique Modifier }
+Skill Gems have no Attribute Requirements — Unscalable Value
+'''
+OMENS = 'Item Class: Omen\nRarity: Currency\nOmen of Bartering\n--------\nStack Size: 3/10\n'
+
+
+@pytest.fixture
+def asked(monkeypatch):
+    out = dict(all=[], answers=[])
+    def listed(q): out['all'].append(q); return out['answers'].pop(0)
+    monkeypatch.setattr(appraise, 'listed', listed)
+    monkeypatch.setattr(prices, 'load', lambda: dict(at=9e9, divine=300, stack={'Chaos Orb': [15, 1, 'Currency'], 'Omen of Bartering': [10, 400, 'Ritual']}, uniques=[['The Vertex', 'Tribal Mask', 3000, 900], ['Plain Hat', 'Felt Cap', 1, 9]]))
+    return out
+
+
+def test_what_the_game_copies_is_read():
+    a, b, c = appraise.read(GLOVES + VERTEX.replace('\n', '\r\n') + OMENS); assert (a['name'], a['base'], a['sockets'], c['stack']) == ('Gale Hold', 'Embroidered Gloves', 1, 3)
+    assert [(x['text'], x['tier']) for x in a['lines']][:2] == [('+38 to maximum Mana', 6), ('Adds 14 to 23 Physical Damage to Attacks', 2)] and len(a['lines']) == 5, 'what a rune brings is not part of the item'
+    assert a['lines'][1]['low'] == 14 and a['lines'][2]['low'] == 2 and b['lines'][1]['text'] == 'Skill Gems have no Attribute Requirements'
+
+
+def test_only_what_buyers_look_for_is_asked():
+    x = appraise.read(GLOVES)[0]; head, lines = appraise.points(x, 'armour.gloves')
+    assert not head, 'the defences of a bare base and its one socket are nothing special'
+    assert [w for w, _, _ in lines] == ['30 Elemental Resistance', 'Adds 14 to 23 Physical Damage to Attacks', '+2 to Level of all Melee Skills']
+
+
+def test_many_that_ask_little_make_it_worthless(asked):
+    asked['answers'] = [(900, [(1, 0), (1, 0), (2, 5)])]; assert 'NOT WORTH A LISTING' in appraise.judge(appraise.read(GLOVES)[0])[1] and len(asked['all']) == 1
+
+
+def test_a_rare_one_is_asked_about_again_with_one_line_less(asked):
+    asked['answers'] = [(1, [(900, 0)]), (40, [(300, 3), (320, 3), (330, 3)])]; card = appraise.judge(appraise.read(GLOVES)[0])
+    assert 'ASK 1.1 Divine OR MORE' in card[1] and 'all but 1 of that, 1 with all of it' in card[2] and any('waited for 3 days' in l for l in card)
+    assert [q['query']['stats'][0]['value']['min'] for q in asked['all']] == [3, 2]
+
+
+def test_nothing_like_it(asked): asked['answers'] = [(0, []), (0, [])]; assert 'nobody sells anything like it' in appraise.judge(appraise.read(GLOVES)[0])[1]
+
+
+def test_a_clean_unique_is_held_against_clean_ones_with_the_same_lines(asked):
+    asked['answers'] = [(60, [(2800, 0), (2900, 0), (3100, 0)])]; card = appraise.judge(appraise.read(VERTEX)[0]); q = asked['all'][0]['query']
+    assert 'ASK 10.3 Divine' in card[1] and q['filters']['misc_filters']['filters']['corrupted']['option'] == 'false' and q['name'] == 'The Vertex'
+    f = q['stats'][0]['filters']; assert len(f) == 2 and 'value' not in f[1], 'a line without a number only has to be there'
+    asked['answers'] = [(60, [(100, 0)] * 3)]; assert 'far apart' in appraise.judge(appraise.read(VERTEX)[0])[-1]
+    asked['answers'] = [(60, [(100, 0)] * 3)]; appraise.judge(appraise.read(VERTEX + '--------\nCorrupted\n')[0]); assert not asked['all'][-1]['query']['filters']
+
+
+def test_no_question_for_what_has_a_price(asked):
+    assert 'EXCHANGE, 2 Chaos for 3' in appraise.judge(appraise.read(OMENS)[0])[1]
+    assert 'NOT WORTH' in appraise.judge(appraise.read(VERTEX.replace('The Vertex', 'Plain Hat').replace('Tribal Mask', 'Felt Cap'))[0])[1] and not asked['all']
+    assert 'IDENTIFY' in appraise.judge(appraise.read(GLOVES + '--------\nUnidentified\n')[0])[1]
+
+
+def test_a_pause_of_the_market_says_what_is_left(asked, monkeypatch, tmp_path, capsys):
+    def stop(q): raise hunt.Stop('A pause.')
+    monkeypatch.setattr(appraise, 'listed', stop); p = tmp_path / 'x.txt'; p.write_text(OMENS + GLOVES + VERTEX, encoding='utf-8'); appraise.main([str(p)])
+    assert 'Gale Hold: A pause. 2 of 3 are still open.' in capsys.readouterr().out
+    with pytest.raises(SystemExit): p.write_text('hello'); appraise.main([str(p)])

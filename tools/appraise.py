@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""What an item would sell for: what things like it are listed for right now. Reads the text the game copies (Ctrl+Alt+C), one item or many.
+
+  coach.py sell items.txt      the text is in a file. Without a file it is read from the input
+
+What stacks and what every unique costs comes from the price list. For gear it asks the market: who sells one that has all of the good lines of
+this one, at least as strong? When there are many, nobody pays more than the cheapest of them ask. When there are hardly any, it asks again with one
+good line less, and that price is the least to start from. Two to four questions for an item, and the market allows 16 in five minutes, hunts included.
+All of it is what sellers ask, not what buyers paid. It lists nothing and buys nothing.
+"""
+import os, re, sys, time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import core, gear, hunt, market, prices, tables, worth  # noqa: E402
+
+ENOUGH = 4        # that many listings make a price
+STEPS = 3         # searches for one item at most
+SHARE = .9        # of a total or a number in the head the others need as much as that
+GOOD = 4          # a line of that tier or better counts as one buyers look at
+# the least of a total that somebody pays for
+LEAST = {'life': 50, 'mana': 80, 'elemental': 25, 'chaos': 13, 'movement': 20, 'strength': 20, 'dexterity': 20, 'intelligence': 20, 'spirit': 15}
+DULL = re.compile(r'per enemy killed|Light Radius|Stun Threshold|Attribute Requirements|Life Regeneration|Thorns|Stun Buildup|Freeze Buildup|Ignite|Shock|Bleed|Poison|Recharge Rate of|Charges', re.I)
+HEAD = ('Armour', 'Evasion Rating', 'Energy Shield', 'Runic Ward', 'Block chance', 'Spirit', 'Physical Damage', 'Fire Damage', 'Cold Damage', 'Lightning Damage', 'Chaos Damage', 'Elemental Damage', 'Critical Hit Chance', 'Attacks per Second', 'Quality')
+RANGE = re.compile(r'(-?[\d.]+)\((-?[\d.]+)-(-?[\d.]+)\)')
+
+
+# ---------- reading ----------
+
+def read(text):
+    """[one dict for each item]: kind, rarity, name, base, stack, corrupted, lines [dict(text, tier, low, wide, where)] and it, the shape of an import."""
+    return [one(t) for t in re.split(r'(?m)^(?=Item Class:)', text.replace('\r', '')) if t.startswith('Item Class:')]
+
+
+def one(text):
+    blocks = [[l.strip() for l in b.split('\n') if l.strip()] for b in re.split(r'(?m)^-{4,}\s*$', text)]; top = blocks[0]
+    said = lambda word: next((l.partition(':')[2].strip() for b in blocks for l in b if l.startswith(word + ':')), None)
+    names = [l for l in top if not l.startswith(('Item Class:', 'Rarity:'))]; rarity = said('Rarity') or ''
+    out = dict(kind=said('Item Class'), rarity=rarity, name=names[0] if names else '?', base=names[-1] if names else '', stack=int(re.sub(r'\D', '', (said('Stack Size') or '1').split('/')[0]) or 1), corrupted=any(b == ['Corrupted'] for b in blocks),
+               hidden=any(b == ['Unidentified'] for b in blocks), sockets=len(re.findall(r'\bS\b', said('Sockets') or '')), lines=[])
+    props, head = [], None
+    for b in blocks[1:]:
+        for l in b:
+            name, colon, value = l.partition(':')
+            if colon and name in HEAD: props.append(dict(name=name, values=[[re.sub(r'\s*\(.*?\)', '', x).strip(), 1] for x in value.split(',')])); continue
+            if l.startswith('{'): head = l; continue
+            if head is None and market.bare(l) not in market.book(): continue
+            if re.search(r'\((?:rune|enchant)\)$', l): continue
+            m = RANGE.search(l); plain = re.sub(r'\s*(?:— Unscalable Value|\((?:implicit|crafted|fractured|desecrated)\))$', '', RANGE.sub(r'\1', l))
+            if market.bare(plain) not in market.book() and market.bare(market.turned(plain)) not in market.book(): continue
+            tier = re.search(r'Tier: (\d+)', head or '')
+            out['lines'].append(dict(text=plain, tier=int(tier[1]) if tier else None, low=low_of(l), wide=bool(m and m[2] != m[3]), where='implicit' if 'Implicit' in (head or '') or l.endswith('(implicit)') else 'explicit'))
+        head = None
+    said_ = lambda w: [dict(description=x['text']) for x in out['lines'] if x['where'] == w]
+    out['it'] = dict(name=out['name'], typeLine=out['base'], baseType=out['base'], rarity=rarity, properties=props, implicitMods=said_('implicit'), explicitMods=said_('explicit'), sockets=[dict(type='rune')] * out['sockets'])
+    return out
+
+
+def low_of(line):
+    """The least of the tier a line rolled in, the middle of both numbers for "Adds 16(16-20) to 25(25-31)". Without a printed range nine tenths of what it has, but +2 levels are +2 levels."""
+    r = RANGE.findall(line)
+    if r: return sum(min(float(a), float(b)) for _, a, b in r) / len(r)
+    n = [float(x) for x in re.findall(r'\d+(?:\.\d+)?', line)]
+    n = sum(n) / len(n) if n else None
+    return n if n is None or n < 10 else SHARE * n
+
+
+# ---------- what buyers look at ----------
+
+def points(x, category):
+    """(what the head has to have {filter: least}, [(words, id, least)] for the lines) of a rare or magic item."""
+    v, it = market.value(x['it']), x['it']; head, lines = {}, []
+    weapon = v['dps'] > 0
+    if weapon:
+        head['dps'] = round(v['dps'] * SHARE)
+        if v['physical dps'] >= .7 * v['dps']: head['pdps'] = round(v['physical dps'] * SHARE)
+    own = [l for l in x['lines'] if worth.OWN.match(tables.pattern(l['text']))]
+    for word in ('armour', 'evasion', 'energy shield', 'runic ward') if any(not l['tier'] or l['tier'] <= GOOD for l in own) else ():  # with nothing on it that raises them they are only those of the base
+        n = market.has(it, word, category) if market.printed_on(word, category) else 0
+        if n: head[market.PRINTED[word][0]] = round(n * SHARE)
+    if x['sockets'] > ((gear.base_of(it) or {}).get('socketLimit') or 9): head['rune_sockets'] = x['sockets']  # one more than usual
+    for word, least in LEAST.items():
+        place = market.where(word, category); n = market.has(it, word, category) if place else 0
+        if n < least: continue
+        if place[0] == 'printed': head[place[1]] = round(n * SHARE)
+        else: lines.append((f'{n:g} {market.NAMES.get(word, word.capitalize() + (" Resistance" if word in ("elemental", "chaos") else ""))}', place[1] if place[0] == 'total' else place[1][0][0], round(n * SHARE)))
+    for l in x['lines']:
+        text = tables.pattern(l['text'])
+        if l['where'] != 'explicit' or DULL.search(text) or market.gives(text) or market.bare(text) == market.bare(market.LINES['spirit']): continue
+        if (l in own and not weapon) or weapon and worth.HITS.match(text) or l['tier'] and l['tier'] > GOOD or l['low'] is None: continue
+        ids = market.ids_of(l['text'], category)
+        if ids and ids[0][1] > 0: lines.append((l['text'], ids[0][0], l['low']))
+    return head, lines
+
+
+def question(category, head, lines, need, corrupted=False, **more):
+    """One search. Something clean is only held against clean ones: corrupted ones cost next to nothing and may have lost the line that counts."""
+    f = {} if 'name' in more else dict(type_filters=dict(filters=dict(category=dict(option=category), rarity=dict(option='nonunique'))))
+    if not corrupted: f['misc_filters'] = dict(filters=dict(corrupted=dict(option='false')))
+    if head: f['equipment_filters'] = dict(filters={k: dict(min=n) for k, n in head.items()})
+    stats = [dict(type='count', filters=[dict(id=i, **({'value': dict(min=n)} if n is not None else {})) for _, i, n in lines], value=dict(min=need))] if lines else [dict(type='and', filters=[])]
+    return dict(query=dict(status=dict(option='securable'), filters=f, stats=stats, **more), sort=dict(price='asc'))
+
+
+def listed(q):
+    """(how many there are, [(Exalted, days it has waited)] of the ten cheapest)"""
+    d = hunt.search(q); ids = (d.get('result') or [])[:10]; out = []
+    for r in hunt.fetch(ids, d['id']) if ids else []:
+        ex = hunt.in_exalted(r['listing'].get('price') or {}); at = r['listing'].get('indexed') or ''
+        try: days = (time.time() - time.mktime(time.strptime(at[:19], '%Y-%m-%dT%H:%M:%S')) + time.timezone) / 86400
+        except ValueError: days = 0
+        if ex: out.append((ex, max(days, 0)))
+    return d.get('total') or 0, sorted(out)
+
+
+# ---------- the answer ----------
+
+def money(ex):
+    b = prices.load(); chaos = (b['stack'].get('Chaos Orb') or [0])[0]
+    if b['divine'] and ex >= .9 * b['divine']: n = ex / b['divine']; return f'{n:.1f}'.rstrip('0').rstrip('.') + ' Divine'
+    if chaos and ex >= chaos: return f'{ex / chaos:.0f} Chaos'
+    return f'{max(ex, .1):.0f} Exalted' if ex >= 1 else 'less than 1 Exalted'
+
+
+def verdict(ex, least=False):
+    chaos = (prices.load()['stack'].get('Chaos Orb') or [15])[0]
+    if ex < chaos and not least: return f'NOT WORTH A LISTING, the likes of it start at {money(ex)}. A vendor or a Salvage Bench'
+    return f"ASK {money(ex)}{' OR MORE, and go down when nobody comes' if least else ''}"
+
+
+def judge(x):
+    """The card of one item, as lines."""
+    b = prices.load(); title = f"{x['name']}{', ' + x['base'] if x['base'] != x['name'] else ''}"
+    if x['name'] in b['stack'] and x['rarity'] not in ('Rare', 'Magic', 'Unique'):
+        ex, vol, _ = b['stack'][x['name']]; n = x['stack']
+        return [title, f"VERDICT: SELL ON THE EXCHANGE, {money(ex * n)}{f' for {n}' if n > 1 else ''}", f'FACTS: {ex:g} Exalted each, {vol:.0f} Divine traded a day' + (', so it may take a while' if vol < 20 else '')]
+    if x['hidden']: return [title, 'VERDICT: IDENTIFY IT first, nothing on it can be read.']
+    if x['rarity'] == 'Unique': return [title, *unique(x, b)]
+    base = gear.base_of(x['it']); category = gear.base_category(base) if base else None
+    if not category or x['rarity'] not in ('Rare', 'Magic'): return [title, f"VERDICT: NO PRICE. {x['kind']} of that kind cannot be looked up."]
+    head, lines = points(x, category); good = [w for w, _, _ in lines]
+    looks = 'Counted as good: ' + ('; '.join(good) or 'none of its lines') + (f". In the head at least {', '.join(f'{n} {k}' for k, n in head.items())}" if head else '')
+    if len(lines) < 2 and not any(k in head for k in ('dps', 'rune_sockets')): return [title, 'VERDICT: NOT WORTH A LISTING, it has less than two lines that buyers look for. A vendor or a Salvage Bench', f'FACTS: {looks}. The market was not asked.']
+    full = None
+    for step in range(STEPS):
+        need = len(lines) - step
+        if step and need < 2: break
+        total, cheap = listed(question(category, head, lines, max(need, 0), x['corrupted']))
+        if full is None: full = total
+        if total >= ENOUGH: break
+    if not cheap: return [title, 'VERDICT: NO PRICE, nobody sells anything like it. Start high and go down', f'FACTS: {looks}']
+    ex, days = cheap[min(2, len(cheap) - 1)]; less = len(lines) - need if total >= ENOUGH or step else 0
+    out = [title, f'VERDICT: {verdict(ex, bool(less) or total < ENOUGH)}', f"FACTS: {total if total < 10000 else 'more than 10000'} for sale {'with all of that' if not less else f'with all but {less} of that, {full} with all of it'}. The cheapest: {', '.join(money(e) for e, _ in cheap[:6])}", looks]
+    if days >= 2 and ex >= 15: out.append(f'CATCH: the one at {money(ex)} has waited for {days:.0f} days, so less than that sells faster')
+    return out
+
+
+def unique(x, b):
+    known = {base: (ex, n) for name, base, ex, n in b['uniques'] if name == x['name']}; ex, n = known.get(x['base'], (None, 0))
+    if ex is None: return ['VERDICT: NO PRICE, the list does not have it.']
+    chaos = (b['stack'].get('Chaos Orb') or [15])[0]; fact = f'FACTS: {money(ex)} on the price list, {n} for sale'
+    if ex < chaos: return [f'VERDICT: {verdict(ex)}', fact]
+    category = gear.base_category(gear.base_of(x['it'])) if gear.base_of(x['it']) else None; rolls = []
+    for l in x['lines'] if category else []:
+        ids = market.ids_of(l['text'], category); m = [float(k) for k in re.findall(r'\d+(?:\.\d+)?', l['text'])]
+        if l['where'] != 'explicit' or not ids or ids[0][1] < 0 or 'reduced' in l['text']: continue
+        if not m: rolls.append((l['text'], ids[0][0], None))  # a line that some of them have and others do not
+        elif l['wide']: rolls.append((l['text'], ids[0][0], .97 * sum(m) / len(m)))
+    if not rolls: return [f'VERDICT: {verdict(ex)}', fact]
+    total, cheap = listed(question(category, {}, rolls, len(rolls), x['corrupted'], name=x['name'], type=x['base']))
+    if not cheap: return [f'VERDICT: {verdict(ex, True)}', fact + '. Nobody sells one that rolled as well in everything']
+    here = cheap[min(2, len(cheap) - 1)][0]; out = [f'VERDICT: {verdict(here, total < ENOUGH)}', fact, f"{total} rolled at least as well in everything. The cheapest: {', '.join(money(e) for e, _ in cheap[:6])}"]
+    if not .5 < here / ex < 2: out.append('CATCH: the price list and the market are far apart. Look at the listings before you decide')
+    return out
+
+
+def main(argv=None):
+    core.utf8(); words = sys.argv[1:] if argv is None else argv
+    if words[:1] in (['-h'], ['--help']): return print(__doc__)
+    try: text = open(words[0], encoding='utf-8-sig').read() if words else sys.stdin.buffer.read().decode('utf-8-sig')
+    except OSError as e: raise SystemExit(f'That file cannot be read: {e}')
+    items = read(text)
+    if not items: raise SystemExit('No item in there. The game copies one with Ctrl+Alt+C, it starts with "Item Class:".')
+    if time.time() - prices.load()['at'] > 86400: prices.fetch()
+    for i, x in enumerate(items):
+        try: print('\n'.join(judge(x)) + '\n', flush=True)
+        except hunt.Stop as e: return print(f"{x['name']}: {e} {len(items) - i} of {len(items)} are still open.")
+
+
+if __name__ == '__main__': main()
