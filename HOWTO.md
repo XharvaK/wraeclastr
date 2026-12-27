@@ -208,7 +208,7 @@ and what the filter does not know. Every step from 2 up has a beam and a sound. 
 - **What an item sells for:** `coach.py sell items.txt` reads what the game copies with Ctrl+Alt+C, one item or many, or takes it from the input. What stacks and cheap uniques come from the price list, that costs no question.
   For gear it asks who sells one with all of the good lines, at least as strong: totals of Life, Mana, resistances and Attributes, lines of tier 4 or better, damage and defences in the head. The answer is the third cheapest of them.
   When fewer than four are for sale it asks again with one good line less, and says "or more". A clean item is only held against clean ones, a corrupted unique may have lost the line that makes it dear.
-  Two to four questions for each item, 16 in five minutes together with the hunts. All of it is what sellers ask, not what buyers paid.
+  Two to four questions for each item, 14 in five minutes together with the hunts. All of it is what sellers ask, not what buyers paid.
 - **The log of prices:** each list also goes into `player/prices/<league>/<day>.json`, in Divine Orbs, stacks and uniques, one file a day. Days nobody played are filled from poe.ninja's line of the last week.
   `coach.py trends` says what to sell or keep of the stash and what is worth buying, `coach.py trends "Omen of Whittling"` shows every day of one thing, and `coach.py trends --have "9 Divine Orb" "0 Vaal Orb"` writes down
   what lies in the stash. Sell: 15% or more down in a week and near its lowest. Buy or keep: 15% or more up, near its highest and 5% up in 3 days. Below 50 Divine traded a day there is no signal, and a buy costs at most a third of
