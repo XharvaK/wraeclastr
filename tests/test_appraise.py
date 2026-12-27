@@ -77,6 +77,13 @@ def test_a_rare_one_is_asked_about_again_with_one_line_less(asked):
     assert [q['query']['stats'][0]['value']['min'] for q in asked['all']] == [3, 2]
 
 
+def test_strong_armour_and_resistances_are_two_things(asked):
+    """Three high resistances are one total. A helmet with those and with strong Armour was called worthless without a question."""
+    head = lambda *more: 'Item Class: Helmets\nRarity: Rare\nSome Visor\nImperial Greathelm\n--------\nArmour: 882 (augmented)\n--------\nItem Level: 82\n--------\n' + '\n'.join(more)
+    fire = '{ Suffix Modifier "of Tzteosh" (Tier: 1) }\n+45(41-45)% to Fire Resistance'; asked['answers'] = [(500, [(40, 0)] * 6)] * 3
+    assert 'ASK' in appraise.judge(appraise.read(head('{ Prefix Modifier "Plated" (Tier: 4) }\n+127(99-127) to Armour', fire))[0])[1] and 'WORTH A LISTING' in appraise.judge(appraise.read(head(fire))[0])[1]
+
+
 def test_nothing_like_it(asked): asked['answers'] = [(0, []), (0, [])]; assert 'nobody sells anything like it' in appraise.judge(appraise.read(GLOVES)[0])[1]
 
 

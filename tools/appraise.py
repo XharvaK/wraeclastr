@@ -5,7 +5,7 @@
 
 What stacks and what every unique costs comes from the price list. For gear it asks the market: who sells one that has all of the good lines of
 this one, at least as strong? When there are many, nobody pays more than the cheapest of them ask. When there are hardly any, it asks again with one
-good line less, and that price is the least to start from. Two to four questions for an item, and the market allows 16 in five minutes, hunts included.
+good line less, and that price is the least to start from. Two to four questions for an item, and the market allows 14 in five minutes, hunts included.
 All of it is what sellers ask, not what buyers paid. It lists nothing and buys nothing.
 """
 import os, re, sys, time
@@ -139,7 +139,7 @@ def judge(x):
     if not category or x['rarity'] not in ('Rare', 'Magic'): return [title, f"VERDICT: NO PRICE. {x['kind']} of that kind cannot be looked up."]
     head, lines = points(x, category); good = [w for w, _, _ in lines]
     looks = 'Counted as good: ' + ('; '.join(good) or 'none of its lines') + (f". In the head at least {', '.join(f'{n} {k}' for k, n in head.items())}" if head else '')
-    if len(lines) < 2 and not any(k in head for k in ('dps', 'rune_sockets')): return [title, 'VERDICT: NOT WORTH A LISTING, it has less than two lines that buyers look for. A vendor or a Salvage Bench', f'FACTS: {looks}. The market was not asked.']
+    if len(lines) + bool(head) < 2 and not any(k in head for k in ('dps', 'rune_sockets')): return [title, 'VERDICT: NOT WORTH A LISTING, it has less than two things that buyers look for. A vendor or a Salvage Bench', f'FACTS: {looks}. The market was not asked.']
     full = None
     for step in range(STEPS):
         need = len(lines) - step
