@@ -147,6 +147,7 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 /* the road */
 .pick{margin-top:.75rem}.pick b{display:block;font-size:1.95rem;letter-spacing:.02em;line-height:1.05;color:#e4f4ff;white-space:nowrap}
 .pick p{color:var(--ash);line-height:1.24;font-size:1.2rem;margin-top:.22rem}.pick p.gets{font-size:1.35rem;color:var(--route)}.pick p.gets span{color:var(--gem)}.pick p.idle{color:var(--warn);font-size:1.1rem}
+.tight .pick{margin-top:.6rem}.tight .pick+.pick{margin-top:.9rem}.tight .pick b{font-size:1.75rem}.tight .pick p{font-size:1.1rem;line-height:1.2;margin-top:.12rem}.tight .pick p.gets{font-size:1.18rem}
 .then{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:.9rem;row-gap:.12rem;line-height:1.3;margin-top:.7rem;padding-top:.6rem;font-size:1.25rem;background:linear-gradient(90deg,var(--line-hi),transparent) 0 0/100% 1px no-repeat}
 .then span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.then span:nth-child(3n+1){color:var(--route);text-align:center}.then span:nth-child(3n){color:var(--ash);font-size:1.15rem}
 [data-step]{cursor:pointer}[data-step]:hover,[data-step].on{color:var(--route)}.pick[data-step]{margin-left:-.7rem;padding-left:.55rem;border-left:.15rem solid transparent}.pick[data-step]:hover{border-color:var(--line-hi)}.pick.on{border-color:var(--route)!important}
@@ -274,14 +275,16 @@ let S=null,raw='',misses=0,newsTimer;
 
 function panel(id,html){const e=$(id),size=()=>e.clientWidth+'x'+e.clientHeight;if(e._html===html&&e._size===size())return; /* the same words in less room, under a bag or finds, have to be fitted again */
   const key=e.contains(document.activeElement)&&document.activeElement.closest('[data-key]')?.dataset.key; /* who works with the keyboard stays on the line */
-  e._html=html;e.innerHTML=html;if(id==='orbs')e.classList.remove('tight-pool');fit(id);e._size=size();if(key)[...e.querySelectorAll('[data-key]')].find(x=>x.dataset.key===key)?.querySelector('.put')?.focus({preventScroll:true})}
+  e._html=html;e.innerHTML=html;if(id==='orbs')e.classList.remove('tight-pool');if(id==='next')e.classList.remove('tight');fit(id);e._size=size();if(key)[...e.querySelectorAll('[data-key]')].find(x=>x.dataset.key===key)?.querySelector('.put')?.focus({preventScroll:true})}
 /* a list never runs out of its panel: the last lines go, and they are the ones that matter least */
 function fit(id){const e=$(id),over=()=>{const end=e.getBoundingClientRect().bottom-parseFloat(getComputedStyle(e).paddingBottom)+2;return[...e.children].some(x=>!x.matches('.art')&&[x,...x.children].some(y=>y.getBoundingClientRect().bottom>end))};
   if(id==='orbs')for(const x of['#pool','#attr'])if(over()){const el=e.querySelector(x);if(el){el.remove();if(x==='#pool')e.classList.add('tight-pool')}}
   if(id==='board'&&innerWidth>innerHeight)for(const f of e.querySelectorAll('.find'))for(const x of['.also','.worth span:nth-child(3)','.pic','.worth span:nth-child(2)','.minis'])if(f.scrollHeight>f.clientHeight+1)f.querySelector(x)?.remove(); /* what is missing for it stays, whatever goes */
   if(id==='todo')for(let n=0;n<8&&over();n++){const l=[...e.querySelectorAll('ul')].sort((a,b)=>b.getBoundingClientRect().bottom-a.getBoundingClientRect().bottom)[0];if(!l||l.children.length<2)break;l.lastChild.remove()}
   if(id==='next'&&over())e.querySelector('.rates')?.remove(); /* the line at the top has them then */
-  if(id==='next')for(let n=0;n<8&&over();n++){const l=e.querySelector('.then');if(!l)break;for(let k=0;k<3;k++)l.lastChild.remove();if(!l.children.length)l.remove()}}
+  if(id==='next'&&over())e.classList.add('tight'); /* smaller words first, then the way there, last the second pick */
+  if(id==='next')for(let n=0;n<8&&over();n++){const l=e.querySelector('.then');if(!l)break;for(let k=0;k<3;k++)l.lastChild.remove();if(!l.children.length)l.remove()}
+  if(id==='next')while(over()){const p=[...e.querySelectorAll('.pick')].pop(),l=p&&[...p.querySelectorAll('p:not(.gets,.idle)')].pop();if(l)l.remove();else if(p&&p.previousElementSibling?.matches('.pick'))p.remove();else break}}
 function put(id,html){if($(id)._html!==html){$(id)._html=html;$(id).innerHTML=html}}
 function time(t){return new Date(t*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:S?.zone||undefined})}
 function ago(t){const m=Math.max(0,Math.floor((Date.now()/1000-t)/60));
@@ -342,7 +345,7 @@ function hourly(){
 }
 function top_(say){
   const p=S.session,h=p?.here;
-  put('rates',S.rates&&!say&&(mode==='shop'||!$('next').querySelector('.rates'))?`<span${OPENS()}>`+S.rates.lines.slice(0,2).map(l=>`${orb(l.icons[0],l.one)} =<b>${rate(l.rate)}</b>${orb(l.icons[1],l.other)}`).join('<i class="gap"></i>')+'</span>':'');
+  put('rates',S.rates&&!say&&(mode==='shop'||!$('next').querySelector('.rates'))?`<span${OPENS()}>`+S.rates.lines.map((l,i)=>i<2?`${orb(l.icons[0],l.one)} =<b>${rate(l.rate)}</b>${orb(l.icons[1],l.other)}`:`<b>${rate(l.rate)}</b>${orb(l.icons[1],l.other)} = ${orb(l.icons[0],l.one)}`).join('<i class="gap"></i>')+'</span>':''); /* the last one the other way round: so many Chaos are a Divine */
   /* how the maps go is something for town, and it makes room for a problem */
   const g='<i class="gap"></i>',n=p?.deaths.length;
   const facts=!say&&inGame()&&h.town?[p.last_map?`last map <b>${span(p.last_map)}</b>`:'',p.maps?`<b>${p.maps}</b> ${p.maps===1?'map':'maps'}${p.usual?`, about <b>${span(p.usual)}</b> each`:''}`:'',n?`<b>${n}</b> ${n===1?'death':'deaths'}`:'',`<b>${span(p.played)}</b> played`].filter(Boolean):[];
