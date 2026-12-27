@@ -54,6 +54,7 @@ def fingerprint():
     import core
     h = hashlib.sha256(core.pob_version().encode())
     for f in sorted(glob.glob(os.path.join(ROOT, '*', '*.*'))):
+        if os.path.basename(os.path.dirname(f)) in ('data', 'player'): continue  # prices and notes of whoever plays here, no code
         if f.endswith(('.py', '.lua', '.json')) and not os.path.basename(f).startswith(('test_', 'conftest')):
             with open(f, 'rb') as x: h.update(x.read())
     return h.hexdigest()[:16]

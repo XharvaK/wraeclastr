@@ -25,7 +25,7 @@ acts in it (https://www.pathofexile.com/developer/docs). So:
 - **The first look:** a new player sees the page explained once, on the page itself. It goes with "Got it", with Escape or after four minutes, and the "?" next to the clock brings it back. For everybody again: delete `player/auto/welcome.json`.
 - **A click on a line** in the lists puts it away for 12 hours, a second click keeps it. A heads-up that was put away can be kept for some seconds. A click on the second suggestion shows that one on the tree, the button in the corner makes the tree bigger.
 - **Exchange:** in maps of a trade league the page shows what a Divine and a Chaos Orb are worth, from poe.ninja, new every hour: a card under the road, or a line at the top when there is no room. New rates fill the screen for a minute,
-  never over market finds or the bag. A click or Escape ends that. The percent is the change since yesterday, the line is the last week.
+  never over market finds or the bag. A click on the rates opens that view at any time, a click or Escape ends it. The percent is the change since yesterday, the line is the last week.
 - Everything on it can be reached with Tab and Enter. The arrows next to the act are only there when the game's log cannot be read.
 - After a change in the code run `coach.py display` again: the new server takes over the port, the open window stays and loads itself again.
 - It ends four minutes after nobody looks at it any more. With `phone` or `none` it stays as long as the game runs.

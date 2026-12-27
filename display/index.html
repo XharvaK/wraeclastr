@@ -46,7 +46,7 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 /* the orbs against each other: a card under the road when there is room, otherwise a line at the top */
 .orbs_{display:inline-block;width:1.7rem;height:1.7rem;object-fit:contain;vertical-align:-.42rem}
 #rates{color:var(--ash);font-size:1.2rem}#rates b{color:var(--bone);font-size:1.35rem;margin:0 .4rem 0 .3rem}
-#next{display:flex;flex-direction:column}.rates{margin-top:auto;padding-top:.3rem}.rates .head{color:var(--ash)}
+#next{display:flex;flex-direction:column}.rates{margin-top:auto;padding-top:.3rem}.rates .head{color:var(--ash)}[data-rates]{cursor:pointer}#rates span{display:inline-block;padding:.55rem;margin:-.55rem}[data-rates]:hover,[data-rates]:hover .head{color:var(--gold)}
 .rates ul{list-style:none;display:grid;gap:.2rem;margin-top:.35rem}.rates li{display:grid;grid-template-columns:2.3rem 1rem 8.2rem minmax(0,1fr) 3.4rem;align-items:center;gap:0 .3rem;color:var(--ash);font-size:1.2rem;line-height:1}
 .rates li .orbs_{width:1.95rem;height:1.95rem}.rates b{font-family:var(--big);font-size:1.75rem;line-height:1;color:var(--bone);margin-right:.35rem}.rates p{display:flex;align-items:center;white-space:nowrap}.rates li p .orbs_{width:1.7rem;height:1.7rem}
 .rates svg{width:100%;height:1.5rem;overflow:visible;fill:none;stroke:var(--gold-lo);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}.rates em{font-style:normal;text-align:right;white-space:nowrap}
@@ -301,19 +301,21 @@ function fresh(){
 const rate=n=>n>=100?num(Math.round(n)):n.toFixed(1),orb=(f,n)=>f?`<img class="orbs_" src="bag/${esc(f)}" alt="${esc(n)}">`:esc(n),moved=c=>c==null?'':c?`${c>0?'&#9652;':'&#9662;'} ${Math.abs(c)}%`:'0%';
 function week(d){if(d.length<3)return'<i></i>';const a=Math.min(...d),b=Math.max(...d)-a||1;return`<svg viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polyline vector-effect="non-scaling-stroke" points="${d.map((v,i)=>`${(100*i/(d.length-1)).toFixed(1)},${(22-20*(v-a)/b).toFixed(1)}`).join(' ')}"/></svg>`}
 const oldRates=()=>Date.now()/1000-S.rates.at>5400;
-function exchange(){return S.rates?`<div class="rates"><h2 class="head">Exchange<span>${oldRates()?'from '+time(S.rates.at):S.rates.lines[0].change==null?time(S.rates.at):'since yesterday'}</span></h2><ul>${S.rates.lines.map(l=>
+function exchange(){return S.rates?`<div class="rates"${OPENS()}><h2 class="head">Exchange<span>${oldRates()?'from '+time(S.rates.at):S.rates.lines[0].change==null?time(S.rates.at):'since yesterday'}</span></h2><ul>${S.rates.lines.map(l=>
   `<li>${orb(l.icons[0],l.one)}<span>=</span><p><b>${rate(l.rate)}</b>${orb(l.icons[1],l.other)}</p>${week(l.days)}<em>${moved(l.change)}</em></li>`).join('')}</ul></div>`:''}
-/* the big view right after new rates. On this PC only, never over finds, the bag or the first look. A click or Escape ends it */
-const MINUTE=60;let seenRates=0;
+/* the big view, for a minute: after a click on the rates, and by itself right after new ones, then never over finds or the bag. On this PC only.
+   A click or Escape ends it */
+const MINUTE=60,wideRates=()=>!PHONE&&innerWidth>innerHeight,OPENS=()=>wideRates()?' role="button" tabindex="0" data-rates title="Show it big"':'';let seenRates=0,openRates=0;
+function showRates(on){openRates=on?Date.now()+MINUTE*1000:0;if(!on)seenRates=S.rates.at;hourly()}
 function hourly(){
-  const r=S?.rates,e=$('hourly'),on=!!r&&!PHONE&&innerWidth>innerHeight&&Date.now()/1000-r.at<MINUTE&&seenRates!==r.at&&!['market','bag'].includes(S.board?.kind)&&!wantsTour();
+  const r=S?.rates,e=$('hourly'),on=!!r&&wideRates()&&!wantsTour()&&(Date.now()<openRates||Date.now()/1000-r.at<MINUTE&&seenRates!==r.at&&!['market','bag'].includes(S.board?.kind));
   if(on)put('hourly',r.lines.map(l=>{const d=l.days,top=d.length>2&&l.rate>=Math.max(...d),low=d.length>2&&l.rate<=Math.min(...d);
     return`<section class="panel framed"><h2>1 ${esc(l.one)}</h2><div class="pair">${orb(l.icons[0],l.one)}=${orb(l.icons[1],l.other)}</div><b class="leaf">${rate(l.rate)}</b><p>${esc(l.other)}${l.change==null?'':`<br><span>${moved(l.change)}</span> since yesterday`}</p>${week(d)}<p>${top?'<span>Highest</span> in a week':low?'<span>Lowest</span> in a week':d.length>2?`${rate(Math.min(...d))} to ${rate(Math.max(...d))} this week`:''}</p></section>`}).join(''));
   e.classList.toggle('on',on);
 }
 function top_(say){
   const p=S.session,h=p?.here;
-  put('rates',S.rates&&!say&&(mode==='shop'||!$('next').querySelector('.rates'))?S.rates.lines.slice(0,2).map(l=>`${orb(l.icons[0],l.one)} =<b>${rate(l.rate)}</b>${orb(l.icons[1],l.other)}`).join('<i class="gap"></i>'):'');
+  put('rates',S.rates&&!say&&(mode==='shop'||!$('next').querySelector('.rates'))?`<span${OPENS()}>`+S.rates.lines.slice(0,2).map(l=>`${orb(l.icons[0],l.one)} =<b>${rate(l.rate)}</b>${orb(l.icons[1],l.other)}`).join('<i class="gap"></i>')+'</span>':'');
   /* how the maps go is something for town, and it makes room for a problem */
   const g='<i class="gap"></i>',n=p?.deaths.length;
   const facts=!say&&inGame()&&h.town?[p.last_map?`last map <b>${span(p.last_map)}</b>`:'',p.maps?`<b>${p.maps}</b> ${p.maps===1?'map':'maps'}${p.usual?`, about <b>${span(p.usual)}</b> each`:''}`:'',n?`<b>${n}</b> ${n===1?'death':'deaths'}`:'',`<b>${span(p.played)}</b> played`].filter(Boolean):[];
@@ -599,11 +601,11 @@ async function ask(){
 }
 const send=async url=>{try{const r=await fetch(url.replace(/^\//,''),{method:'POST',headers:{'X-Display':'1'}});if(r.ok){take(await r.text(),true);return true}}catch{}return false};
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){if($('hourly').classList.contains('on')){seenRates=S.rates.at;hourly()}else leave()}
+  if(e.key==='Escape'){if($('hourly').classList.contains('on'))showRates(false);else leave()}
   else if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button]')){e.preventDefault();e.target.click()}
 });
 document.addEventListener('click',e=>{
-  if(e.target.closest('#hourly')){seenRates=S.rates.at;return hourly()}
+  if(e.target.closest('#hourly,[data-rates]'))return showRates(!$('hourly').classList.contains('on'));
   if(e.target.closest('[data-tour]'))return leave();
   if(e.target.closest('#help')){asked=!wantsTour();if(!asked)leave();return tour()}
   const b=e.target.closest('[data-act],[data-post]');

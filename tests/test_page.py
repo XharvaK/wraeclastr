@@ -36,7 +36,7 @@ MEASURE = '''<script>setTimeout(async function look(n){
     return{prizes:document.querySelectorAll('.prize').length,coins:document.querySelectorAll('.coin').length,foot:document.querySelector('#odd')?.innerText,text:[...document.querySelectorAll('.prize strong')].map(e=>e.textContent),
       out:all.filter(e=>{const b=e.getBoundingClientRect();return b.bottom>p.bottom+1||b.right>p.right+1||e.matches('.prize,.prize p,.prize strong,#odd,#prizes')&&(e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+3)}).map(e=>e.className||e.tagName),small:[...document.querySelectorAll('.prize .pic')].filter(e=>e.offsetHeight<3.5*parseFloat(getComputedStyle(document.documentElement).fontSize)).length}}
   /* the orbs against each other: where they stand, and whether anything is cut */
-  function rates_(){const big=document.querySelector('#hourly'),x={card:seen_('#next .rates'),line:seen_('#rates img')||seen_('#rates b'),big:big.offsetHeight>0,said:big.innerText,cut:[...big.querySelectorAll('section')].filter(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1).length};big.click();x.after=big.offsetHeight>0;return x}
+  function rates_(){const big=document.querySelector('#hourly'),x={card:seen_('#next .rates'),line:seen_('#rates img')||seen_('#rates b'),big:big.offsetHeight>0,said:big.innerText,cut:[...big.querySelectorAll('section')].filter(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1).length};if(x.big)big.click();x.after=big.offsetHeight>0;const o=document.querySelector('[data-rates]');if(o){o.click();x.opened=big.offsetHeight>0;big.click();x.closed=!big.offsetHeight}return x}
   function seen_(q){const e=document.querySelector(q);return!!e&&e.offsetHeight>0}</script>'''
 
 
@@ -143,6 +143,10 @@ def test_the_rates_have_one_place(seen):
 def test_new_rates_fill_the_screen_and_a_click_ends_it(seen, view):
     x = seen[view]['rates']; assert x['big'] and not x['cut'] and not x['after'], x
     assert all(n in x['said'] for n in ('1,355', '14.9', '124')), x
+
+
+@pytest.mark.parametrize('view', ['rates', 'ratestop', 'hourly', 'hourlyshop'])
+def test_a_click_on_the_rates_shows_them_big(seen, view): x = seen[view]['rates']; assert x['opened'] and x['closed'], x
 
 
 @pytest.mark.parametrize('view', ['hourlyshop', 'hourlyphone'])
