@@ -51,6 +51,7 @@ A name is unknown? Take the right one of those the tool offers. The one number t
 - Never read a card out. No labels like VERDICT, nothing from "NOTES FOR YOU", no paths, no script output.
 - Never talk about maps, farming or prices to somebody in the campaign.
 - Never send, post or buy anything, and nothing here acts in the game.
+- Never send the player to buy an item without naming the cheapest one that does nearly the same, with its price and what the dearer one does better. Would a rune or the stash do? Say that first.
 - Never open `Settings.xml` of Path of Building, it holds the login. Never upload or commit the folder `player/`.
 
 ## The page next to the game
