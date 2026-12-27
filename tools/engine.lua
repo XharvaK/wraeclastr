@@ -424,7 +424,7 @@ local HITS, start = { "PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMax
 local function hit(o, k) return math.min(math.max(o[k] or 1, 1), IMMUNE) end
 for _, k in ipairs(HITS) do start[k] = hit(out, k) end
 local finds = REQUEST.items and json.decode(REQUEST.items) or {}
--- The skills an item brings: what each of them is worth here, in damage and survival. Nothing at all means that no number has it, and somebody has to say so.
+-- The skills an item brings: what each of them is worth here, in damage and survival, and what it deals alone (own, a share of the first skill). Nothing at all means that no number has it, and somebody has to say so.
 local function brought(slot)
 	local list, dps, ehp = {}, count()
 	for _, g in ipairs({ unpack(groups) }) do
@@ -433,8 +433,10 @@ local function brought(slot)
 			g.enabled = false
 			local ok, a, b = pcall(count)
 			g.enabled = true
+			local fine, alone, _, o = pcall(count, g)  -- and what it deals when nothing else is used
+			local own = fine and dps > 0 and (alone > 0 or (tonumber(o.AverageDamage) or 0) > 0) and alone / dps or nil
 			local ge = gem.grantedEffect or gem.gemData and gem.gemData.grantedEffect or {}
-			if ok then list[#list + 1] = { name = gem.nameSpec, slot = g.slot or "", damage = a > 0 and dps / a - 1 or 0, survival = b > 0 and ehp / b - 1 or 0, does = ge.description or "" } end
+			if ok then list[#list + 1] = { name = gem.nameSpec, slot = g.slot or "", damage = a > 0 and dps / a - 1 or 0, survival = b > 0 and ehp / b - 1 or 0, own = own, than = answer.first, does = ge.description or "" } end
 		end
 	end
 	return list

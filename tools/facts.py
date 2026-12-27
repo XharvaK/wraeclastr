@@ -69,7 +69,9 @@ def skills_of(seen):
     character looked at again. Nothing moved: then no number has what it does, and that has to be said."""
     def row(x):
         d, s = 100 * x['damage'], 100 * x['survival']; much = [f'{n:.0f}% {w}' for n, w in ((d, 'damage'), (s, 'survival')) if abs(n) >= .5]; does = ' '.join(x['does'].split())
-        return x['name'], f"{x['name']} ({'worth ' + ' and '.join(much) + ', counted' if much else 'NOT counted' + (': ' + (does if len(does) < 130 else does[:127].rsplit(' ', 1)[0] + '...') if does else '')})", bool(much)
+        share = 'less than 1' if (x.get('own') or 0) < .01 else round(100 * x['own'])
+        alone = f", used alone it deals {share}% of the damage of {x['than']}" if x.get('own') is not None and x.get('than') else ''
+        return x['name'], f"{x['name']} ({'worth ' + ' and '.join(much) + ', counted' if much else 'NOT counted' + alone + (': ' + (does if len(does) < 130 else does[:127].rsplit(' ', 1)[0] + '...') if does else '')})", bool(much)
     seen = seen or {}; new, gone = [row(x) for x in seen.get('brought') or []], [row(x) for x in seen.get('gone') or []]
     return gone, new
 

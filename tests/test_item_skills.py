@@ -50,6 +50,20 @@ def test_what_no_number_has_is_said():
     gone, new = facts.skills_of(dict(gone=[dict(name='Moon Dance', damage=0, survival=0, does='Dance  under the moon.')], brought=[dict(name='Sun Dance', damage=.1, survival=-.02, does='')]))
     assert gone == [('Moon Dance', 'Moon Dance (NOT counted: Dance under the moon.)', False)] and new == [('Sun Dance', 'Sun Dance (worth 10% damage and -2% survival, counted)', True)]
     assert facts.skills_of(None) == ([], [])
+    sun = dict(name='Sunfall', damage=0, survival=0, does='A sun falls.', own=.068, than='Spark')
+    assert facts.skills_of(dict(gone=[sun]))[0][0][1:] == ('Sunfall (NOT counted, used alone it deals 7% of the damage of Spark: A sun falls.)', False)
+    assert 'deals less than 1% of' in facts.skills_of(dict(gone=[dict(sun, own=.002)]))[0][0][1]
+
+
+def test_a_skill_that_hits_is_held_against_the_first_one(pob):
+    """Path of Building has the damage of a slam that boots bring, only not next to the skill that is looked at. The Warrior of nobody puts them on."""
+    import copy, engine, pretend, tempfile, os
+    boots = pretend.item('Studded Boots', 'Boots', (), 'Unique', 'Thunderstep'); boots['grantedSkills'] = [dict(name='Grants Skill', values=[['Level 18 Thunderous Impact', 25]], displayMode=0)]
+    with tempfile.TemporaryDirectory() as d:
+        f = os.path.join(d, 'c.json'); open(f, 'w', encoding='utf-8').write(json.dumps(characters.made('warrior')))
+        r = engine.run(f, 7, [['b', 'wear', boots, True]])
+    one, = [x for x in r['seen']['b']['brought'] if x['name'] == 'Thunderous Impact']
+    assert one['own'] > 0 and one['than'] == r['first'], one
 
 
 def test_weights_with_a_word_of_the_player_are_remembered(monkeypatch):
