@@ -98,6 +98,7 @@ hand for a day and says why. `player/auto/timer.log` and `player/auto/status.txt
 
 - The first card about something takes some seconds, the same question again none. `--again` measures anew.
 - COUNTED AS TRUE is what the numbers took for granted. When it is not so for this player, say it in `[fight] switches`: `"-conditionEnemyShocked"` keeps one off for good.
+- **Skills of items:** when something of the character blinds, a belt that strikes back for example, the enemy counts as blinded, and only for as long as that item is on. It is worked out again for every item that is tried. Every other skill an item brings is taken out once: the card and the hunt say what it is worth, or "NOT counted" when no number has it. Then judge it yourself. `"-conditionEnemyBlinded"` keeps the blind out.
 - Type the lines of an item as they are printed. Without `--base` the base of the worn piece counts, and the card says so. The value on the market is not known to it.
 - A switch can have a number: `multiplierRage=20`, `max` for full. `coach.py now` names a switch that Path of Building does not know.
 

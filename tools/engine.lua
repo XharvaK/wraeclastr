@@ -181,15 +181,51 @@ do local calcs, last = build.calcsTab.calcs, nil
 		return function(...) real = real or ready(b) return real(...) end, last and last.player.output
 	end
 end
+-- An enemy is blinded for as long as something of the character keeps doing it, a skill of an item above all. So this is asked again with every
+-- count: the moment a belt that blinds comes off, the blind is gone too. Path of Building has the chance for each skill, only not the answer.
+local BLIND, EFFECT, LASTS, rates = "conditionEnemyBlinded", "overrideBuffBlinded", 4, {}  -- LASTS: seconds. rates: hits in a second of the main skills
+local blind = {}  -- by whom, how often, with what effect, and whether it needs a hit on the player first
+local function blinds()
+	local env, r = build.calcsTab.mainEnv, { often = 0, effect = 100 }
+	if not (env and env.player and env.player.activeSkillList) then return r end
+	local strongest = 0
+	for _, s in ipairs(env.player.activeSkillList) do
+		local g, struck = s.activeEffect.grantedEffect, false
+		for _, set in ipairs(g.statSets or {}) do for _, c in ipairs(set.constantStats or {}) do if c[1] == "cast_when_hit_%" and c[2] >= 100 then struck = true end end end
+		local chance = math.min(s.skillModList:Sum("BASE", s.skillCfg, "BlindChance"), 100) / 100
+		local n = (rates[g.name] or 0) * LASTS
+		local often = chance <= 0 and 0 or struck and (s.skillData.cooldown or 0) < LASTS and chance or n > 0 and n < 1e6 and 1 - (1 - chance) ^ n or 0
+		if often >= .5 then
+			local more = 0
+			for _, b in ipairs(s.buffList or {}) do for _, m in ipairs(b.modList or {}) do if m.name == "BlindEffect" and type(m.value) == "number" then more = more + m.value end end end
+			if often > r.often then r.often, r.by, r.struck = often, g.name, struck end
+			strongest = math.max(strongest, more)
+		end
+	end
+	-- What makes a blind stronger: that of the one skill that blinds, and what counts for all of them. Path of Building adds a support twice
+	for _, m in ipairs(env.enemyDB:Tabulate("INC", nil, "BlindEffect")) do if not tostring(m.mod.source):find("^Skill:") then strongest = strongest + m.value end end
+	r.effect = 100 + strongest
+	return r
+end
 local first, bases = groups[1], {}
+local function counted()
+	wipeGlobalCache()
+	build.outputRevision, build.buildFlag = build.outputRevision + 1, false
+	build.calcsTab:BuildOutput()
+end
 local function count(group)
 	group = group or first
 	for _ = 1, 2 do  -- once more when the skill only came back with its item while this was counted
 		local there = place(group)
 		build.mainSocketGroup = there or 1
-		wipeGlobalCache()
-		build.outputRevision, build.buildFlag = build.outputRevision + 1, false
-		build.calcsTab:BuildOutput()
+		counted()
+		if config.varControls[BLIND] then
+			blind = blinds()
+			local on, effect = blind.often >= .5 or nil, nil
+			if said[BLIND] then on, blind.by = config.input[BLIND], nil end  -- the player knows better
+			if on and not said[EFFECT] then effect = blind.effect end
+			if config.input[BLIND] ~= on or config.input[EFFECT] ~= effect then config.input[BLIND], config.input[EFFECT] = on, effect config:BuildModList() counted() end
+		end
 		if there or not place(group) then break end
 	end
 	local o = build.calcsTab.mainOutput
@@ -230,6 +266,7 @@ do local function assume(name, by, often)
 		if i then local ok, _, _, now = pcall(count, i) o = ok and now end
 		if o then for _, who in ipairs{ o, o.Minion or {} } do
 			local hits = (who.HitSpeed or who.Speed or 0) * (who.HitChance or 100) / 100 * (who == o and 1 or math.max(o.ActiveMinionLimit or 1, 1))
+			if who == o then rates[name] = hits end
 			for _, a in ipairs{ "Shock", "Chill", "Ignite", "Bleed", "Poison" } do
 				local chance, n = math.min(who[a .. "Chance"] or 0, 100) / 100, hits * (who[a .. "Duration"] or 0)
 				local often = chance > 0 and n > 0 and n < 1e6 and 1 - (1 - chance) ^ n or 0  -- did one of the hits of the last seconds bring it?
@@ -243,6 +280,7 @@ do local function assume(name, by, often)
 	table.sort(answer.assumed, function(a, b) return a.switch < b.switch end)
 	if answer.assumed[1] then config:BuildModList() end
 	count()
+	if blind.by then answer.assumed[#answer.assumed + 1] = { switch = BLIND, by = blind.by, often = blind.often, struck = blind.struck and 1 or 0, effect = blind.effect } end
 	out = build.calcsTab.mainOutput
 end
 local function against(a, b, dps, ehp) return { dps > 0 and a / dps - 1 or 0, ehp > 0 and b / ehp - 1 or 0 } end
@@ -386,6 +424,22 @@ local HITS, start = { "PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMax
 local function hit(o, k) return math.min(math.max(o[k] or 1, 1), IMMUNE) end
 for _, k in ipairs(HITS) do start[k] = hit(out, k) end
 local finds = REQUEST.items and json.decode(REQUEST.items) or {}
+-- The skills an item brings: what each of them is worth here, in damage and survival. Nothing at all means that no number has it, and somebody has to say so.
+local function brought(slot)
+	local list, dps, ehp = {}, count()
+	for _, g in ipairs({ unpack(groups) }) do
+		local gem = g.gemList[1]
+		if gem and g.source and tostring(g.source):find("^Item:") and g.enabled ~= false and (not slot or slot[g.slot or ""]) and not same(g, first) then
+			g.enabled = false
+			local ok, a, b = pcall(count)
+			g.enabled = true
+			local ge = gem.grantedEffect or gem.gemData and gem.gemData.grantedEffect or {}
+			if ok then list[#list + 1] = { name = gem.nameSpec, slot = g.slot or "", damage = a > 0 and dps / a - 1 or 0, survival = b > 0 and ehp / b - 1 or 0, does = ge.description or "" } end
+		end
+	end
+	return list
+end
+local owned  -- the same for what is worn today, asked once
 -- every: also what it does for each of the other main skills, a weapon is there for all of them
 local function wear(n, key, every)
 	local dps, ehp = base()
@@ -394,6 +448,7 @@ local function wear(n, key, every)
 		local ok, d, _, _, now = pcall(base, i)
 		if ok and d > 0 then mine[#mine + 1] = { i, name, d, now } end
 	end end
+	if not owned then owned = brought() count() end
 	local slots, was, on = build.itemsTab.slots, {}, false
 	for name, s in pairs(slots) do was[name] = s.selItemId end
 	local ok, r = pcall(function()
@@ -432,6 +487,10 @@ local function wear(n, key, every)
 			for k, s in ipairs(mine) do local d, _, x = count(s[1]) list[k] = { name = s[2], gain = d / s[3] - 1, was = s[4], now = facts(x) } end
 			answer.seen[key].skills = list
 		end
+		local there, gone = {}, {}
+		for name, s in pairs(slots) do if s.selItemId ~= was[name] then there[name] = true end end
+		for _, g in ipairs(owned) do if there[g.slot] then gone[#gone + 1] = g end end
+		answer.seen[key].brought, answer.seen[key].gone = brought(there), gone
 		return r
 	end)
 	dress(was)

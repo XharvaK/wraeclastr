@@ -60,8 +60,18 @@ def hit(n):
 
 def assumed(rows):
     """What counts in a fight without a switch of the player, in one sentence: [{switch, by, often}] of the engine."""
-    say = lambda x: 'you have Energy Shield' if x['switch'] == 'conditionHaveEnergyShield' else f"the enemy is {x['switch'].replace('conditionEnemy', '')} ({x['by']}, about {10 * round(10 * x['often'])}% of the time)"
+    say = lambda x: 'you have Energy Shield' if x['switch'] == 'conditionHaveEnergyShield' else f"the enemy is Blinded ({x['by']}, once it has hit you)" if x.get('struck') else f"the enemy is {x['switch'].replace('conditionEnemy', '')} ({x['by']}, about {10 * round(10 * x['often'])}% of the time)"
     return f"Counted as true in a fight: {named([say(x) for x in rows])}." if rows else ''
+
+
+def skills_of(seen):
+    """(gone, new): the skills that an item takes along and brings, [(name, words, counted)]. Each was taken out once, and the numbers of the
+    character looked at again. Nothing moved: then no number has what it does, and that has to be said."""
+    def row(x):
+        d, s = 100 * x['damage'], 100 * x['survival']; much = [f'{n:.0f}% {w}' for n, w in ((d, 'damage'), (s, 'survival')) if abs(n) >= .5]; does = ' '.join(x['does'].split())
+        return x['name'], f"{x['name']} ({'worth ' + ' and '.join(much) + ', counted' if much else 'NOT counted' + (': ' + (does if len(does) < 130 else does[:127].rsplit(' ', 1)[0] + '...') if does else '')})", bool(much)
+    seen = seen or {}; new, gone = [row(x) for x in seen.get('brought') or []], [row(x) for x in seen.get('gone') or []]
+    return gone, new
 
 
 def named(xs):

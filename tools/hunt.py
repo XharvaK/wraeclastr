@@ -493,6 +493,10 @@ def hunt(spec=None):
             read, known = {bare(x) for x in m['unread']}, {bare(x) for x in character.lines_of(worn or {})}
             j['unsure'] = [x for x in j['unsure'] if bare(x) in read]; known |= {bare(x) for x in j['unsure']}  # what it did read is in the numbers
             j['unsure'] += [x for x in m['unread'] if not x.startswith('Bonded') and bare(x) not in known and worth.general(x) is None]
+            gone, new = facts.skills_of(m['seen'])  # the skills of both items: in the numbers, or said to be missing there
+            for k in ('also', 'unsure'): j[k] = [x for x in j[k] if not x.startswith('Grants ')]
+            j['less'] += [w for _, w, counted in gone if counted]; j['also'] += [w for _, w, _ in new]
+            j['warn'] += [f'the skill {w} would be gone, and no number here has it' for _, w, counted in gone if not counted]
     lost = [x[0]['item'].get('name') for x in rated if not x[1]['tried']]
     rated = [x for x in rated if x[1]['tried']]
     out = dict(total=total, every=every, looked=len(found), lost=lost, broke=broke, ways=ways, **settle(spec, worn, before, rated))

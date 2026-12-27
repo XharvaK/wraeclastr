@@ -73,6 +73,8 @@ def run(source, act, tests=(), skills=None, ahead=None, profile=None, more=None)
     for s in out['seen'].values():
         s['moved'] = s['moved'] or {}
         for k in ('open', 'kind', 'names', 'given') if 'line' in s else (): s['line'][k] = s['line'][k] or []
+        for k in ('brought', 'gone'):
+            if k in s: s[k] = s[k] or []
     return out
 
 

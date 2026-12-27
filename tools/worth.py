@@ -65,10 +65,11 @@ ALWAYS = {'+# to maximum Life': 30, '+# to maximum Energy Shield': 20, '+# to ma
 
 
 def stage(c, act, ahead):
+    """What the weights hang on, exactly as it comes back out of the file. counts: one up when the engine counts something new for everybody."""
     p = core.profile(); main, nodes = p['build']['main_skills'], reference.nodes()
     gems = sorted([g.get('typeLine') or '', sorted(s.get('typeLine') or '' for s in g.get('socketedItems') or [])] for g in c.get('skills') or [] if g.get('typeLine') in main or not main)
     rules = sorted(nodes[i]['name'] for i in character.allocated(c) if i in nodes and nodes[i]['keystone']) + sorted(i.get('name') or '' for i in c.get('equipment') or [] if i.get('rarity') == 'Unique')
-    return dict(gems=gems, rules=rules, fight=sorted(p['fight']['switches']), worth=sorted(p['worth'].items()), name=c.get('name'), cls=c.get('class'), level=(c.get('level') or 1) // LEVELS, ahead=ahead, act=act, skills=p['build']['main_skills'][:1], tables=tables.SHAPE, weapon=(gear.base_of(next((i for i in c.get('equipment') or [] if i.get('inventoryId') == 'Weapon'), {})) or {}).get('type'), pob=core.pob_version())
+    return dict(gems=gems, rules=rules, fight=sorted(p['fight']['switches']), worth=[list(x) for x in sorted(p['worth'].items())], counts=2, name=c.get('name'), cls=c.get('class'), level=(c.get('level') or 1) // LEVELS, ahead=ahead, act=act, skills=p['build']['main_skills'][:1], tables=tables.SHAPE, weapon=(gear.base_of(next((i for i in c.get('equipment') or [] if i.get('inventoryId') == 'Weapon'), {})) or {}).get('type'), pob=core.pob_version())
 
 
 def lines_to_try(level):
