@@ -22,6 +22,8 @@ Run `coach.py start` and do what its last lines say. Nothing comes before that.
 | asks about a gem level | `coach.py card gem "Skill" 19` |
 | shows an item | `coach.py card item boots "+30 to maximum Life" "..." --base "Base name"`. Type every line as printed |
 | shows several items | One card each. Best one first, one line each, junk in a single line |
+| won't wear it, asks what it sells for | Save the text the game copied to a file, one item or many, then `coach.py sell <file>`. These are asking prices, say so once |
+| asks what to sell, keep or buy | `coach.py trends`. A small edge and no promise |
 | shows a waystone | `coach.py waystone "line" "line" --mods <how many> --revives <number on it>` |
 | "hunt me a..." | `coach.py hunt boots --budget 10 --want life fire`. Only when `start` says the market hunt is on |
 | "what is...", "where is..." | `coach.py wiki "..."` or `coach.py db search "..."` |
