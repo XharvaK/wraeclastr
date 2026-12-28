@@ -29,12 +29,20 @@ NEAR_TOP = 4           # area levels below the highest one of that time. Few dea
 SAME = .1              # states that near in toughness are one time
 LEAST, MOST = .25, 2   # for safety
 WIDEST = 20            # percent, for room
+STANCES = ('auto', 'damage', 'safety')
+SAID = dict(damage=dict(safety=2 / 3, room=5), safety=dict(safety=1.5, room=0))  # what the word of the player means at least. A guess: one and a half times as much
 _kept = {}
 
 
 def now():
-    """dict(safety, room, why), as it was learned last."""
-    if not core.profile()['fight']['adapt']: return NOTHING
+    """dict(safety, room, why), as it was learned last. The word of the player goes over it."""
+    fight = core.profile()['fight']; r = learned() if fight['adapt'] else NOTHING; said = SAID.get(fight['stance'])
+    if not said: return r
+    if fight['stance'] == 'damage': return dict(safety=min(said['safety'], r['safety']), room=max(said['room'], r['room']), why='the player asked for damage')
+    return dict(safety=max(said['safety'], r['safety']), room=0, why='the player asked for safety')
+
+
+def learned():
     path = os.fspath(FILE)
     try: at = os.stat(path).st_mtime_ns
     except OSError: return NOTHING

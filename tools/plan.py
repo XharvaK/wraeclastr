@@ -15,11 +15,12 @@
   coach.py plan opener "Skill"                  the player starts fights with it, so nothing is built up when it hits.   unopener
   coach.py plan full "Combo"                    the opener fills that at once, so the skills after it have all of it.   unfull
   coach.py plan act 4                           the act, when the game's log does not know it (7 is maps).   plan act auto
-  coach.py plan budget 10                       Exalted Orbs for a market hunt.   plan budget auto
+  coach.py plan budget 10                       Exalted Orbs for a market hunt, or "2 Divine".   plan budget auto
+  coach.py plan stance damage                   the player wants damage, or safety, whatever the deaths in the log say.   plan stance auto
 
 Names are checked before they are written. Decisions about the build with their reason belong in HANDOFF.md as well.
 """
-import argparse, json, math, os, sys
+import argparse, json, math, os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import character, core, imports, reference  # noqa: E402
@@ -103,6 +104,11 @@ def change(plan, what, words, first=False, only=False):
         return p, f"Back again: {', '.join(map(str, hit))}."
     auto = need().lower() == 'auto'  # act and budget
     if auto: p.pop(what, None); return p, f'The {what} is found by itself again.'
+    if what == 'budget' and (m := re.fullmatch(r'([\d.]+) *(divines?|chaos|ex|exalts?|exalted)(?: *orbs?)?', text.strip().lower())):
+        import prices
+        rate = prices.load(); one = 1 if m[2].startswith('ex') else rate['divine'] if m[2].startswith('div') else (rate['stack'].get('Chaos Orb') or [0])[0]
+        if not one: raise SystemExit(f'Nobody knows today what a {m[2]} is worth. Say it in Exalted.')
+        text = str(round(float(m[1]) * one, 1))
     try: n = float(text)
     except ValueError: raise SystemExit(f'"{text}" is no number.') from None
     if not math.isfinite(n) or what == 'act' and n not in range(1, core.ENDGAME + 1) or n <= 0: raise SystemExit(f'The act is 1 to {core.ENDGAME}, {core.ENDGAME} means maps.' if what == 'act' else 'A budget is more than nothing.')
@@ -129,6 +135,14 @@ def protect(words, back=False):
     return f'A hunt may give {words} away again.' if back else f'No hunt takes {words} away any more.'
 
 
+def stance(word):
+    """Into the build profile: the player's own word about damage and safety goes over what was learned (adapt.py)."""
+    import adapt
+    if word not in adapt.STANCES: raise SystemExit(f"The stance is one of: {', '.join(adapt.STANCES)}.")
+    p = core.load_toml(core.PROFILE, core.PROFILE_SHAPE); p['fight']['stance'] = word; core.save_profile(p)
+    return 'What counts more is learned from the deaths in the log again.' if word == 'auto' else f'{word.capitalize()} counts more now, until you say:  {core.CMD} plan stance auto'
+
+
 def opener(name, back=False):
     """Into the build profile too: how the player fights is nothing Path of Building could know."""
     p = core.load_toml(core.PROFILE, core.PROFILE_SHAPE); have = p['build']['openers']; name = name if back else called(name)
@@ -149,9 +163,10 @@ def full(what, back=False):
 def main(argv=None):
     core.utf8()
     ap = argparse.ArgumentParser(prog='coach.py plan', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('what', nargs='?', choices=('say', 'focus', 'steps', 'next', 'goal', 'done', 'mute', 'unmute', 'reject', 'unreject', 'protect', 'unprotect', 'opener', 'unopener', 'full', 'unfull', 'act', 'budget')); ap.add_argument('words', nargs='*'); ap.add_argument('--first', action='store_true'); ap.add_argument('--only', action='store_true')
+    ap.add_argument('what', nargs='?', choices=('say', 'focus', 'steps', 'next', 'goal', 'done', 'mute', 'unmute', 'reject', 'unreject', 'protect', 'unprotect', 'opener', 'unopener', 'full', 'unfull', 'act', 'budget', 'stance')); ap.add_argument('words', nargs='*'); ap.add_argument('--first', action='store_true'); ap.add_argument('--only', action='store_true')
     a = ap.parse_args(argv)
     if not core.ready(): raise SystemExit(core.not_ready())
+    if a.what == 'stance': return print(stance(' '.join(a.words).strip().lower()))
     if a.what in ('protect', 'unprotect'):
         if not a.words: raise SystemExit('Say the words of the line, for example "Freeze Duration".')
         return print(protect(' '.join(a.words).strip(), a.what == 'unprotect'))

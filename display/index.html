@@ -335,7 +335,7 @@ function chart(l,dates){
 const signs=g=>[['sell','Sell, it falls'],['keep','Keep, it rises'],['buy','Buy, it rises']].map(([k,t])=>{const[a,n]=g.right[k==='sell'?'sell':'buy'];
   return`<div class="panel framed sign"><h2>${t}${n>=20?`<span>right ${Math.round(100*a/n)}%</span>`:''}</h2><ul>${g[k].map(x=>`<li>${x.icon?orb(x.icon,''):'<i></i>'}<span>${x.n?x.n+' ':''}${esc(x.name)}</span><em>${k==='buy'?x.price:(x.week>0?'+':'')+x.week+'%'}</em></li>`).join('')||'<li><i></i><span>Nothing now</span></li>'}</ul></div>`}).join('');
 function hourly(){
-  const r=S?.rates,e=$('hourly'),on=!!r&&wideRates()&&!wantsTour()&&(Date.now()<openRates||Date.now()/1000-r.at<MINUTE&&seenRates!==r.at&&!['market','bag'].includes(S.board?.kind));
+  const r=S?.rates,e=$('hourly'),on=!!r&&wideRates()&&!wantsTour()&&(Date.now()<openRates||S.hourly!==false&&Date.now()/1000-r.at<MINUTE&&seenRates!==r.at&&!['market','bag'].includes(S.board?.kind));
   const g=S?.signals,one=on&&r.lines[pair]?.days.length>2&&r.dates?.length===r.lines[pair].days.length?r.lines[pair]:null,more=!one&&!!g&&['sell','keep','buy'].some(k=>g[k].length);e.classList.toggle('more',more);e.classList.toggle('one',!!one);
   if(!on)pair=-1;
   if(one)put('hourly',chart(one,r.dates));
@@ -384,17 +384,18 @@ function board(){
       ${foot.some(Boolean)?`<div id="odd"><span>${foot[0]}</span>${foot[1]?`<span>${foot[1]}</span>${odd.map(u=>`<img src="${u}" alt="">`).join('')}`:''}</div>`:''}</div>`);return}
   if(b.kind==='step'){panel('board',bar(b.title,`Step ${b.n} of ${b.of}`)+`<div id="one"><div><b>${esc(b.do)}</b>${b.how?`<p>${esc(b.how)}</p>`:''}</div><nav><button class="act" data-post="/step/${b.n}">Done</button>${b.n>1?`<button data-post="/step/${b.n-2}">Back</button>`:''}</nav></div>`);return}
   const cap=x=>x[0].toUpperCase()+x.slice(1);
-  const open=b.cards.map((k,n)=>({...k,n:n+1})).filter(k=>k.state==='open'),sold=b.cards.length-open.length;
+  const open=b.cards.map((k,n)=>({...k,n:n+1})).filter(k=>k.state==='open'),sold=b.cards.filter(k=>k.state==='sold').length,duo=b.pair; /* two pieces for one price: what counts is what both do together */
   /* the same orbs as below, filled as they would be with that piece on */
-  const changes=b.before&&open.some(k=>k.after&&Object.keys(k.after).some(e=>k.after[e][0]!==b.before[e][0]));
+  const changes=b.before&&[...open,...(duo?[duo]:[])].some(k=>k.after&&Object.keys(k.after).some(e=>k.after[e][0]!==b.before[e][0]));
   const orbs=v=>!changes||!v?'':`<span class="minis">${Object.entries(v).map(([e,[s,top]])=>{const d=s-b.before[e][0];
     return`<span class="mini${s<top?' short':''}">${medal(e,s,top)}<b>${s}</b>${v===b.before?'':d?`<em class="${d>0?'up':'down'}">${d>0?'+':'&minus;'}${Math.abs(d)}</em>`:'<em class="same">same</em>'}</span>`}).join('')}</span>`;
   const list=x=>esc(x.map(y=>y.replaceAll(' ','\u00a0')).join(', '));
   const top=k=>`<span class="pic">${img(k.icon)}</span><b>${k.n?k.n+'. ':''}${esc(k.name)}</b>`,w=b.wears;
+  const facts_=x=>x.length?`<p class="worth">${x.filter(x=>!/^(Fire|Cold|Lightning|Chaos) -?\d/.test(x)).slice(0,3).map(fact).map(([n,w,up])=>`<span><b class="${up?'up':'down'}">${esc(n)}</b>${esc(w)}</span>`).join('')}</p>`:'';
   panel('board',bar(cap(b.title),(b.note||(PHONE?'Tap one to open it':'Click one to open it in your browser'))+(sold?`. ${sold} already sold`:''))+`<div id="finds" class="${open.length<3?'few':''}" style="--n:${open.length}">
-    <div class="find worn" style="--c:var(${RARITY[w?.rarity]||'--bone'})">${w?`${top(w)}<small>You wear this now</small>${orbs(b.before)}${w.has.map(x=>`<p>${esc(x)}</p>`).join('')}`:'<small>Nothing there now</small>'}</div>
+    ${duo?`<div class="find worn rated" style="--c:var(--gold);opacity:1"><b>Both together</b><span class="price">${esc(duo.price)}</span>${facts_(duo.facts)}${orbs(duo.after)}${duo.warn.length?`<span class="watch">${esc(cap(duo.warn.join(', ')))}</span>`:''}</div>`:`<div class="find worn" style="--c:var(${RARITY[w?.rarity]||'--bone'})">${w?`${top(w)}<small>You wear this now</small>${orbs(b.before)}${w.has.map(x=>`<p>${esc(x)}</p>`).join('')}`:'<small>Nothing there now</small>'}</div>`}
     ${open.map(k=>{const watch=k.warn.filter(x=>!/^carries|drops under/.test(x));if(k.corrupted)watch.push('corrupted, so it stays as it is');
-      return`<button class="find${k.tried?' rated':''}" data-post="/open/${k.n}" style="--c:var(${RARITY[k.rarity]||'--bone'})">${k.why?`<span class="why">${esc(k.why)}</span>`:''}${top(k)}<span class="price">${esc(k.price)}${k.cost?`<i>${k.cost} Exalted</i>`:''}</span>${k.facts?.length?`<p class="worth">${k.facts.filter(x=>!/^(Fire|Cold|Lightning|Chaos) -?\d/.test(x)).slice(0,3).map(fact).map(([n,w,up])=>`<span><b class="${up?'up':'down'}">${esc(n)}</b>${esc(w)}</span>`).join('')}</p>`:''}${orbs(k.after)}
+      return`<button class="find${k.tried?' rated':''}" data-post="/open/${k.n}" style="--c:var(${RARITY[k.rarity]||'--bone'})">${k.why?`<span class="why">${esc(k.why)}</span>`:''}${top(k)}<span class="price">${esc(k.price)}${k.cost?`<i>${k.cost} Exalted</i>`:''}</span>${k.facts?.length?(duo?'<small>On its own</small>':'')+facts_(k.facts):''}${orbs(k.after)}
       ${(k.more||k.gain).length?`<p class="up">Gain ${list(k.more||k.gain)}</p>`:''}${k.also?.length?`<p class="also">${list(k.also)}</p>`:''}${(k.less||k.lose).length?`<p class="down">Lose ${list(k.less||k.lose)}</p>`:''}
       ${watch.length?`<span class="watch">${esc(cap(watch.join(', ')))}</span>`:''}</button>`}).join('')}</div>`);
 }

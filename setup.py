@@ -378,7 +378,7 @@ def display(s):
     if not two and screens and not quick: say(t('With one screen the page is a small window that stays behind the game. Set the game to "Windowed Fullscreen" to look at it with Alt+Tab, or use your phone.'))
     options = {**({'full': t('full screen on the other screen')} if two else {}), 'window': t('a small window, always behind the game'), 'phone': t('on my phone or tablet'), 'none': t('not at all, the chat is enough')}
     d['mode'] = choose('display', t('Where do you want it?'), options, d['mode'] if d['mode'] in options and not first else next(iter(options)), two)
-    if d['mode'] == 'phone' or answers and 'phone' in answers or d['phone']:
+    if d['mode'] == 'phone' or answers and 'phone' in answers or d['phone'] or not quick and d['mode'] != 'none':  # next to the TV or the window too
         say(t('For the phone the page has to answer in your home network, not only on this PC. The link holds a long secret, and without it nobody gets an answer. The link is not encrypted, so use it at home only.') + ' ' + (t('Windows will ask once whether Python may use the network: allow "Private networks" only.') if core.WINDOWS else t('If you use a firewall, it has to let that port in.')))
         d['phone'] = yes('phone', t('Open the page to your home network?'), False)
         if d['phone'] and (not d['secret'] or yes('new_secret', t('Make a new secret? Old links stop working.'), False)): d['secret'] = secrets.token_urlsafe(18)

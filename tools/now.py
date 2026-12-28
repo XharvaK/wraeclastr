@@ -149,9 +149,10 @@ def board(plan, gear):
         return dict(kind='focus', id=b['id'], title=b.get('title', ''), lines=b['lines'][:7], quiet=True)  # the player asked for it this moment
     cards, names = m.get('cards') or [], {g['name'] for g in gear}
     # The trade is over once one of the three is worn, or anything else than what they were compared with.
-    over = any(k['name'] in names for k in cards) or bool(m.get('worn')) and m['worn'] not in {character.item_label(g) if g['name'] != g['base'] else g['base'] for g in gear}
+    if m.get('pair'): cards = [dict(k, state='worn') if k['name'] in names else k for k in cards]  # there is still the other one to buy
+    over = not m.get('pair') and any(k['name'] in names for k in cards) or bool(m.get('worn')) and m['worn'] not in {character.item_label(g) if g['name'] != g['base'] else g['base'] for g in gear}
     if cards and not over and m.get('id') not in closed and time.time() - m.get('at', 0) < 3600 and any(k.get('state', 'open') == 'open' for k in cards):
-        return dict(kind='market', **{k: m.get(k) for k in ('id', 'title', 'note', 'at', 'worn', 'wears', 'before', 'cards')})
+        return dict(kind='market', quiet=bool(m.get('quiet')), **{k: m.get(k) for k in ('id', 'title', 'note', 'at', 'worn', 'wears', 'before', 'pair')}, cards=cards)
     k = read_json(MAPCARD, {})
     if isinstance(k, dict) and k.get('lines') and k.get('id') and k['id'] not in closed and time.time() - k.get('at', 0) < 1500: return dict(kind='focus', id=k['id'], title=k.get('title', ''), lines=k['lines'][:7])
     f = plan.get('focus')
@@ -443,7 +444,7 @@ def build(note=None):
         skills=skills, gear=gear, uncounted=draft.missing(c), routes=[r for r in routes if r['found'] and not r['done']], done=[r['target'] for r in routes if r['done']], map=tree_map(c), jobs=open_,
         traps=wrong + [say(j) for j in open_ if j['kind'] == 'fix' or j['kind'] != 'done' and j['key'].startswith(('socket:', 'campaign', 'empty:'))], todo=[say(j) for j in open_ if j['kind'] != 'done'], away=[say(j) for j in jobs if j['key'] in hidden],
         goals=standing(plan.get('goals') or []), heads=heads(hero, open_, play, act, ahead, area, later['resistances'], bool(card) and card['kind'] == 'step'), hunting=next((h for h in [read_json(HUNTING, {})] if time.time() - h.get('at', 0) < 90), None),
-        sound=core.settings()['display']['sound'], market=core.market_on(), said=said(plan), board=card, coach=watching(), auto=sync.status(), journal=journal(snaps, muted(plan)), swaps=rated, kept=kept, rates=prices.rates() if act >= core.ENDGAME else None, signals=trends.signals() if act >= core.ENDGAME else None, zone=core.settings()['you']['time_zone'])
+        sound=core.settings()['display']['sound'], hourly=core.settings()['display']['hourly'], market=core.market_on(), said=said(plan), board=card, coach=watching(), auto=sync.status(), journal=journal(snaps, muted(plan)), swaps=rated, kept=kept, rates=prices.rates() if act >= core.ENDGAME else None, signals=trends.signals() if act >= core.ENDGAME else None, zone=core.settings()['you']['time_zone'])
 
 
 # ---------- for the coach ----------

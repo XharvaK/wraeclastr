@@ -63,6 +63,8 @@ def views(warrior, witch):
     ring = lambda **more: dict(dict(name='Ember Coil', icon=None, rarity='Rare', price='1 Divine', cost=190, why='The strongest', facts=much, gain=['38% Lightning', '9% damage', '54 Life'], also=['2 of 3 wishes'], lose=['8% Cold', '21 Life'], warn=['2 Dexterity short'], state='open', corrupted=True, tried=True, link='',
                                     after={**before, 'Lightning': [2, 75]}), **more)
     shop = dict(calm, board=dict(kind='market', id='m', title='a ring', note='', before=before, wears=dict(name='Dull Loop', icon=None, rarity='Magic', has=['+8% to Cold Resistance', '+21 to maximum Life']), cards=[ring(), ring(name='Storm Band', price='5 Exalted', cost=0), ring(name='Plain Hoop')]))
+    both = dict(calm, board=dict(shop['board'], title='gloves and boots together', note='Both together, for 420 Exalted with 12 of it for runes and sockets', wears=None, cards=[ring(why='Buy this one first', after=None, also=['No others like it if it is gone']), ring(name='Storm Band', why='Then this one', after=None)],
+                pair=dict(price='1.1 Divine', facts=['+19% damage', '+12% bigger physical hits survived'], after={**before, 'Cold': [60, 75]}, warn=['counted with Greater Storm Rune in the gloves and the boots'])))
     step = dict(calm, spirit=spirit(-30), board=dict(kind='step', id='s', title='Two resistances', n=1, of=3, do='Buy a ring with Fire and Cold', how='The vendor in town, the third tab'))
     two = [dict(target=n, points=2, ids=[1, 2], goal=2, mark=None, gain='+9% damage', gains=['+9% damage'], where='up from here', landmark='', why='', level=1, suggested=True) for n in ('First Try', 'Second Try')]
     full = [dict(two[0], target=n, points=4, suggested=False, gain='+6% damage', gains=g, where=w) for n, g, w in (('Agile Succession', ['+6% damage', 'evade 42% to 45%'], 'down and to the left from Blinding Strike'), ('Subterfuge Mask', ['evade 42% to 51%'], 'straight right from Agile Succession'))]
@@ -77,6 +79,7 @@ def views(warrior, witch):
     signs = dict(sell=mine('Orb of Chance', 'Greater Essence of the Infinite', 'Ancient Rune of Discovery'), keep=[], buy=mine('Perfect Orb of Transmutation'), right=dict(buy=[346, 498], sell=[3, 9]))
     goals = [dict(key=f'goal:{n}', kind='goal', a=n, b='A few words', icon=None) for n in ('Six Atlas points', 'Ten Ritual maps', 'After Doryani')]
     return dict(baggoals=(dict(bag(rich[:4]), jobs=goals), 1280, 720), signs=(dict(calm, rates=rates(0), signals=signs), 1280, 720), signswindow=(dict(calm, rates=rates(0), signals=signs), 946, 503), bag=(bag(rich + poor, 14), 1280, 720), bagwindow=(bag(rich + poor, 14), 946, 503), bagphone=(bag(rich + poor, 14), 390, 844), bagtwo=(bag(rich[1:3] + poor[:1]), 1280, 720), bagpoor=(bag(poor, 1), 1280, 720),
+                pair=(both, 1280, 720), pairwindow=(both, 946, 503), pairphone=(both, 390, 844), nohourly=(dict(calm, rates=rates(0), hourly=False), 1280, 720),
                 market=(shop, 1280, 720), marketwindow=(shop, 946, 503), marketphone=(shop, 390, 844), step=(step, 1280, 720), stepwindow=(step, 946, 503), broken=(dict(calm, spirit=spirit(-30), jobs=broken + calm['jobs']), 1280, 720),
                 headsup=(dict(calm, routes=two, heads=[dict(key='head:x', a='Act 6 takes 10% off every element', b='Then this', hunt=None)]), 1280, 720), picks=(dict(calm, routes=two), 1280, 720), road=(dict(calm, routes=full, rates=rates(600)), 1280, 720), roadwindow=(dict(calm, routes=full, rates=rates(600)), 946, 503), nolog=(dict(act, session=None, log=False), 1280, 720), closed=(dict(act, session=None, log=True, game=False), 1280, 720), coach=(dict(calm, said=says), 1280, 720), calm=(calm, 1280, 720), big=(dict(calm, jobs=[dict(key='points', kind='fix', a='2 points to spend', b='', icon=None, where='look'), *calm['jobs']]), 1280, 720),
                 act=(act, 1280, 720), actcoach=(dict(act, said=says), 1280, 720), spirit=(dict(calm, said=says, spirit=dict(total=142, reserved=100, spare=42)), 1280, 720), unknown=(dict(calm, lights=[]), 1280, 720), phone=(calm, 390, 844),
@@ -204,6 +207,15 @@ def test_a_find_is_never_cut_off(seen, view):
     """What a card says last is what keeps the player from buying the wrong thing."""
     x = seen[view]; assert x['finds'] == 4 and not x['cutoff'] and not x['on_top'], x
     assert len(x['watch']) == 3 and all('2 Dexterity short' in w for w in x['watch']), x
+
+
+@pytest.mark.parametrize('view', ['pair', 'pairwindow', 'pairphone'])
+def test_a_pair_says_first_what_both_do_together(seen, view):
+    x = seen[view]; assert x['finds'] == 3 and not x['cutoff'] and not x['on_top'], x
+    assert len(x['watch']) == 3 and 'Greater Storm Rune' in x['watch'][0], x
+
+
+def test_the_hourly_prices_can_be_switched_off(seen): assert seen['hourly']['rates']['big'] and not seen['nohourly']['rates']['big']
 
 
 @pytest.mark.parametrize('view', ['market', 'marketwindow'])

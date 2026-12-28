@@ -66,6 +66,21 @@ def test_it_can_be_switched_off(adapt):
     adapt.core.profile()['fight']['adapt'] = False; assert adapt.now() == adapt.NOTHING
 
 
+def test_the_word_of_the_player_goes_over_it(adapt):
+    adapt.core.write_json(adapt.FILE, dict(safety=1.8, room=0, why='x')); fight = adapt.core.profile()['fight']
+    fight['stance'] = 'damage'; r = adapt.now(); assert r['safety'] < 1 and r['room'] and 'asked for damage' in r['why']
+    fight['stance'] = 'safety'; assert adapt.now()['safety'] == 1.8 and adapt.now()['room'] == 0
+    fight['stance'] = 'auto'; assert adapt.now()['why'] == 'x'
+
+
+def test_a_stance_and_a_budget_are_said_in_words(f, monkeypatch):
+    import plan
+    saved = []; p = profile(f, monkeypatch); monkeypatch.setattr(f.core, 'load_toml', lambda *a: p); monkeypatch.setattr(f.core, 'save_profile', saved.append)
+    assert 'Damage counts more' in plan.stance('damage') and saved[0]['fight']['stance'] == 'damage'
+    with pytest.raises(SystemExit): plan.stance('yolo')
+    assert plan.change({}, 'budget', ['2 Divine'], False, False)[0]['budget'] == 740 and plan.change({}, 'budget', ['5 chaos'], False, False)[0]['budget'] == 75 and plan.change({}, 'budget', ['10'], False, False)[0]['budget'] == 10
+
+
 # ---------- the same find for another player ----------
 
 def test_the_same_gloves_are_right_for_one_and_wrong_for_another(f, monkeypatch):
@@ -81,6 +96,21 @@ def test_the_same_gloves_are_right_for_one_and_wrong_for_another(f, monkeypatch)
 def test_a_real_choice_is_named_when_nothing_is_clearly_better(f, monkeypatch):
     profile(f, monkeypatch); learned(f, monkeypatch); rated = [find(f, 0, 14, -9, 10), find(f, 1, -6, 9, 10), find(f, 2, 3, -20, 10)]
     assert [(w, x[0]['id']) for w, x in f.hunt.trades(rated)] == [('for more damage', rated[0][0]['id']), ('for more safety', rated[1][0]['id'])]
+
+
+def test_a_choice_goes_on_the_page_and_says_that_it_is_none_better(f, monkeypatch):
+    monkeypatch.setattr(f.hunt, 'exact_link', lambda r: ('link', 1)); profile(f, monkeypatch); learned(f, monkeypatch)
+    out = f.hunt.settle(SPEC, None, None, [find(f, 0, 14, -9, 10), find(f, 1, -6, 9, 10)]); assert out['choice'] and [k['why'] for k in out['cards']] == ['More damage', 'More safety'] and 'No clear upgrade' in out['note']
+    assert not f.hunt.settle(SPEC, None, None, [find(f, 0, 14, 0, 10), find(f, 1, 14, -9, 10)])['choice'], 'where there is an upgrade, that is the answer'
+
+
+def test_the_second_piece_stays_on_the_page_when_the_first_is_worn(f, monkeypatch):
+    import time
+    card = lambda name: dict(name=name, state='open'); m = dict(id='m', at=time.time(), cards=[card('A'), card('B')], pair=dict(price='1 Divine'))
+    monkeypatch.setattr(f.now, 'read_json', lambda path, other=None: m if path == f.now.MARKET else other)
+    gear = lambda *names: [dict(name=n, base='x') for n in names]; states = lambda b: b and b['kind'] == 'market' and [k['state'] for k in b['cards']]
+    assert states(f.now.board({}, gear('A'))) == ['worn', 'open'] and not states(f.now.board({}, gear('A', 'B')))
+    m.pop('pair'); assert not states(f.now.board({}, gear('A')))
 
 
 # ---------- two at once ----------

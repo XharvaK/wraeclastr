@@ -692,17 +692,25 @@ def settle(spec, worn, before, rated):
         for name, k in (('Cheapest', min(cards, key=lambda k: k['paid'])), ('Strongest', max(cards, key=lambda k: k['total'])), *([('Most damage', max(cards, key=lambda k: k['hits']))] if hits else []), ('Best for the money', cards[0])): k['why'] = name
         for k in cards:
             if k['instead']: k['why'] = 'Nearly the same, for less'
+    choice = False
+    if not cards and not unlinked:
+        for word, (r, j, qid, cost) in trades(rated):
+            try: link, matched = exact_link(r)
+            except Stop: break
+            if matched == 0: forget(r['id'])
+            elif link and matched == 1: cards.append(dict(card(r, j, link, qid), total=round(total_of(j), 1), hits=j['tried']['damage'], paid=cost, instead=None, why=word.removeprefix('for ').capitalize())); choice = True
     top, low = spec['top'], f"{spec['budget']:g} Exalted"
     best = min((x for x in rated if whole(x[1])), key=lambda x: asks(x[3], spec['max']) - total_of(x[1]), default=None)
     if not cards and unlinked: note = f'Found {unlinked[0]}, but no clean link to it. Ask your coach.'
     elif not cards:
         near = total_of(best[1]) if best else 0
         note = f'No clear upgrade up to {top}' + (f", the best brings {', '.join(best[1]['facts'][:2])} for {best[3]:.0f} Exalted" if near >= 1 and best[1]['facts'] else '') + (f". Keep your {spec['slot']}." if worn else '.')
+    elif choice: note = f'No clear upgrade up to {top}, only a choice: better in one way, worse in another'
     elif spec['max'] > spec['budget'] and min(x[3] for x in good) > spec['budget'] + 0.5: note = f'Nothing up to {low} is a clear upgrade, so I looked up to {top}'
     else: note = f'The best for the money up to {top}'
     less = next((k for k in cards if k['instead']), None)
     if less: note += f". {less['name']} for {less['price']} does nearly the same as {less['instead']}"
-    return dict(spec=spec, worn=worn, before=before, cards=cards, note=note, best=best, tried=len(rated), good=len(good), unlinked=unlinked, rated=rated)
+    return dict(spec=spec, worn=worn, before=before, cards=cards, choice=choice, note=note, best=best, tried=len(rated), good=len(good), unlinked=unlinked, rated=rated)
 
 
 def trades(rated):
@@ -724,7 +732,7 @@ def label_of(spec): return f"{spec['slot']} up to {spec['top']}"
 def show(found):
     """Put the finds on the page."""
     at, worn = time.time(), found['worn']
-    write_json(now.MARKET, {'id': f'market:{at:.0f}', 'at': at, 'title': slots.better(found['spec']['slot']), 'note': found['note'], 'worn': character.item_label({'name': worn.get('name'), 'base': worn.get('typeLine')}) if worn else None, 'wears': wears(worn), 'before': shown(found['before']), 'cards': found['cards']}, indent=1)
+    write_json(now.MARKET, {'id': f'market:{at:.0f}', 'at': at, 'title': slots.better(found['spec']['slot']), 'note': found['note'], 'worn': character.item_label({'name': worn.get('name'), 'base': worn.get('typeLine')}) if worn else None, 'wears': wears(worn), 'before': shown(found['before']), 'cards': found['cards'], 'quiet': found.get('choice', False)}, indent=1)
 
 
 def still_there(cards):
@@ -763,7 +771,6 @@ def main(argv=None):
     if adapt.now()['why']: print(f"How safety counts: {adapt.now()['why']}.")
     print(f"Worn now: {character.item_label({'name': worn.get('name'), 'base': worn.get('typeLine')}) if worn else 'nothing there'}\n{f['note']}")
     if not cards:
-        for word, x in trades(f['rated']): print(f"  a choice, not an upgrade, {word}: {x[0]['item'].get('name')}, {x[3]:.0f} Exalted, {', '.join(x[1]['facts'])}")
         for r, j, _, cost in sorted(f['rated'], key=lambda x: -total_of(x[1]))[:3]: print(f"  closest: {r['item'].get('name')}, {cost:.0f} Exalted, {', '.join(j['facts']) or 'nothing that can be measured'}; loses {', '.join(j['less']) or 'nothing'}")
         return
     show(f)
@@ -771,6 +778,7 @@ def main(argv=None):
         print(f"\n{n}. {k['name']}, {k['base']}, level {k['level']}, {k['price']}" + (f" (about {k['cost']} Exalted)" if k['cost'] else '') + (', CORRUPTED' if k['corrupted'] else '') + f"\n   {', '.join(k['facts']) or 'nothing that can be measured'}"
               f"\n   gains {', '.join(k['more']) or 'nothing'}; loses {', '.join(k['less']) or 'nothing'}" + (f"; special: {', '.join(k['also'])}" if k['also'] else '') + (f"; NOBODY HAS WEIGHED THIS, judge it yourself: {', '.join(k['unsure'])}" if k['unsure'] else '') + (f"; watch out: {', '.join(k['warn'])}" if k['warn'] else '') + f"\n   {'; '.join(k['mods'])}\n   {k['link']}")
     if any(' short' in w for k in cards for w in k['warn']): print('\n"Short" means: one +5 travel passive for that Attribute first, then it can be worn. Say so.')
+    if f['choice']: print('\nNone of these is an upgrade. Say both sides with their numbers and let the player choose. Keeping what is worn is a good answer.')
     print(f'\nThese are on the page now, numbered the same way. Damage is that of all main skills together. Tell {core.name()} which one you would take and why in one or two lines, with its link. Say so if you disagree with the order. Only the player clicks and buys.')
 
 

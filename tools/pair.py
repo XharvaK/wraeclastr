@@ -11,7 +11,7 @@ import argparse, os, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import adapt, character, core, engine, facts, gear, hunt, imports, mend, now, slots, totals, worth  # noqa: E402
+import adapt, character, core, engine, facts, gear, hunt, imports, mend, now, prices, slots, totals, worth  # noqa: E402
 
 EACH, MEASURED = 10, 36   # by each of two orders that many of a kind, and that many pairs for the engine
 FEW = 8                   # with fewer listings than that a pair would be luck
@@ -50,7 +50,7 @@ def together(c, cls, ahead, before, a, b, spec):
         if mend.gaps(before, after): return None
         fit = [found['changed'].pop(x['slot'], x['fit']) for x in (a, b)] + list(found['changed'].values())
     warn = [f'{n} {k} short' for k, n in short.items()] + ([f'counted with {runes}'] if runes else [])
-    return dict(a=a, b=b, fit=fit, cost=cost, guess=a['plain'] + b['plain'] + hunt.resists(before, after, worth.load().get('per', {})),
+    return dict(a=a, b=b, fit=fit, cost=cost, after=hunt.shown(after), guess=a['plain'] + b['plain'] + hunt.resists(before, after, worth.load().get('per', {})),
                 j=dict(gap=max(short.values(), default=0), lost=[], warn=warn, liked=a['j']['liked'] + b['j']['liked']))
 
 
@@ -99,7 +99,7 @@ def look(first, second, most=None):
             if matched == 0: hunt.forget(x['r']['id'])
             if matched != 1 or not link: break
             x['j']['warn'] = list(x['j']['warn']) + ([] if hunt.whole(x['j']) else ['not good alone, so it stays in the stash until both are there'])
-            cards.append(dict(hunt.card(x['r'], x['j'], link, x['q']), why='Buy this one first' if not n else 'Then this one', instead=None, backups=more, slot=x['slot']))
+            cards.append(dict(hunt.card(x['r'], x['j'], link, x['q']), after=None, also=[f"{more or 'No'} other{'s' if more != 1 else ''} like it if it is gone"], why='Buy this one first' if not n else 'Then this one', instead=None, backups=more, slot=x['slot']))
         if len(cards) == 2: out.update(cards=cards, pair=p); break
     if out['pair']:
         p = out['pair']; extra = p['cost'] - p['a']['price'] - p['b']['price']
@@ -108,6 +108,10 @@ def look(first, second, most=None):
         best = out['single']; alone_ = best and hunt.real(best['j'], best['cost'], top)
         out['note'] = f"No {words} up to {specs[0]['top']} are clearly better together" + (f". {best['r']['item'].get('name')} alone is the better buy" if alone_ else '. Keep yours') + '.'
     return out
+
+
+def money(n):
+    divine = prices.load()['divine']; return f'{n / divine:.1f} Divine' if divine and n >= divine else f'{n:.0f} Exalted'
 
 
 def main(argv=None):
@@ -121,7 +125,8 @@ def main(argv=None):
     if not f['cards']:
         for p in sorted(f['pairs'], key=lambda p: -hunt.total_of(p['j']))[:3]: print(f"  closest: {p['a']['r']['item'].get('name')} and {p['b']['r']['item'].get('name')}, {p['cost']:.0f} Exalted, {', '.join(p['j']['facts']) or 'nothing that can be measured'}")
         return
-    core.write_json(now.MARKET, {'id': f'market:{time.time():.0f}', 'at': time.time(), 'title': f['title'], 'note': f['note'], 'worn': None, 'wears': hunt.wears(None), 'before': hunt.shown(f['before']), 'cards': f['cards']}, indent=1)
+    core.write_json(now.MARKET, {'id': f'market:{time.time():.0f}', 'at': time.time(), 'title': f['title'], 'note': f['note'], 'worn': None, 'wears': hunt.wears(None), 'before': hunt.shown(f['before']), 'cards': f['cards'],
+                                'pair': dict(price=money(f['pair']['cost']), facts=f['pair']['j']['facts'], after=f['pair']['after'], warn=f['pair']['j']['warn'])}, indent=1)
     if f['pair']['j']['warn']: print('Watch out: ' + ', '.join(f['pair']['j']['warn']))
     for n, k in enumerate(f['cards'], 1):
         print(f"\n{n}. {k['why']}: {k['name']}, {k['base']}, {k['price']}{', CORRUPTED' if k['corrupted'] else ''}. {k['backups']} other listings could stand in for it\n   alone: {', '.join(k['facts']) or 'nothing that can be measured'}"
