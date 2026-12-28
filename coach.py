@@ -12,6 +12,7 @@
   coach.py hunt boots --budget 10 --want life fire     a market hunt. Without a slot it does what hunt.json describes
   coach.py spend --max "5 divine"                      where the next Divine goes: runes, anoint, gem levels and gear, best for the price first
   coach.py pair gloves boots --max "10 divine"         two pieces that are good together, out of what the last hunts have read
+  coach.py diary              the maps: how long, how many deaths, what the loot was worth. --died swarm notes what killed them
   coach.py waystone "..."     can this build run that map?
   coach.py db ...             passives, gems, supports, bases and ways through the tree, 1.0 and later
   coach.py wiki "..."         the offline wiki copy
@@ -34,6 +35,7 @@
   coach.py update             after an update of Path of Building
   coach.py upgrade            update Wraeclastr itself and its Python packages (--check, --code, --deps, --auto on/off)
   coach.py bag                a key that shows what the bag is worth: --key Home, --pictures
+  coach.py verdict items.txt  is it better than what is worn, and what does it sell for? --copy on shows it on the page when one is copied in the game
   coach.py sell items.txt     what items would sell for, from the text the game copies
   coach.py trends             what to sell, keep and buy, from the log of every day's prices
   coach.py prices, farm, log  what orbs are worth, what is worth picking up, what the game's log says
@@ -43,7 +45,7 @@ Every command knows --help. It starts the tool with the Python that setup prepar
 import os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-TOOLS = {'start': 'start', 'card': 'card', 'plan': 'plan', 'now': 'now', 'hunt': 'hunt', 'pair': 'pair', 'spend': 'spend', 'waystone': 'waystone', 'db': 'reference', 'wiki': 'wiki', 'tree': 'tree_scan', 'worth': 'worth', 'adapt': 'adapt', 'numbers': 'engine', 'filter': 'loot_filter', 'resale': 'resale', 'share': 'share',
+TOOLS = {'start': 'start', 'card': 'card', 'plan': 'plan', 'now': 'now', 'hunt': 'hunt', 'pair': 'pair', 'spend': 'spend', 'diary': 'diary', 'verdict': 'verdict', 'waystone': 'waystone', 'db': 'reference', 'wiki': 'wiki', 'tree': 'tree_scan', 'worth': 'worth', 'adapt': 'adapt', 'numbers': 'engine', 'filter': 'loot_filter', 'resale': 'resale', 'share': 'share',
          'sync': 'imports', 'login': 'login', 'profile': 'draft', 'update': 'update', 'upgrade': 'self_update', 'patch': 'patch', 'art': 'tree_art', 'prices': 'prices', 'trends': 'trends', 'sell': 'appraise', 'bag': 'bag', 'farm': 'farm', 'log': 'gamelog', 'characters': 'roster', 'play': 'roster', 'display': '../display/server', 'setup': '../setup'}
 
 

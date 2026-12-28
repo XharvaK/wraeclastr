@@ -1,6 +1,6 @@
 """What the page needs from the PC it runs on: is the game open, where are the screens, how does a small window open without getting in the way
 of the game. It looks at window titles and at the names of running programs, and takes one picture of the game when the player presses the key for
-the bag. It presses no key and clicks nothing.
+the bag. When the player wants it, it reads an item they copied in the game. It presses no key and clicks nothing.
 """
 import glob, os, shutil, signal, subprocess, sys, time, webbrowser
 
@@ -114,6 +114,23 @@ if core.WINDOWS:
                 stop.wait(.15)
         finally:
             if mine: _u32.UnregisterHotKey(None, 1)
+
+    def copied(stop, do):
+        """Calls do(text) when the player copied an item with the game's own keys. The clipboard is only opened when it changed while the game was in front,
+        so what is copied anywhere else is never read, and what is no item is dropped at once."""
+        k = ctypes.windll.kernel32; k.GlobalLock.argtypes = [wintypes.HGLOBAL]; k.GlobalLock.restype = ctypes.c_void_p; k.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
+        _u32.GetClipboardSequenceNumber.restype = wintypes.DWORD; _u32.OpenClipboard.argtypes = [wintypes.HWND]; _u32.GetClipboardData.argtypes = [wintypes.UINT]; _u32.GetClipboardData.restype = wintypes.HANDLE
+        was, front = _u32.GetClipboardSequenceNumber(), False
+        while not stop.is_set():
+            at, here = _u32.GetClipboardSequenceNumber(), bool(game_in_front())
+            if at != was and here and front:
+                stop.wait(.1)  # the game may still be writing
+                if _u32.OpenClipboard(None):
+                    try: h = _u32.GetClipboardData(13); p = k.GlobalLock(h) if h else None; text = ctypes.wstring_at(p) if p else ''; p and k.GlobalUnlock(h)
+                    finally: _u32.CloseClipboard()
+                    at = _u32.GetClipboardSequenceNumber()
+                    if text.startswith('Item Class:'): do(text)
+            was, front = at, here; stop.wait(.25)
 
 else:
     def programs():

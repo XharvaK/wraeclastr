@@ -23,7 +23,7 @@ from urllib.parse import unquote
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(ROOT, 'tools')]
-import bag, card, engine as engine_, core, farm, gamelog, hunt, imports, loot_filter, now, prices, roster, sync  # noqa: E402
+import bag, card, engine as engine_, core, diary, farm, gamelog, hunt, imports, loot_filter, now, prices, roster, sync, verdict  # noqa: E402
 import hidden, pc  # noqa: E402
 
 PORT = int(os.environ.get('WRAECLASTR_PORT') or core.settings()['display']['port'])
@@ -69,8 +69,8 @@ def state():
     with lock:
         cache['last_ask'] = time.time()
         snaps, a = imports.snapshots(), sync.status(); mine = hidden.others(engine.pid)
-        stamp = (mtime(core.answers()), mtime(core.PLAN) + mtime(core.PROFILE) + mtime(core.SETTINGS), mtime(now.MARKET) + mtime(now.MAPCARD) + mtime(now.BAG) + (time.time() - mtime(now.BAG) < 60), mtime(now.CLOSED) + mtime(now.AWAY) + mtime(engine_.STATS) + mtime(card.FILE), snaps[-1] if snaps else '',
-                 a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER) + mtime(now.PATCH), mtime(WELCOME) + mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.OWN) + mtime(farm.STASH) + mtime(farm.STATE) + mtime(prices.FILE) + mtime(prices.RATES))
+        stamp = (mtime(core.answers()), mtime(core.PLAN) + mtime(core.PROFILE) + mtime(core.SETTINGS), mtime(now.MARKET) + mtime(now.MAPCARD) + mtime(now.BAG) + mtime(now.COPIED) + (time.time() - mtime(now.BAG) < 60), mtime(now.CLOSED) + mtime(now.AWAY) + mtime(engine_.STATS) + mtime(card.FILE), snaps[-1] if snaps else '',
+                 a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER) + mtime(now.PATCH), mtime(WELCOME) + mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.OWN) + mtime(farm.STASH) + mtime(farm.STATE) + mtime(diary.WHY) + mtime(prices.FILE) + mtime(prices.RATES))
         if stamp != cache['stamp']:
             s = now.refresh()
             s['pob'] = 'open' if mine else 'timer' if engine.running() else 'manual' if not sync.automatic() else 'closed'
@@ -151,7 +151,7 @@ def look_into_the_bag(window):
     try:
         odd = []; found = bag.read(pc.picture_of(window), odd); bag.show(found, odd)
         if found and time.time() - prices.load()['at'] > HOUR + AGAIN:  # not while the hourly look is about to get them
-            try: prices.fetch(); bag.show(found, odd)
+            try: prices.fetch(); bag.show(found, odd, False)  # the same look, only with new prices
             except (Exception, SystemExit) as e: log(f'bag prices: {type(e).__name__}: {e}')
     except Exception as e: log(f'bag: {type(e).__name__}: {e}'); bag.say('That did not work', ['The picture of the bag could not be read. Tell your coach.'])
 
@@ -166,6 +166,21 @@ def keep_the_key():
             wait = staticmethod(stop.wait)
         try: pc.on_key(mine, Until, look_into_the_bag)
         except Exception as e: log(f'the key for the bag: {type(e).__name__}: {e}'); stop.wait(60)
+
+
+def keep_the_copies():
+    """Items the player copies in the game, for as long as the settings want that. The last one wins when several come at once."""
+    on = lambda: core.settings()['item']['copy'] is True
+    while not stop.wait(3):
+        if not on(): continue
+        class Until:
+            is_set = staticmethod(lambda: stop.is_set() or not on())
+            wait = staticmethod(stop.wait)
+        def look(text):
+            try: verdict.look(text)
+            except (Exception, SystemExit) as e: log(f'a copied item: {type(e).__name__}: {e}'); verdict.show('That did not work', ['This item could not be read. Tell your coach.'])
+        try: pc.copied(Until, look)
+        except Exception as e: log(f'copied items: {type(e).__name__}: {e}'); stop.wait(60)
 
 
 def close_board():
@@ -201,7 +216,7 @@ def put_away(key):
 # ---------- who may ask what ----------
 
 TREE = {'tree/tree.json': 'application/json', **{f'tree/{n}.webp': 'image/webp' for n in ('icons', 'glows', 'frames', 'hero', 'medals')}}  # made by tools/tree_art.py
-POST = re.compile(r"(?:act/([1-7])|open/([1-3])|(close|pob|login|quit|filter|seen)|(away|hunt)/([\w%.:~!*()'-]{1,1200})|step/(\d{1,2}))")
+POST = re.compile(r"(?:act/([1-7])|open/([1-3])|(close|pob|login|quit|filter|seen)|(away|hunt)/([\w%.:~!*()'-]{1,1200})|step/(\d{1,2})|died/(\d{9,11})/(frozen|hit|swarm|ground))")
 
 
 def phone_on():
@@ -285,6 +300,7 @@ class Handler(BaseHTTPRequestHandler):
                     elif m[3] == 'close': close_board()
                     elif m[3] == 'filter': update_filter()
                     elif m[6]: step(int(m[6]))
+                    elif m[7]: diary.died(m[8], int(m[7]))
                     elif m[4] == 'hunt': search_market(unquote(m[5]))
                     else: put_away(unquote(m[5]))
             self.reply(200, state())
@@ -347,7 +363,7 @@ def look_at_rates():
 
 def keep_going():
     """Sync, count again after an import, look at the filter, and see whether market finds are still for sale."""
-    beat, looked, counted, rest, dressed, turn = 0, time.time(), None, 0, None, dict(again=0, silent=0, started=0)
+    beat, looked, counted, rest, dressed, written, turn = 0, time.time(), None, 0, None, None, dict(again=0, silent=0, started=0)
     while not stop.wait(3):
         try:
             with engine_lock:
@@ -366,6 +382,7 @@ def keep_going():
             who = (now.stats_body(), mtime(os.path.join(os.path.expanduser(core.settings()['game']['filters'] or '-'), loot_filter.title() + '.filter')))
             if who != dressed and imports.newest(): dressed = who; look_at_filter()
             if imports.newest(): look_at_rates()
+            if (seen := len(gamelog._state['events'])) != written: written = seen; diary.runs()
             if time.time() - looked > 600: looked = time.time(); check_market()  # seldom, those calls are missing for the next hunt
         except (Exception, SystemExit) as e: log(f'keep_going: {type(e).__name__}: {e}')
     with engine_lock: engine.stop(sync.ask_quit)
@@ -490,7 +507,7 @@ def serve(window=True):
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     keeper = threading.Thread(target=keep_going, daemon=True); keeper.start()
-    if core.WINDOWS: threading.Thread(target=keep_the_key, daemon=True).start()
+    if core.WINDOWS: threading.Thread(target=keep_the_key, daemon=True).start(); threading.Thread(target=keep_the_copies, daemon=True).start()
     if window:
         old = pc.our_window()
         if old and last == PORT: log('restarted, the window stays')  # no new window, so nothing takes the focus

@@ -11,7 +11,7 @@ card on the page. It trusts only what is printed on the item: every list of ways
 import argparse, math, os, re, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import character, core, engine, imports, now, totals  # noqa: E402
+import character, core, diary, engine, imports, now, totals  # noqa: E402
 
 ELEMENTAL = ('Fire', 'Cold', 'Lightning')
 KINDS = ELEMENTAL + ('Chaos',)
@@ -46,6 +46,9 @@ WATCH = [
     (r'Stun Build', 'They stun you more easily', 1, None),
     (r'Stun Threshold|Monsters cannot be Stunned', 'They are harder to stun', 1, 'melee'),
 ]
+KILLS = {  # what killed them again and again (coach.py diary): these lines weigh more then
+    'frozen': r'Freeze|Chill|Temporal Chains', 'hit': r'as Extra|Critical|increased (?:Monster )?Damage|Area of Effect',
+    'swarm': r'increased (?:Monster )?(?:Attack|Movement|Cast)|additional .*Pack|increased .*(?:Pack Size|Magic Monsters|Rare Monsters)|more .*Monsters', 'ground': r'Ground'}
 CHAOS_HURTS = 'energy shield'  # Chaos empties Energy Shield twice as fast
 
 
@@ -56,6 +59,7 @@ def watching():
     if 'spell' in mine: mine.add('hits')
     if {'Shield', 'Tower Shield', 'Targe', 'Crest Shield', 'Buckler'} & set(b['offhand']): mine.add('block')
     own = [(re.escape(w), f'{w}: your profile says this build cannot stand it', 5) for w in core.profile()['waystones']['watch']]
+    own += [(KILLS[k], f"{diary.CAUSES[k]}: that killed you {n} times lately, and this brings more of it", 2) for k, n in diary.habits().items()]
     return own + [(rx, words, bad) for rx, words, bad, who in WATCH if who is None or who in mine]
 
 

@@ -157,6 +157,7 @@ SETTINGS_SHAPE = {
                 'sound': (True, 'a soft sound when something needs you'),
                 'hourly': (True, 'the prices over the whole screen for a minute, once an hour in maps. false: only when you click them')},
     'bag': {'key': ('', 'the key that shows what the bag is worth, for example Home. It works while the game is in front. Empty: off. Windows only')},
+    'item': {'copy': (False, 'true: an item copied in the game shows on the page whether to wear it and what it sells for. Windows only')},
     'market': {'on': (False, 'the market hunt uses the trade site\'s own address, which GGG\'s rules for tools do not list. Only true switches it on'),
                'budget': (0, 'most you want to pay for one item, in Exalted Orbs. 0: follows your act')},
     'update': {'auto': ('', 'yes or no: may Wraeclastr update itself and its Python packages when a new version is out? Empty: ask once'),

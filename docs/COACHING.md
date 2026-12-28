@@ -228,6 +228,8 @@ coach.py wiki "resistance penalty"
 - "A choice, not an upgrade": say both sides with their numbers and let the player choose.
 - Two pieces together, for example gloves and boots: hunt each of them, then `coach.py pair gloves boots --max "10 divine"`. Say first whether the money for both is there, which one is bought first, and that the second is not bought when the first is gone.
 - "What should I spend my next Divine on?": `coach.py spend --max "5 divine"`. Say the first step with its price and the numbers before and after, the second in half a sentence.
+- They died and tell you what it was: `coach.py diary --died frozen`, `hit`, `swarm` or `ground`, then the card. "Which maps pay best?": `coach.py diary --days 7`.
+- An item nobody asked a price or a slot for: `coach.py verdict <file>` has both answers. A player who sends many: offer `coach.py verdict --copy on` once, then copying it in the game is enough.
 - **The loot filter:** your notes say when to ask about it. One question at a time, at a quiet moment: do they pick up their gear or buy it, how much do they want to see, from which price on is a stop worth it, what do they never want to see. Each answer goes in with `coach.py filter --set ...`. Then ask whether to write it.
 - The market allows only so many searches. When the hunt says it needs a pause, tell the player when, and do not try another way.
 

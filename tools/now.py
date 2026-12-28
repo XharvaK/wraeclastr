@@ -16,7 +16,7 @@ import argparse, hashlib, json, math, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'display')]
-import acts, adapt, character, core, engine, draft, facts, farm, gamelog, gear as gearing, imports, prices, reference, roster, slots, sync, todo, totals, trends, worth  # noqa: E402
+import acts, adapt, character, core, diary, engine, draft, facts, farm, gamelog, gear as gearing, imports, prices, reference, roster, slots, sync, todo, totals, trends, worth  # noqa: E402
 from core import clock, read_json, write_json  # noqa: E402
 from totals import SHORT  # noqa: E402
 
@@ -29,6 +29,7 @@ SAID = _auto('said.json')
 CLOSED = _auto('closed.json')
 MARKET = _auto('market.json')      # what the last hunt found
 MAPCARD = _auto('map.json')        # the last waystone
+COPIED = _auto('copied.json')      # the verdict about the item the player copied last (verdict.py)
 BAG = _auto('bag.json')            # what the last look into the bag found
 AWAY = _auto('away.json')          # to-do lines that were clicked away, and until when
 GOALS = _auto('goals.json')        # since when each of the coach's goals has stood
@@ -146,8 +147,10 @@ def board(plan, gear):
     """What takes the place of the tree on the page: market finds or a short list from the coach. None shows the tree."""
     closed, m, b = read_json(CLOSED, []), read_json(MARKET, {}), read_json(BAG, {})
     if isinstance(b, dict) and b.get('lines') and b.get('id') and b['id'] not in closed and time.time() - b.get('at', 0) < 60:
-        if b.get('things'): return dict(kind='bag', quiet=True, **{k: b.get(k) for k in ('id', 'total', 'old', 'things', 'other', 'strange')})
+        if b.get('things'): return dict(kind='bag', quiet=True, **{k: b.get(k) for k in ('id', 'total', 'old', 'new', 'things', 'other', 'strange')})
         return dict(kind='focus', id=b['id'], title=b.get('title', ''), lines=b['lines'][:7], quiet=True)  # the player asked for it this moment
+    x = read_json(COPIED, {})
+    if isinstance(x, dict) and x.get('lines') and x.get('id') and x['id'] not in closed and time.time() - x.get('at', 0) < 180: return dict(kind='focus', id=x['id'], title=x.get('title', ''), lines=x['lines'][:7], quiet=True)  # so did they for this
     cards, names = m.get('cards') or [], {g['name'] for g in gear}
     # The trade is over once one of the three is worn, or anything else than what they were compared with.
     if m.get('pair'): cards = [dict(k, state='worn') if k['name'] in names else k for k in cards]  # there is still the other one to buy
@@ -357,10 +360,12 @@ def playing(c, s):
     if not s: return None
     s = dict(s); stays = s.pop('mine'); s.pop('stays')
     s.update(pace(stays, c, s['start'], [d['at'] for d in s['deaths'] if d['map']]))
-    lost = deaths()
+    lost, said = deaths(), diary.answers()
     for d in s['deaths']:  # what it cost is known after the next import
         hit = next((x for x in lost if 0 <= x['at'] - d['at'] < 600), None)
         if hit: d['lost'] = round(hit['was'] - hit['now'], 1)
+        why = said.get(round(d['at']))
+        if why: d['why'], d['taught'] = diary.CAUSES[why], diary.taught(why)
     return s
 
 
@@ -641,6 +646,7 @@ def private(s, trouble):
         L.append(f"The import is {many(age, 'minute')} old." + (f" Note: {s['note']}." if s['note'] else '') + (' Ask for a new one only when gear, a gem or a level changed since.' if by_hand else '') + (' ' + sync.advice(s['auto'])).rstrip())
     if trouble: L.append(f'The numbers could not be worked out: {trouble}')
     if s['uncounted']: L.append(uncounted(s))
+    if ask := diary.to_ask(): L.append(ask)
     if ask := about_the_filter(): L.append(ask)
     if not s['coach']: L.append(f'Your watcher is not running. {AGAIN}')
     return 'NOTES FOR YOU, never read them out:\n' + '\n'.join(f'  - {x}' for x in L) if L else ''

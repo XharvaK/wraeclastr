@@ -124,16 +124,17 @@ def played(stays, a, b):
     return n
 
 
-def run_times(stays):
-    """One dict per map of these stays, all visits through its portals together: name, level, seconds, deaths, over (the player has gone on to another map)."""
+def run_times(stays, keyed=False):
+    """One dict per map of these stays, all visits through its portals together: name, code, level, at, end (None while it goes on), seconds, deaths,
+    over (the player has gone on to another map). keyed: as {code and seed: dict}, for the diary."""
     out = {}
     for v in stays:
         if not is_map(v['code']): continue
-        r = out.setdefault((v['code'], v['seed']), dict(level=v['level'], seconds=0, deaths=0, over=False))
-        r.update(name=v['name'] or r.get('name') or spaced(v['code']), seconds=r['seconds'] + max(0, (v['end'] or time.time()) - v['start'] - v['away']), deaths=r['deaths'] + v['deaths'])
-    out = list(out.values())
-    for r in out[:-1]: r['over'] = True
-    return out
+        r = out.setdefault((v['code'], v['seed']), dict(code=v['code'], level=v['level'], at=v['start'], seconds=0, deaths=0, over=False))
+        r.update(end=v['end'], name=v['name'] or r.get('name') or spaced(v['code']), seconds=r['seconds'] + max(0, (v['end'] or time.time()) - v['start'] - v['away']), deaths=r['deaths'] + v['deaths'])
+    rows = list(out.values())
+    for r in rows[:-1]: r['over'] = True
+    return {f'{code}:{seed}': r for (code, seed), r in out.items()} if keyed else rows
 
 
 def session():

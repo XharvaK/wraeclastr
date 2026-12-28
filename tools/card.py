@@ -648,7 +648,8 @@ def made(h, slot, lines, base=None, quality=None, level=None, name=None, unique=
     return it, took
 
 
-def item(h, slot, lines, base=None, quality=None, level=None, name=None, unique=False, sockets=0):
+def item(h, slot, lines, base=None, quality=None, level=None, name=None, unique=False, sockets=0, keep=None):
+    """keep: a dict that gets what was measured, for whoever wants more than the words."""
     import hunt
     slot = 'weapon' if slot.lower() in map(str.lower, gear.WEAPONS) else gear.OTHER_WORDS.get(slot.lower(), slot.lower())
     if slot not in gear.SLOTS: raise Unknown(f"The slot has to be one of: {', '.join(gear.SLOTS)}.")
@@ -660,6 +661,7 @@ def item(h, slot, lines, base=None, quality=None, level=None, name=None, unique=
         rows.append(dict(slot=s, it=it, took=took, worn=worn, after=totals.numbers(hunt.put_on(h.c, it, gear.SLOTS[s][0]), h.cls, h.ahead)))
     for r, m in zip(rows, engine.try_on(h.source, h.ahead, [r['it'] for r in rows], True)): r['m'] = m; r['feel'] = worth.comfort(r['it']) - worth.comfort(r['worn']); r['total'] = worth.total(m['damage'], m['survival']) + r['feel'] if m else 0
     r = max(rows, key=lambda r: r['total']); it, m, worn, after = r['it'], r['m'], r['worn'], r['after']; title = f"ITEM for {r['slot']} ({h.fits()})"
+    if keep is not None: keep.update(m=m, slot=r['slot'])
     if not m: return text(title, verdict='Path of Building cannot count this item, so judge it by its lines.', next='Is the base right? Give it with --base "Name"')
     had, lv = totals.shortages(h.n), h.c.get('level') or 1
     short = {a: n for a, n in totals.shortages(after).items() if n > had.get(a, 0)}; soon = totals.closes(h.n, after, totals.gem_wants(h.c))
@@ -668,7 +670,11 @@ def item(h, slot, lines, base=None, quality=None, level=None, name=None, unique=
     stop = ([f"it asks for level {totals.asks_level(it)}"] if totals.asks_level(it) > lv else []) + [f'{n} {a} short' for a, n in short.items()] + ([f"{-after['spirit']['spare']} Spirit too much is reserved then, a buff goes off"] if after['spirit']['spare'] < min(0, h.n['spirit']['spare']) else [])
     before = {k: m['now'][k] for k in facts.HITS}; then = {**before, **{k: v[1] for k, v in facts.moved(m['seen']).items() if k in before}}; weak, low = min(before, key=before.get), min(then, key=then.get); side = 100 * (then[low] / max(before[weak], 1) - 1)  # where the character dies first
     better = r['total'] >= CLEAR; much = r['total'] >= 4 * CLEAR; one_node = short and sum(short.values()) <= hunt.ONE_NODE and totals.asks_level(it) <= lv and after['spirit']['spare'] >= min(0, h.n['spirit']['spare']) and (much or not falls); mend = ' Then fix the resistance it takes away.' if falls else ''; old = slots.name_of(worn) if worn else None
-    if stop and better: verdict = f"WEAR IT after one travel passive for the Attribute: {'; '.join(stop)}.{mend}" if one_node else f"STASH IT: better than what is worn, but not yet: {'; '.join(stop + falls)}."
+    lose = hunt.loss(dict(tried={k: m[k] for k in engine.TRIED}, liked=0))
+    if better and not stop and lose >= 4 * CLEAR and r['total'] - lose < CLEAR:  # evading more often is no comfort to somebody who dies from one hit
+        worst = f"the biggest {low} hit survived goes from {facts.hit(before[low])} to {facts.hit(then[low])}" if then[low] < before[low] else f'something gets {lose:.0f}% worse'
+        verdict = f"A REAL CHOICE: better in sum, but {worst}. Say both sides and ask."
+    elif stop and better: verdict = f"WEAR IT after one travel passive for the Attribute: {'; '.join(stop)}.{mend}" if one_node else f"STASH IT: better than what is worn, but not yet: {'; '.join(stop + falls)}."
     elif better and holes and not much: verdict = 'STASH IT until another piece brings the resistance back.'
     elif better: verdict = 'WEAR IT.' + mend
     elif side >= 4 * CLEAR and not stop: verdict = f"A REAL CHOICE: the weakest side, {weak} hits, gets {side:.0f}% better, and the character dies there first. But {facts.named(falls) if falls else 'in sum ' + (old or 'an empty slot') + ' is better'}. Say both sides and ask."

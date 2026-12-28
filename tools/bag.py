@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import core, now, prices  # noqa: E402
+import core, diary, now, prices  # noqa: E402
 
 FOLDER = os.path.join(core.DATA, 'icons')
 INDEX = os.path.join(FOLDER, 'index.json')   # {name: file}
@@ -254,19 +254,20 @@ def money(ex, divine):
     return f'{ex:.0f} Exalted' if ex >= 10 else f'{ex:.1f} Exalted'
 
 
-def show(found, strange=()):
+def show(found, strange=(), fresh=True):
     """The card on the page, best first. What is worth a Chaos Orb or more gets a large picture there. strange: small pictures of what has no price."""
     p = prices.load(); rows = sorted(((p['stack'][name][0] * n, name, n, sure) for name, n, sure in found if name in p['stack']), reverse=True)
     if not known()['files']: return say('No pictures yet', ['Ask your coach to get the pictures of the items.'])
     other = sum(n for name, n, _ in found if name not in p['stack']); rest = [f"{'One square' if other == 1 else f'{other} squares'} with something I have no price for"] if other else []
     if not rows: return say('Nothing with a price', rest or ['No orbs, runes or the like in sight. Is the bag open?'])
     line = lambda r: f"{r[2]} x {r[1]}: {'' if r[3] else 'at least '}{money(r[0], p['divine'])}"
+    new = diary.note_bag(found) if fresh else None
     room = 7 - len(rest); more = rows[room - 1:] if len(rows) > room else []
     old = '' if time.time() - p['at'] < 86400 else ', by old prices'
     chaos = (p['stack'].get('Chaos Orb') or [10])[0]; files = core.read_json(INDEX, {})
     things = [dict(name=r[1], n=r[2], price=money(r[0], p['divine']), worth=round(r[0], 2), sure=r[3], icon=files.get(r[1]), big=r[0] >= chaos) for r in rows]
     say(f"In your bag: {money(sum(r[0] for r in rows), p['divine'])}{old}", [line(r) for r in rows[:len(rows) - len(more)]] + ([f"{len(more)} more kinds, together {money(sum(r[0] for r in more), p['divine'])}"] if more else []) + rest,
-        total=money(sum(r[0] for r in rows), p['divine']), old=bool(old), things=things, other=other, strange=list(strange))
+        total=money(sum(r[0] for r in rows), p['divine']), old=bool(old), things=things, other=other, strange=list(strange), new=money(new, p['divine']) if new else '')
 
 
 def main(argv=None):

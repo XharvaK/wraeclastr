@@ -5,7 +5,7 @@
   coach.py adapt --history    measure the saved imports too, once, so that it knows what was before (a few seconds for each)
 
 Every change of the character is kept with its survival (engine.lua). The log says how long was fought with it and how often it died. It never says what
-killed somebody, so only two things are learned:
+killed somebody. Deaths the player put down to the ground (coach.py diary) do not count, no gear helps there. Two things are learned:
 
 safety   how much 1% survival counts against 1% damage. Who dies less often than usual has enough of it for now, and every death raises it again.
 room     how many percent of survival a find may cost when it brings damage: a third of the way back to where the player died much more often.
@@ -19,7 +19,7 @@ import argparse, math, os, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE]
-import core, gamelog  # noqa: E402
+import core, diary, gamelog  # noqa: E402
 
 STATES, FILE = core.Mine('auto', 'toughness.json'), core.Mine('auto', 'adapt.json')
 NOTHING = dict(safety=1, room=0, why='')
@@ -72,7 +72,7 @@ def times(states, stays):
         mine = [v for v in fights if s['at'] <= v['start'] < end and v['level'] >= top - NEAR_TOP]
         if end > begins or 'hours' not in s:
             hours = round(sum(gamelog.played([v], v['start'], v['end'] or time.time()) for v in mine) / 3600, 3)
-            if s['at'] >= begins or hours >= s.get('hours', 0): s = dict(s, hours=hours, deaths=sum(v['deaths'] for v in mine))
+            if s['at'] >= begins or hours >= s.get('hours', 0): s = dict(s, hours=hours, deaths=sum(max(v['deaths'] - diary.by_ground(v['start'], v['end'] or time.time()), 0) for v in mine))
         out.append(s)
     return out
 

@@ -141,7 +141,7 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 #say{--s:var(--gold);display:none;grid-template-columns:auto minmax(0,1fr) auto;gap:1.1rem;align-items:center;min-height:3.1rem;padding:.35rem .8rem .4rem 1.5rem;border-block:1px solid;border-image:linear-gradient(90deg,transparent,color-mix(in srgb,var(--s),transparent 45%) 12%,color-mix(in srgb,var(--s),transparent 78%) 70%,transparent) 1;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--s),transparent 87%) 12%,transparent 78%)}
 #say.on{display:grid}#say h2{color:var(--s);display:flex;align-items:center;gap:.75rem;font-size:1.45rem}#say h2::before{content:"";width:.6rem;height:.6rem;transform:rotate(45deg);background:var(--s)}
 #say p{font-size:1.55rem;line-height:1.16}#say nav~*,#say p:has(~nav){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#say p span{color:var(--ash);font-size:1.25rem;margin-left:.8rem}#say>small{color:var(--ash);font-size:1.08rem;padding-right:.5rem}
-#say.dead{--s:var(--warn)}#say.dead p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#say.dead{--s:var(--warn)}#say.dead nav .act,#say.dead nav .act+.act{font-size:1.4rem;min-height:2.5rem;padding-inline:1.1rem;color:#fff;background:none;border-color:color-mix(in srgb,var(--warn),transparent 35%)}#say.dead p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #say nav{display:flex;gap:.6rem}#say nav .act+.act{border-color:transparent;background:none;box-shadow:none;color:var(--ash)}#say nav .act+.act:hover{color:#fff}
 
 /* the road */
@@ -356,7 +356,9 @@ let hid=null; /* a heads-up that was put away just now, for a second thought */
 /* one line at a time, the most urgent one: a death, a search that was clicked, a heads-up, the coach */
 function line(t){
   const p=S.session,d=p?.deaths.at(-1),h=S.heads?.find(x=>!S.jobs.some(j=>j.a===x.a||x.b.startsWith(j.a+'.'))),s=S.said,w=weakest();let cls='',html='';
-  if(d&&t-d.at<600){cls='on dead';html=`<h2>Died</h2><p>${d.where?'In '+esc(d.where):'At '+time(d.at)}${d.lost?`, ${d.lost}% XP lost`:d.map&&S.character.xp>0?', XP loss follows in a few minutes':''}<span>${w?`You are weakest to ${w[0]}`:''}</span></p><small>${ago(d.at)}</small>`}
+  if(d&&t-d.at<600){cls='on dead';const where=`${d.where?'In '+esc(d.where):'At '+time(d.at)}${d.lost?`, ${d.lost}% XP lost`:''}`; /* only the player knows what it was, so four buttons until one is pressed */
+    html=d.why?`<h2>${esc(d.why)}</h2><p>${where}<span>${esc(d.taught||'')}</span></p><small>${ago(d.at)}</small>`
+      :`<h2>What killed you?</h2><p>${where}${d.lost?'':d.map&&S.character.xp>0?'<span>XP loss follows</span>':''}</p><nav>${[['frozen','Frozen'],['hit','One hit'],['swarm','Swarm'],['ground','Ground']].map(([k,n])=>`<button class="act" data-post="/died/${Math.round(d.at)}/${k}">${n}</button>`).join('')}</nav>`}
   else if(hid&&Date.now()<hid.until){cls='on';html=`<h2>Heads up</h2><p>Put away for 12 hours<span>${esc(hid.a)}</span></p><nav><button class="act" data-post="${esc(hid.post)}" data-undo>Keep it</button></nav>`}
   else if(S.hunting){cls='on';html=`<h2>${esc(S.hunting.title||'Market')}</h2><p>${esc(S.hunting.text)}${S.hunting.busy?'&hellip;':''}</p><small></small>`}
   else if(h&&inGame()&&p.here.town){cls='on';html=`<h2>Heads up</h2><p>${esc(h.a)}<span>${esc(h.b)}</span></p><nav>${h.hunt?`<button class="act" data-post="/hunt/${encodeURIComponent(h.key)}">Find one</button>`:h.filter?'<button class="act" data-post="/filter">Update it</button>':''}<button class="act" data-post="/away/${encodeURIComponent(h.key)}">Not now</button></nav>`}
@@ -378,7 +380,7 @@ function board(){
     const pic=(t,badge)=>`<span class="pic">${/^[0-9a-f]+\.webp$/.test(t.icon||'')?`<img src="bag/${t.icon}" alt="" onerror="this.remove()">`:''}${badge&&t.n>1?`<u>${num(t.n)}</u>`:''}</span>`,name=t=>`<b>${t.n>1?`<span class="times">${num(t.n)} x</span> `:''}${esc(t.name)}</b>`,price=t=>esc(t.sure?t.price:t.price.replace(' ','+ ')); /* 12+ Exalted: at least that */
     const rich=b.things.filter(t=>t.big),top=(rich.length?rich:b.things).slice(0,rich.length?4:3),rest=b.things.slice(top.length),few=rest.slice(0,3),more=rest.slice(3),sum=more.reduce((a,t)=>a+t.worth,0),odd=b.strange.filter(u=>/^data:image\/webp;base64,[\w+\/=]+$/.test(u)).slice(0,6);
     const foot=[more.length?`${more.length} more kind${more.length>1?'s':''}, ${more.length>1?'together ':''}${sum<10?sum.toFixed(1):num(Math.round(sum))} Exalted`:'',b.other?`${b.other} without a price`:''];
-    panel('board',`<div class="bar"><h2>In your bag</h2><b class="total leaf">${esc(b.total)}</b><p>${b.old?'by old prices':''}</p><button data-post="/close">Close</button></div><div id="bag">
+    panel('board',`<div class="bar"><h2>In your bag</h2><b class="total leaf">${esc(b.total)}</b><p>${b.new?`${esc(b.new)} of it since the last look${b.old?', by old prices':''}`:b.old?'by old prices':''}</p><button data-post="/close">Close</button></div><div id="bag">
       <div id="prizes" class="${rich.length?'':'plain'}${top.length<3?' few':''}">${top.map(t=>`<div class="prize">${pic(t)}<p>${name(t)}<strong>${price(t)}</strong></p></div>`).join('')}</div>
       ${few.length?`<div id="change">${few.map(t=>`<div class="coin">${pic(t,true)}<p><b>${esc(t.name)}</b><i>${price(t)}</i></p></div>`).join('')}</div>`:''}
       ${foot.some(Boolean)?`<div id="odd"><span>${foot[0]}</span>${foot[1]?`<span>${foot[1]}</span>${odd.map(u=>`<img src="${u}" alt="">`).join('')}`:''}</div>`:''}</div>`);return}

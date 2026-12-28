@@ -36,7 +36,7 @@ def one(text):
     said = lambda word: next((l.partition(':')[2].strip() for b in blocks for l in b if l.startswith(word + ':')), None)
     names = [l for l in top if not l.startswith(('Item Class:', 'Rarity:'))]; rarity = said('Rarity') or ''
     out = dict(kind=said('Item Class'), rarity=rarity, name=names[0] if names else '?', base=names[-1] if names else '', stack=int(re.sub(r'\D', '', (said('Stack Size') or '1').split('/')[0]) or 1), corrupted=any(b == ['Corrupted'] for b in blocks),
-               hidden=any(b == ['Unidentified'] for b in blocks), sockets=len(re.findall(r'\bS\b', said('Sockets') or '')), lines=[])
+               hidden=any(b == ['Unidentified'] for b in blocks), sockets=len(re.findall(r'\bS\b', said('Sockets') or '')), text=text, lines=[])
     props, head = [], None
     for b in blocks[1:]:
         for l in b:
