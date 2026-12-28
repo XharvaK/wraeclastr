@@ -21,6 +21,7 @@ KEEP = 1500          # maps
 TOO_MANY = 3         # maps between two looks into the bag: with more of them nobody knows where it came from
 SHORT = 120          # seconds: shorter ones were only looked into
 OFTEN, LATELY = 2, 10  # so many of the last ten deaths with an answer make a habit
+NIGHT = 3 * 3600     # seconds without anything in the log
 FEW = 3              # maps with a price of the loot before one kind is called the best
 
 
@@ -82,9 +83,8 @@ def habits():
 
 def taught(cause):
     n = habits().get(cause)
-    if not n: return 'Noted, one alone changes nothing yet'
-    return {'frozen': f'{n} of the last times, so waystones with Freeze and Chill weigh more now', 'hit': f'{n} of the last times, so waystones with bigger hits weigh more now',
-            'swarm': f'{n} of the last times, so waystones with more or faster monsters weigh more now', 'ground': f'{n} of the last times, so waystones with bad ground weigh more. It is no reason for tougher gear'}[cause]
+    if not n: return 'Noted. One alone changes nothing yet'
+    return f'{n} times lately, so such waystones weigh more now' + (' (no reason for tougher gear)' if cause == 'ground' else '')
 
 
 def by_ground(a, b):
@@ -126,9 +126,12 @@ def look(since, till=None):
 
 
 def today():
-    """Since when: the start of this session, or five in the morning, whichever was first."""
-    t = time.localtime(time.time() - 5 * 3600); s = gamelog.session()
-    return min(time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 5, 0, 0, 0, 0, -1)), s['start'] if s else time.time())
+    """Since when: the last time nothing happened for some hours, which is a night's sleep, whatever the clock said. A day at most."""
+    gamelog.update(); at = [e[0] for e in gamelog._state['events']]; t = time.time(); start = at[-1] if at else t
+    for x in reversed(at):
+        if start - x > NIGHT or t - x > 86400: break
+        start = x
+    return start
 
 
 def said(d):

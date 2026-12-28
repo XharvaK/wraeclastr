@@ -23,7 +23,7 @@ from urllib.parse import unquote
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(ROOT, 'tools')]
-import bag, card, engine as engine_, core, diary, farm, gamelog, hunt, imports, loot_filter, now, prices, roster, sync, verdict  # noqa: E402
+import bag, card, engine as engine_, core, diary, farm, gamelog, hunt, imports, loot_filter, now, prices, roster, shop, sync, verdict  # noqa: E402
 import hidden, pc  # noqa: E402
 
 PORT = int(os.environ.get('WRAECLASTR_PORT') or core.settings()['display']['port'])
@@ -70,7 +70,7 @@ def state():
         cache['last_ask'] = time.time()
         snaps, a = imports.snapshots(), sync.status(); mine = hidden.others(engine.pid)
         stamp = (mtime(core.answers()), mtime(core.PLAN) + mtime(core.PROFILE) + mtime(core.SETTINGS), mtime(now.MARKET) + mtime(now.MAPCARD) + mtime(now.BAG) + mtime(now.COPIED) + (time.time() - mtime(now.BAG) < 60), mtime(now.CLOSED) + mtime(now.AWAY) + mtime(engine_.STATS) + mtime(card.FILE), snaps[-1] if snaps else '',
-                 a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER) + mtime(now.PATCH), mtime(WELCOME) + mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.OWN) + mtime(farm.STASH) + mtime(farm.STATE) + mtime(diary.WHY) + mtime(prices.FILE) + mtime(prices.RATES))
+                 a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER) + mtime(now.PATCH), mtime(WELCOME) + mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.OWN) + mtime(farm.STASH) + mtime(farm.STATE) + mtime(diary.WHY) + mtime(shop.FILE) + mtime(prices.FILE) + mtime(prices.RATES))
         if stamp != cache['stamp']:
             s = now.refresh()
             s['pob'] = 'open' if mine else 'timer' if engine.running() else 'manual' if not sync.automatic() else 'closed'
@@ -363,7 +363,7 @@ def look_at_rates():
 
 def keep_going():
     """Sync, count again after an import, look at the filter, and see whether market finds are still for sale."""
-    beat, looked, counted, rest, dressed, written, turn = 0, time.time(), None, 0, None, None, dict(again=0, silent=0, started=0)
+    beat, looked, counted, rest, dressed, written, priced, turn = 0, time.time(), None, 0, None, None, 0, dict(again=0, silent=0, started=0)
     while not stop.wait(3):
         try:
             with engine_lock:
@@ -383,9 +383,18 @@ def keep_going():
             if who != dressed and imports.newest(): dressed = who; look_at_filter()
             if imports.newest(): look_at_rates()
             if (seen := len(gamelog._state['events'])) != written: written = seen; diary.runs()
+            if time.time() - priced > 1800 and pc.game_open(): priced = time.time(); look_at_the_shop()
             if time.time() - looked > 600: looked = time.time(); check_market()  # seldom, those calls are missing for the next hunt
         except (Exception, SystemExit) as e: log(f'keep_going: {type(e).__name__}: {e}')
     with engine_lock: engine.stop(sync.ask_quit)
+
+
+def look_at_the_shop():
+    """What similar ones ask now, for one thing the player has for sale."""
+    x = shop.due()
+    if not x: return
+    try: shop.check(x)
+    except hunt.Stop: pass  # the market wants a pause, another time
 
 
 def check_market():

@@ -37,6 +37,8 @@
   coach.py bag                a key that shows what the bag is worth: --key Home, --pictures
   coach.py verdict items.txt  is it better than what is worn, and what does it sell for? --copy on shows it on the page when one is copied in the game
   coach.py sell items.txt     what items would sell for, from the text the game copies
+  coach.py shop               what is for sale, since when, and whether similar ones got cheaper: add, ask, sold, out, check
+  coach.py night              the goodnight card: maps, deaths, loot and the first thing for tomorrow
   coach.py trends             what to sell, keep and buy, from the log of every day's prices
   coach.py prices, farm, log  what orbs are worth, what is worth picking up, what the game's log says
 
@@ -45,7 +47,7 @@ Every command knows --help. It starts the tool with the Python that setup prepar
 import os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-TOOLS = {'start': 'start', 'card': 'card', 'plan': 'plan', 'now': 'now', 'hunt': 'hunt', 'pair': 'pair', 'spend': 'spend', 'diary': 'diary', 'verdict': 'verdict', 'waystone': 'waystone', 'db': 'reference', 'wiki': 'wiki', 'tree': 'tree_scan', 'worth': 'worth', 'adapt': 'adapt', 'numbers': 'engine', 'filter': 'loot_filter', 'resale': 'resale', 'share': 'share',
+TOOLS = {'start': 'start', 'card': 'card', 'plan': 'plan', 'now': 'now', 'hunt': 'hunt', 'pair': 'pair', 'spend': 'spend', 'diary': 'diary', 'verdict': 'verdict', 'shop': 'shop', 'night': 'night', 'waystone': 'waystone', 'db': 'reference', 'wiki': 'wiki', 'tree': 'tree_scan', 'worth': 'worth', 'adapt': 'adapt', 'numbers': 'engine', 'filter': 'loot_filter', 'resale': 'resale', 'share': 'share',
          'sync': 'imports', 'login': 'login', 'profile': 'draft', 'update': 'update', 'upgrade': 'self_update', 'patch': 'patch', 'art': 'tree_art', 'prices': 'prices', 'trends': 'trends', 'sell': 'appraise', 'bag': 'bag', 'farm': 'farm', 'log': 'gamelog', 'characters': 'roster', 'play': 'roster', 'display': '../display/server', 'setup': '../setup'}
 
 

@@ -148,14 +148,14 @@ def judge(x):
         if full is None: full = total
         if total >= ENOUGH: break
     if not cheap: return [title, 'VERDICT: NO PRICE, nobody sells anything like it. Start high and go down', f'FACTS: {looks}']
-    ex, days = cheap[min(2, len(cheap) - 1)]; less = len(lines) - need if total >= ENOUGH or step else 0
+    ex, days = cheap[min(2, len(cheap) - 1)]; less = len(lines) - need if total >= ENOUGH or step else 0; x['found'] = dict(ex=ex, sure=not less and total >= ENOUGH)  # for the shop book
     out = [title, f'VERDICT: {verdict(ex, bool(less) or total < ENOUGH)}', f"FACTS: {total if total < 10000 else 'more than 10000'} for sale {'with all of that' if not less else f'with all but {less} of that, {full} with all of it'}. The cheapest: {', '.join(money(e) for e, _ in cheap[:6])}", looks]
     if days >= 2 and ex >= 15: out.append(f'CATCH: the one at {money(ex)} has waited for {days:.0f} days, so less than that sells faster')
     return out
 
 
 def unique(x, b):
-    known = {base: (ex, n) for name, base, ex, n in b['uniques'] if name == x['name']}; ex, n = known.get(x['base'], (None, 0))
+    known = {base: (ex, n) for name, base, ex, n in b['uniques'] if name == x['name']}; ex, n = known.get(x['base'], (None, 0)); x['found'] = dict(ex=ex, sure=True) if ex else None
     if ex is None: return ['VERDICT: NO PRICE, the list does not have it.']
     chaos = (b['stack'].get('Chaos Orb') or [15])[0]; fact = f'FACTS: {money(ex)} on the price list, {n} for sale'
     if ex < chaos: return [f'VERDICT: {verdict(ex)}', fact]
@@ -168,7 +168,7 @@ def unique(x, b):
     if not rolls: return [f'VERDICT: {verdict(ex)}', fact]
     total, cheap = listed(question(category, {}, rolls, len(rolls), x['corrupted'], name=x['name'], type=x['base']))
     if not cheap: return [f'VERDICT: {verdict(ex, True)}', fact + '. Nobody sells one that rolled as well in everything']
-    here = cheap[min(2, len(cheap) - 1)][0]; out = [f'VERDICT: {verdict(here, total < ENOUGH)}', fact, f"{total} rolled at least as well in everything. The cheapest: {', '.join(money(e) for e, _ in cheap[:6])}"]
+    here = cheap[min(2, len(cheap) - 1)][0]; x['found'] = dict(ex=here, sure=total >= ENOUGH); out = [f'VERDICT: {verdict(here, total < ENOUGH)}', fact, f"{total} rolled at least as well in everything. The cheapest: {', '.join(money(e) for e, _ in cheap[:6])}"]
     if not .5 < here / ex < 2: out.append('CATCH: the price list and the market are far apart. Look at the listings before you decide')
     return out
 

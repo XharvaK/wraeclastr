@@ -401,6 +401,8 @@ def heads(c, jobs, play, act, ahead, area, res, busy=False):
     out += tips[:1]
     for x in ((trends.signals() or {}).get('sell') or [])[:1] if act >= core.ENDGAME else []:
         out.append(dict(key='head:sell:' + x['name'], a=f"Sell your {x['n']} {x['name']}", b=f"{-x['week']}% down in a week, {x['worth']:.0f} Exalted for all of them", hunt=None))
+    import shop
+    out += [dict(key=n['key'], a=n['a'], b=n['b'], hunt=None) for n in shop.nudges()[:1]]
     for j in jobs:
         if j.get('hunt') and market: out.append(dict(key='head:' + j['key'], a=j['a'], b=j['b'], hunt=j['hunt']))
         elif j['key'].startswith('reward:'): out.append(dict(key='head:' + j['key'], a='You left something behind', b=f"{j['a']}. {j['b']}", hunt=None))
@@ -646,6 +648,8 @@ def private(s, trouble):
         L.append(f"The import is {many(age, 'minute')} old." + (f" Note: {s['note']}." if s['note'] else '') + (' Ask for a new one only when gear, a gem or a level changed since.' if by_hand else '') + (' ' + sync.advice(s['auto'])).rstrip())
     if trouble: L.append(f'The numbers could not be worked out: {trouble}')
     if s['uncounted']: L.append(uncounted(s))
+    import night
+    if first := night.morning(): L.append(first)
     if ask := diary.to_ask(): L.append(ask)
     if ask := about_the_filter(): L.append(ask)
     if not s['coach']: L.append(f'Your watcher is not running. {AGAIN}')

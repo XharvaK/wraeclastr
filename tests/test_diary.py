@@ -43,11 +43,16 @@ def test_half_a_map_in_the_log_does_not_replace_a_whole_one(book):
 
 def test_two_of_a_kind_make_a_habit(book):
     first, second = (round(book['at'](1) + n) for n in (500, 550)); profile = core.profile()
-    assert 'one alone' in diary.died('frozen', first) and 'Nobody said' in (diary.to_ask() or 'Nobody said') and waystone.watching()[0][1].startswith('Frozen') is False
+    assert 'One alone' in diary.died('frozen', first) and 'Nobody said' in (diary.to_ask() or 'Nobody said') and waystone.watching()[0][1].startswith('Frozen') is False
     assert 'weigh more now' in diary.died('frozen') and diary.answers() == {first: 'frozen', second: 'frozen'} and diary.habits() == {'frozen': 2}
     assert any('killed you 2 times' in words for _, words, _ in waystone.watching()) and ('plan protect' in (diary.to_ask() or '')) == (not profile['gear']['protect'])
     with pytest.raises(SystemExit): diary.died('frozen', first + 7)
     with pytest.raises(SystemExit): diary.died('boredom')
+
+
+def test_the_page_takes_the_four_answers_and_no_other():
+    import server
+    ok = server.POST.fullmatch; assert ok('died/1798381936/swarm')[8] == 'swarm' and not ok('died/1798381936/boredom') and not ok('died/x/swarm') and set(diary.CAUSES) == {'frozen', 'hit', 'swarm', 'ground'}
 
 
 def test_a_death_on_bad_ground_is_no_reason_for_armour(book, monkeypatch):
