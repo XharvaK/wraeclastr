@@ -56,6 +56,10 @@ def test_the_page_and_its_data(page):
     assert s['character']['name'] == 'Testor' and s['act'] == 3 and s['game'] in (True, False) and s['pob'] in ('manual', 'open')
 
 
+def test_the_bell_of_the_page(page):
+    code, sound = ask(page, '/ring.mp3'); assert code == 200 and 20000 < len(sound) < 300000 and (sound[:3] == b'ID3' or sound[0] == 0xff)
+
+
 def test_no_other_website_and_no_neighbour(page):
     phone = f'192.168.1.20:{page}'
     assert ask(page, '/state.json', host='evil.example')[0] == 0

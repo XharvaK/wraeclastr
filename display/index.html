@@ -587,29 +587,9 @@ function news(){
   $('news').classList.add('on');clearTimeout(newsTimer);newsTimer=setTimeout(()=>$('news').classList.remove('on'),12000);
 }
 
-/* The sound for something new. Made here, no files: soft bells [start, tone, length, strength] in a small stone room.
-   Struck twice, then it keeps singing and fades to nothing at LAST seconds, so a fight does not swallow it. The upper tones
-   carry through the rumble of a fight, and every tone has a twin a hair beside it, which makes it breathe.
-   The device is only open while it rings, so it costs nothing in between. */
-const LAST=7,BELLS={
-  ember:[[0,164.8,2.6,.5],[0,329.6,2.1,.8],[.17,493.9,2.5,.75],[.19,987.8,1.5,.1]],
-  glass:[[0,659.3,1.4,.5],[.1,880,1.5,.5],[.21,1318.5,2,.42]],
-  shrine:[[0,146.8,3.4,.9],[.03,293.7,2.9,.55],[.09,440,2.5,.3],[.34,587.3,2.4,.3],[.36,880,2.6,.16],[.4,1174.7,2.6,.14]]};
-function chime(name='ember',volume=1,A=new AudioContext()){
-  const room=A.createConvolver(),wet=A.createGain(),dry=A.createGain(),soft=A.createBiquadFilter(),out=A.createGain(),n=A.sampleRate*1.7|0,b=A.createBuffer(2,n,A.sampleRate);
-  for(let c=0;c<2;c++){const d=b.getChannelData(c);let y=0;for(let i=0;i<n;i++){y+=((Math.random()*2-1)-y)*.28;d[i]=y*Math.min(1,i/(A.sampleRate*.012))*Math.exp(-4.6*i/n)}}
-  room.buffer=b;soft.type='lowpass';soft.frequency.value=3400;soft.Q.value=.3;wet.gain.value=.42;dry.gain.value=.8;
-  soft.connect(dry).connect(out);soft.connect(room).connect(wet).connect(out);out.connect(A.destination);
-  const t=A.currentTime+.06,full=.13*volume;
-  out.gain.setValueAtTime(full,t);out.gain.setValueAtTime(full,t+3.8);out.gain.linearRampToValueAtTime(full*.42,t+5.5);out.gain.linearRampToValueAtTime(0,t+LAST);
-  const ring=(at,f,len,g,stay)=>{const o=A.createOscillator(),e=A.createGain(),a=t+at;o.frequency.value=f;
-    e.gain.setValueAtTime(0,a);e.gain.linearRampToValueAtTime(g,a+(f<200?.045:.014));e.gain.setTargetAtTime(g*stay,a+.05,len/4.5);
-    o.connect(e).connect(soft);o.start(a);o.stop(t+LAST)};
-  for(const[hit,loud]of[[0,1],[1.7,.75]])for(const[at,f,len,g]of BELLS[name]||BELLS.ember){
-    for(const[m,k,s]of[[1,1,1],[2,.26,.6],[3.01,.09,.35],[4.17,.035,.2]])ring(hit+at,f*m,len*s,g*k*loud,m<3?.34:.12);
-    ring(hit+at,f*1.0028,len,g*.22*loud,.7)}
-  if(A.close)setTimeout(()=>A.close(),LAST*1000+400);
-}
+/* The sound for something new: air is drawn in, a great bell, two small ones answer. assets/sounds/make.py makes it, the player picked it out of four. */
+const bell=new Audio('ring.mp3');bell.preload='auto';bell.volume=.8;
+function chime(){bell.currentTime=0;bell.play().catch(()=>{})}
 /* What is worth a look up from the game: market finds or a card on the screen, how a search ended, a line from the coach, something
    that broke. Each rings once. Never for what was clicked right here, a level, a death or a heads-up. */
 const worth=s=>[s.board&&!s.board.quiet&&'board '+s.board.id,s.hunting&&!s.hunting.busy&&'hunt '+s.hunting.text,s.said&&'said '+s.said.at,...s.jobs.filter(j=>j.kind==='fix'&&j.key!=='points').map(j=>'fix '+j.key)].filter(Boolean);

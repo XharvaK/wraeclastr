@@ -269,6 +269,8 @@ class Handler(BaseHTTPRequestHandler):
                 with open(os.path.join(core.TREE_ART, path[5:]), 'rb') as f: return self.reply(200, f.read(), TREE[path])
             if m := re.fullmatch(r'bag/([0-9a-f]+\.webp)', path):
                 with open(os.path.join(bag.FOLDER, m[1]), 'rb') as f: return self.reply(200, f.read(), 'image/webp')
+            if path == 'ring.mp3':
+                with open(os.path.join(ROOT, 'assets', 'sounds', 'page.mp3'), 'rb') as f: return self.reply(200, f.read(), 'audio/mpeg')
             if path == 'hello' and not who[1]: return self.reply(200, json.dumps(HELLO).encode())
             self.reply(404)
         except FileNotFoundError: self.reply(404)

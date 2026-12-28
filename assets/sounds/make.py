@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the sounds of the loot filter. Only needed to change them, the finished ones lie next to this file. Needs numpy, scipy and ffmpeg.
+"""Makes the sounds of the loot filter and the bell of the page. Only needed to change them, the finished ones lie next to this file. Needs numpy, scipy and ffmpeg.
 
 The theme is the opening of Johann Sebastian Bach's Toccata in D minor (BWV 565, about 1705, free for everybody), played here on an organ made of
 sine waves. No recording is in it. The others are short melodies of our own out of its two ideas: the turn (A G A) and the run (G F E D C# D).
@@ -10,6 +10,8 @@ The less a drop is worth, the deeper the choir that sings with it.
   coin     no melody: one hard blow of organ and men's choir, held                      over the line
   yours    the end of the second call (E F C# D), sung in the deep; bass baritones      something for the character
   map      no melody: everything is sucked in, then a deep blow opens a portal; basses   a waystone higher than the map
+
+  page     not for loot, the page next to the game rings it: air is drawn in, a great bell, two small ones answer
 
     make.py [names] [--to folder]
 """
@@ -193,7 +195,13 @@ def portal():
     return h.master(-13., 3.4, 6., 1.1, .85)
 
 
-SOUNDS = {'jackpot': jackpot, 'great': great, 'coin': coin, 'yours': yours, 'map': portal}
+def page():
+    h = Hall(4.2, 9); at = .42; x = h.bell('D3', at, 3.7, 1.3, 0, .55); h.bell('D2', at, 3.7, .8, 0, .2); h.breath_in(x, at, .42, .75); h.slam(at, .6, 55, 1., .3)
+    h.sing('bass', ('D3', 'A2'), at + .03, 1.9, 'oh', .75, .35, 5, 1., 2.2); h.bell('A4', at + .62, 2.6, .42, .35, .25); h.bell('D5', at + .9, 2.4, .36, -.3, .25)
+    return h.master(-13.7, 4., 2.5, 1.2, .85)
+
+
+SOUNDS = {'jackpot': jackpot, 'great': great, 'coin': coin, 'yours': yours, 'map': portal, 'page': page}
 
 
 def save(name, folder):
