@@ -87,8 +87,8 @@ def test_orbs_are_never_priced_in_themselves(book, monkeypatch):
     seen = []; verdict.look('Item Class: Stackable Currency\nRarity: Currency\nChaos Orb\n--------\nStack Size: 2/20\n', lambda *a: seen.append(a)); assert len(seen) == 1 and seen[0][0] == '2 x Chaos Orb: 30 Exalted'
 
 
-def test_a_copied_item_is_on_the_page_for_three_minutes(book, monkeypatch):
+def test_a_copied_item_is_on_the_page_for_a_minute(book, monkeypatch):
     monkeypatch.setattr(verdict.card, 'Hero', lambda: None); monkeypatch.setattr(verdict, 'wear', lambda h, x: W('WEAR IT.')); monkeypatch.setattr(verdict.appraise, 'judge', lambda x: ['t', 'VERDICT: ASK 2 Divine'])
     seen = []; verdict.look('Item Class: Gloves\nRarity: Rare\nGale Hold\nEmbroidered Gloves\n', lambda *a: seen.append(a[0]) or verdict.show(*a)); assert seen == ['Gale Hold: one moment', 'Gale Hold: wear it', 'Gale Hold: wear it']
-    b = now.board({}, []); assert b['title'] == 'Gale Hold: wear it' and b['quiet']; core.write_json(now.COPIED, dict(core.read_json(now.COPIED, {}), at=time.time() - 200)); assert (now.board({}, []) or {}).get('title') != b['title']
+    b = now.board({}, []); assert b['title'] == 'Gale Hold: wear it' and b['quiet']; core.write_json(now.COPIED, dict(core.read_json(now.COPIED, {}), at=time.time() - 61)); assert (now.board({}, []) or {}).get('title') != b['title']
     core.write_json(now.COPIED, {}); verdict.look('just some text'); assert not core.read_json(now.COPIED, {})

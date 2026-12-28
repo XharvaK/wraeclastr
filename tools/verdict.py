@@ -14,8 +14,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE]
 import appraise, card, core, engine, gear, hunt, imports, now, prices, spend, trends  # noqa: E402
 
-STAYS = 180  # seconds on the page
-
 
 def slot_of(x):
     """The word for the slot it would go into, None for what nobody wears."""

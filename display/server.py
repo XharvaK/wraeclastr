@@ -69,7 +69,7 @@ def state():
     with lock:
         cache['last_ask'] = time.time()
         snaps, a = imports.snapshots(), sync.status(); mine = hidden.others(engine.pid)
-        stamp = (mtime(core.answers()), mtime(core.PLAN) + mtime(core.PROFILE) + mtime(core.SETTINGS), mtime(now.MARKET) + mtime(now.MAPCARD) + mtime(now.BAG) + mtime(now.COPIED) + (time.time() - mtime(now.BAG) < 60), mtime(now.CLOSED) + mtime(now.AWAY) + mtime(engine_.STATS) + mtime(card.FILE), snaps[-1] if snaps else '',
+        stamp = (mtime(core.answers()), mtime(core.PLAN) + mtime(core.PROFILE) + mtime(core.SETTINGS), mtime(now.MARKET) + mtime(now.MAPCARD) + mtime(now.BAG) + mtime(now.COPIED) + (time.time() - mtime(now.BAG) < 60) + (time.time() - mtime(now.COPIED) < 60) / 2, mtime(now.CLOSED) + mtime(now.AWAY) + mtime(engine_.STATS) + mtime(card.FILE), snaps[-1] if snaps else '',
                  a['state'], a['note'], now.watching(), mine, int(time.time() / 60), follow(), pc.game_open(), mtime(now.HUNTING) + mtime(now.FILTER) + mtime(now.PATCH), mtime(WELCOME) + mtime(now.STEPS) + mtime(farm.FILE) + mtime(farm.OWN) + mtime(farm.STASH) + mtime(farm.STATE) + mtime(diary.WHY) + mtime(shop.FILE) + mtime(prices.FILE) + mtime(prices.RATES))
         if stamp != cache['stamp']:
             s = now.refresh()
