@@ -39,7 +39,7 @@ Every command below is `py -3 coach.py ...` in Windows and `python3 coach.py ...
 - No em dashes and no arrows in prose. Use commas, full stops, colons, or words like "then".
 - Times in the player's time zone, 24-hour clock. `start` prints both.
 - Never print node ids, hashes, file paths or script output in chat.
-- Word steps for what the player holds in their hands: gamepad or keyboard, `start` says which.
+- Word steps for what the player holds in their hands: gamepad or keyboard, `start` says which. Nobody asked yet? That is your first question, then `coach.py start --plays gamepad` (or `keyboard`).
 
 ## 2. How to coach
 

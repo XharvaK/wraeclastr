@@ -161,7 +161,7 @@ def you(s):
     title('You', 'you')
     s['you']['name'] = ask('name', t('What should the coach call you?'), s['you']['name'], lambda x: '' if x.strip() else t('A name or a nickname, please.'))
     s['you']['coach'] = choose('coach', t('Which AI assistant do you use?'), {k: t(v) if k == 'other' else v for k, v in COACHES.items()}, s['you']['coach'])
-    s['you']['input'] = choose('input', t('How do you play?'), {'keyboard': t('mouse and keyboard'), 'gamepad': t('gamepad')}, s['you']['input'])
+    if not (quick and answers is None): s['you']['input'] = choose('input', t('How do you play?'), {'keyboard': t('mouse and keyboard'), 'gamepad': t('gamepad')}, s['you']['input'] or 'keyboard')  # the quick way leaves it open, and the coach asks first of all
     zone = s['you']['time_zone']
     if yes('clock_of_pc', t('This PC says it is {clock}. Should the coach go by that?', clock=time.strftime('%H:%M')), not zone): s['you']['time_zone'] = ''
     else:

@@ -23,7 +23,7 @@ def pictures(tmp_path, monkeypatch):
     bag._known.clear(); yield made; bag._known.clear()
 
 
-def screen(made, things, size=(2560, 1440), grid=True):
+def screen(made, things, size=(2560, 1440), grid=True, at=None):
     """things: {(row, column): (picture, number, tier)}"""
     im = Image.new('RGB', (2560, 1440), (8, 8, 8)); d = ImageDraw.Draw(im)
     if grid:
@@ -37,12 +37,23 @@ def screen(made, things, size=(2560, 1440), grid=True):
                 if v == '#': im.putpixel((left + i % 8, y + 8 + i // 8), (255, 255, 255))
             left += 11
         for b in range(tier): d.rectangle((x + 52 + 6 * b, y + 50, x + 53 + 6 * b, y + 61), fill='white')
+    if at:  # the same bag somewhere else and smaller, as in the layout for mouse and keyboard
+        left, top, cell = at; bag_ = im.crop((1520, 862, 2420, 1256)); k = cell / 72; im = Image.new('RGB', (2560, 1440), (8, 8, 8))
+        im.paste(bag_.resize((round(bag_.width * k), round(bag_.height * k)), Image.LANCZOS), (round(left - 17 * k), round(top - 17 * k)))
     return im if size == im.size else im.resize(size, Image.LANCZOS)
 
 
 def test_names_numbers_and_tiers(pictures):
     im = screen(pictures, {(0, 0): ('a', 4, 0), (0, 1): ('a', 23, 2), (2, 5): ('a', 1, 3), (4, 11): ('b', 807, 0), (1, 1): ('b', 95, 0), (3, 3): ('b', 16, 0)})
     assert sorted(bag.read(im)) == [('Greater Orb of Tests', 23, True), ('Orb of Tests', 4, True), ('Perfect Orb of Tests', 1, True), ('Rune of Proof', 918, True)], 'the same thing in three places is one line'
+
+
+@pytest.mark.parametrize('at, size', [((1696, 784), (2560, 1440)), ((1640, 700), (2560, 1440)), ((1696, 784), (1920, 1080)), ((1590, 830), (3840, 2160))])
+def test_the_bag_is_found_wherever_the_layout_has_it(pictures, at, size):
+    """Mouse and keyboard have the bag somewhere else than a gamepad. It is found by its lines, and no place of it is written down."""
+    bag._places.clear(); im = screen(pictures, {(0, 0): ('a', 4, 0), (2, 5): ('a', 0, 3), (4, 11): ('b', 0, 0), (1, 1): ('b', 0, 0)}, size, at=(*at, 70.2)); k = size[1] / 1440; p = bag.place(im)
+    assert p and all(abs(a - b) < 2.6 * max(1, k) for a, b in zip(p, (at[0] * k, at[1] * k, 70.2 * k))) and abs(p[2] - 70.2 * k) < .3 * max(1, k), p
+    assert {n for n, _, _ in bag.read(im)} == {'Orb of Tests', 'Perfect Orb of Tests', 'Rune of Proof'} and bag._places[im.size] == p, 'the next look goes straight there'
 
 
 def test_what_shares_a_picture_counts_as_the_cheapest_and_says_so(pictures):

@@ -141,7 +141,7 @@ SETTINGS_SHAPE = {
             'language': ('en', 'en or tr: the language of setup'),
             'coach': ('claude-code', 'the AI assistant you use: claude-code, codex, gemini, antigravity or other'),
             'time_zone': ('', 'empty for the time of this PC, or a name like "Europe/Paris"'),
-            'input': ('keyboard', 'gamepad or keyboard: the coach words steps for it'),
+            'input': ('', 'gamepad or keyboard: the coach words steps for it. Empty: the coach asks'),
             'playing': ('', 'the character that is coached now, exactly as in the game. "coach.py play" switches')},
     'pob': {'folder': ('', 'the folder of Path of Building for PoE2 that holds Launch.lua'),
             'update': ('', 'yes or no: may the coach fetch a new version after a patch? Only for the copy that setup downloaded. Empty: nobody asked yet'),

@@ -74,7 +74,7 @@ def state():
         if stamp != cache['stamp']:
             s = now.refresh()
             s['pob'] = 'open' if mine else 'timer' if engine.running() else 'manual' if not sync.automatic() else 'closed'
-            s['tour'], s['input'], s['log'] = not os.path.exists(WELCOME), core.settings()['you']['input'], os.path.exists(core.log_file())
+            mine_ = core.settings(); s['tour'], s['input'], s['log'] = not os.path.exists(WELCOME), mine_['you']['input'], os.path.exists(core.log_file()); s['keys'] = dict(bag=mine_['bag']['key'], copy=mine_['item']['copy'] is True, can=core.WINDOWS)
             s['game'], s['rev'] = stamp[11], HELLO  # when rev changes, the page loads itself again inside its window
             cache['body'] = json.dumps(s, ensure_ascii=False).encode('utf-8')
             snaps = imports.snapshots(); busy = s['note'] and 'still writing' in s['note']  # a half-written import is tried again on the next ask
@@ -147,6 +147,16 @@ def update_filter():
     tell('Updated. In the game: Options, Game, then the reload button next to Item Filter', at=time.time() + 180, title='Loot filter')
 
 
+def switch(hands, what):
+    """The answers from the introduction: what the player plays with, the key for the bag, and copied items. Each is a click of theirs."""
+    s = core.settings()
+    if hands: core.save_settings({**s, 'you': {**s['you'], 'input': hands}})
+    elif what == 'copy': core.save_settings({**s, 'item': {**s['item'], 'copy': True}})
+    elif what == 'bag':
+        core.save_settings({**s, 'bag': {**s['bag'], 'key': s['bag']['key'] or 'Home'}})
+        if not os.path.exists(bag.INDEX): threading.Thread(target=lambda: bag.pictures(log), daemon=True).start()  # the bag is read by the pictures of the items
+
+
 def look_into_the_bag(window):
     try:
         odd = []; found = bag.read(pc.picture_of(window), odd); bag.show(found, odd)
@@ -216,7 +226,7 @@ def put_away(key):
 # ---------- who may ask what ----------
 
 TREE = {'tree/tree.json': 'application/json', **{f'tree/{n}.webp': 'image/webp' for n in ('icons', 'glows', 'frames', 'hero', 'medals')}}  # made by tools/tree_art.py
-POST = re.compile(r"(?:act/([1-7])|open/([1-3])|(close|pob|login|quit|filter|seen)|(away|hunt)/([\w%.:~!*()'-]{1,1200})|step/(\d{1,2})|died/(\d{9,11})/(frozen|hit|swarm|ground))")
+POST = re.compile(r"(?:act/([1-7])|open/([1-3])|(close|pob|login|quit|filter|seen)|(away|hunt)/([\w%.:~!*()'-]{1,1200})|step/(\d{1,2})|died/(\d{9,11})/(frozen|hit|swarm|ground)|input/(gamepad|keyboard)|on/(bag|copy))")
 
 
 def phone_on():
@@ -288,7 +298,7 @@ class Handler(BaseHTTPRequestHandler):
             if not who: return self.drop()
             if self.headers.get('X-Display') != '1': return self.reply(403)  # the header keeps other websites from pressing buttons here
             m = POST.fullmatch(who[0]) if who[0] != '__redirect__' else None
-            if not m or who[1] and (m[2] or m[3] in ('quit', 'pob', 'login')): return self.reply(404)  # those four are for this PC
+            if not m or who[1] and (m[2] or m[3] in ('quit', 'pob', 'login') or m[10]): return self.reply(404)  # those are for this PC
             if m[3] == 'quit': stop.set(); return self.reply(200, b'{}')  # a newer page takes over
             if m[3] == 'pob':
                 if sync.automatic():
@@ -303,6 +313,7 @@ class Handler(BaseHTTPRequestHandler):
                     elif m[3] == 'filter': update_filter()
                     elif m[6]: step(int(m[6]))
                     elif m[7]: diary.died(m[8], int(m[7]))
+                    elif m[9] or m[10]: switch(m[9], m[10])
                     elif m[4] == 'hunt': search_market(unquote(m[5]))
                     else: put_away(unquote(m[5]))
             self.reply(200, state())

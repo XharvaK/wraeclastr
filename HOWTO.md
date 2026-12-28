@@ -22,7 +22,7 @@ acts in it (https://www.pathofexile.com/developer/docs). So:
   screen on the main monitor and gives the focus back when opening took it.
 - **On a phone:** `[display] phone = true` and a `secret`, both from `coach.py setup display`. `coach.py display --link` prints the link and a picture to scan. Only then the server listens in the home network. Without the
   secret in the link nobody gets an answer. The link is not encrypted, so it is for home only. A phone can put lines away, search the market, update the loot filter and open trade links, but it cannot start or stop programs.
-- **The first look:** a new player sees the page explained once, on the page itself. It goes with "Got it", with Escape or after four minutes, and the "?" next to the clock brings it back. For everybody again: delete `player/auto/welcome.json`.
+- **The first look:** a new player sees an introduction on the page itself: gamepad or mouse and keyboard, what Home, Ctrl+Alt+C and the bell are for (what is off can be switched on right there), then what is where. It goes with "Got it", with Escape or after four minutes, and the "?" next to the clock brings it back. For everybody again: delete `player/auto/welcome.json`.
 - **A click on a line** in the lists puts it away for 12 hours, a second click keeps it. A heads-up that was put away can be kept for some seconds. A click on the second suggestion shows that one on the tree, the button in the corner makes the tree bigger.
 - **Exchange:** in maps of a trade league the page shows what a Divine and a Chaos Orb are worth, from poe.ninja, new every hour: a card under the road, or a line at the top when there is no room. A click on a pair there shows its week alone, every day with its number. New rates fill the screen for a minute,
   never over market finds or the bag. A click on the rates opens that view at any time, a click or Escape ends it. The percent is the change since yesterday, the line is the last week.
@@ -207,11 +207,11 @@ and what the filter does not know. Every step from 2 up has a beam and a sound. 
 
 ## 7b. What is in the bag
 
-`coach.py bag --pictures` gets the pictures of the items once (about 640, 3 MB, from poe.ninja), `coach.py bag --key Home` names the key. Then, with the page open: open the bag in the game, press the key, and the page shows what stacks and has a price: large what is worth a Chaos Orb or more, then the small change. The card goes after a minute.
+`coach.py bag --pictures` gets the pictures of the items once (about 640, 3 MB, from poe.ninja), `coach.py bag --key Home` names the key. Then, with the page open: open the bag in the game, press the key, and the whole page shows what stacks and has a price: all of it together, large what is worth a Chaos Orb or more, then the small change. Orange fell for a week and wants to be sold, green rose and can wait. It goes after a minute, the line at the bottom runs out with it.
 
 - One press, one look at the screen. GGG's rules allow that and no more, so it never looks by itself. The key belongs to it only while the game is in front. The picture stays on this PC (`player/characters/<name>/auto/bag.png`, only the corner with the bag, and only the last one).
 - Gear, waystones and uniques are not priced: their modifiers only show with the pointer on them. The last line shows the squares with something like that. Uncut gems of all levels share one picture, so they count as the cheapest one, with a plus: 12+ Exalted.
-- The place of the bag is measured in the layout for a gamepad at 2560 x 1440 and taken to scale for other sizes. The layout for a mouse is not measured yet. Windows only.
+- The bag is looked for by its lines: first where the layout for a gamepad has it, then where it was the last time, then anywhere in the right half of the screen. So the layout for mouse and keyboard and other sizes work too, tested with pictures that were put together, not yet in the game. What the pointer shows covers the bag, so keep it off the items. Windows only.
 
 ## 8. Lookups
 

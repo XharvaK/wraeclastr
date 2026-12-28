@@ -27,16 +27,18 @@ MEASURE = '''<script>setTimeout(async function look(n){
   /* a click on a find opens it in the browser, and the card looks the same after it */
   async function card(){const c=document.querySelector('.find[data-post]');if(!c)return null;const was=c.innerHTML;c.click();for(let i=0;i<40&&c.disabled;i++)await new Promise(r=>setTimeout(r,50));return c.innerHTML===was&&!c.disabled}
   function look_at_tour(){const t=[...document.querySelectorAll('#tour section')],r=t.map(e=>e.getBoundingClientRect()),before=t.length;
+    const i=document.querySelector('#tour .intro'),I={hands:[...document.querySelectorAll('#tour nav .on')].map(e=>e.textContent),tiles:document.querySelectorAll('.tile').length,on:document.querySelectorAll('.tile [data-post^="/on/"]').length,cut:[i,...document.querySelectorAll('.tile,.tile *,.top,.foot')].filter(e=>e&&!e.closest('svg')&&(e.scrollWidth>e.clientWidth+1&&e.clientWidth||e.scrollHeight>e.clientHeight+3&&e.clientHeight&&!e.matches('h2,b,kbd'))).map(e=>e.className||e.tagName)};
+    if(i){document.querySelector('[data-leaf]').click();return{intro:I,...look_at_tour()}}
     const x={cards:before,cut:t.filter(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1).map(e=>e.textContent),aside:r.filter(b=>b.left<0||b.right>innerWidth+1).length,
       over:r.some((a,i)=>r.some((b,j)=>j>i&&a.left<b.right-2&&b.left<a.right-2&&a.top<b.bottom-2&&b.top<a.bottom-2))};
-    if(before){document.querySelector('#tour [data-tour]').click();x.after=seen_('#tour section');document.querySelector('#help').click();x.again=document.querySelectorAll('#tour section').length;document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));x.gone=!seen_('#tour section')}
+    if(before){document.querySelector('#tour [data-tour]').click();x.after=seen_('#tour section');document.querySelector('#help').click();x.again=document.querySelectorAll('.tile').length;document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));x.gone=!seen_('#tour section')}
     return x}
   /* the bag: nothing runs out of its tile, and the tiles stay on the panel */
-  function bag(){const all=[...document.querySelectorAll('#bag *')],p=document.querySelector('#board').getBoundingClientRect();
-    return{prizes:document.querySelectorAll('.prize').length,coins:document.querySelectorAll('.coin').length,foot:document.querySelector('#odd')?.innerText,text:[...document.querySelectorAll('.prize strong')].map(e=>e.textContent),
-      out:all.filter(e=>{const b=e.getBoundingClientRect();return b.bottom>p.bottom+1||b.right>p.right+1||e.matches('.prize,.prize p,.prize strong,#odd,#prizes')&&(e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+3)}).map(e=>e.className||e.tagName),small:[...document.querySelectorAll('.prize .pic')].filter(e=>e.offsetHeight<3.5*parseFloat(getComputedStyle(document.documentElement).fontSize)).length}}
-  /* the bag comes over a page that is there already: the words of the list stay the same, its room does not */
-  function less(){const b=S.board;if(b?.kind!=='bag')return null;S.board=null;draw();const before=document.querySelectorAll('#todo li').length;S.board=b;draw();
+  function bag(){const all=[...document.querySelectorAll('#haul :not(.time)')],h=document.querySelector('#haul'),p=h.getBoundingClientRect();
+    return{whole:seen_('#haul')&&(innerWidth<innerHeight||p.width>.95*innerWidth&&p.height>.75*innerHeight),prizes:document.querySelectorAll('.prize').length,coins:document.querySelectorAll('.coin').length,foot:document.querySelector('.sum')?.innerText,text:[...document.querySelectorAll('.prize strong')].map(e=>e.textContent),
+      out:all.filter(e=>{const b=e.getBoundingClientRect();return innerWidth>innerHeight&&b.bottom>p.bottom+1||b.right>p.right+1||e.matches('.prize,.prize p,.prize strong,#odd,#prizes,.sum')&&(e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+3)}).map(e=>e.className||e.tagName),small:[...document.querySelectorAll('.prize .pic')].filter(e=>e.offsetHeight<3.5*parseFloat(getComputedStyle(document.documentElement).fontSize)).length}}
+  /* a card comes over a page that is there already: the words of the list stay the same, its room does not */
+  function less(){const b=S.board;if(b?.kind!=='bag')return null;S.board=null;draw();const before=document.querySelectorAll('#todo li').length;S.board={kind:'focus',id:'f',title:'A card',lines:['One']};draw();
     const t=document.querySelector('#todo'),end=t.getBoundingClientRect().bottom;return{before,after:document.querySelectorAll('#todo li').length,out:[...t.querySelectorAll('li')].filter(e=>e.getBoundingClientRect().bottom>end).length}}
   /* the orbs against each other: where they stand, and whether anything is cut */
   /* what runs out of the box with the next passives, and which of them are there */
@@ -83,7 +85,7 @@ def views(warrior, witch):
                 market=(shop, 1280, 720), marketwindow=(shop, 946, 503), marketphone=(shop, 390, 844), step=(step, 1280, 720), stepwindow=(step, 946, 503), broken=(dict(calm, spirit=spirit(-30), jobs=broken + calm['jobs']), 1280, 720),
                 headsup=(dict(calm, routes=two, heads=[dict(key='head:x', a='Act 6 takes 10% off every element', b='Then this', hunt=None)]), 1280, 720), picks=(dict(calm, routes=two), 1280, 720), road=(dict(calm, routes=full, rates=rates(600)), 1280, 720), roadwindow=(dict(calm, routes=full, rates=rates(600)), 946, 503), nolog=(dict(act, session=None, log=False), 1280, 720), closed=(dict(act, session=None, log=True, game=False), 1280, 720), coach=(dict(calm, said=says), 1280, 720), calm=(calm, 1280, 720), big=(dict(calm, jobs=[dict(key='points', kind='fix', a='2 points to spend', b='', icon=None, where='look'), *calm['jobs']]), 1280, 720),
                 act=(act, 1280, 720), actcoach=(dict(act, said=says), 1280, 720), spirit=(dict(calm, said=says, spirit=dict(total=142, reserved=100, spare=42)), 1280, 720), unknown=(dict(calm, lights=[]), 1280, 720), phone=(calm, 390, 844),
-                tour=(dict(act, tour=True), 1280, 720), tourwindow=(dict(calm, tour=True), 946, 503), tourphone=(dict(calm, tour=True, said=says), 390, 844),
+                tour=(dict(act, tour=True, input='gamepad', keys=dict(bag='Home', copy=True, can=True)), 1280, 720), tourwindow=(dict(calm, tour=True, input='keyboard', keys=dict(bag='', copy=False, can=True)), 946, 503), tourphone=(dict(calm, tour=True, said=says, input='keyboard', keys=dict(bag='', copy=False, can=True)), 390, 844),
                 rates=(dict(step, spirit=calm['spirit'], rates=rates(600)), 1280, 720), ratestop=(dict(calm, rates=rates(600)), 1280, 720), hourly=(dict(calm, rates=rates(0)), 1280, 720), hourlywindow=(dict(calm, rates=rates(0)), 946, 503),
                 hourlyshop=(dict(shop, rates=rates(0)), 1280, 720), hourlyphone=(dict(calm, rates=rates(0)), 390, 844), twice=(dict(calm, heads=[dict(key='x', a=calm['jobs'][0]['a'], b='The same again')]), 1280, 720))
 
@@ -145,8 +147,9 @@ def test_the_colours_say_what_the_numbers_mean(seen):
 @pytest.mark.parametrize('view', ['tour', 'tourwindow', 'tourphone'])
 def test_the_first_look_explains_the_page_and_goes_away(seen, view):
     x = seen[view]
+    i = x['intro']; assert i['tiles'] == 3 and not i['cut'] and i['hands'] == (['Gamepad'] if view == 'tour' else ['Mouse and keyboard']) and i['on'] == (0 if view == 'tour' else 2), i
     assert x['cards'] == 4 and not x['cut'] and not x['aside'] and not x['over'], x
-    assert not x['after'] and x['again'] == 4 and x['gone'], 'a click ends it, the "?" brings it back, Escape ends it too'
+    assert not x['after'] and x['again'] == 3 and x['gone'], 'a click ends it, the "?" brings it back, Escape ends it too'
 
 
 @pytest.mark.parametrize('view', ['road', 'roadwindow', 'picks', 'calm', 'ratestop'])
@@ -222,10 +225,10 @@ def test_the_hourly_prices_can_be_switched_off(seen): assert seen['hourly']['rat
 def test_a_find_stays_as_it_is_after_a_click(seen, view): assert seen[view]['card'] is True, 'its pictures and lines were replaced with bare text'
 
 
-@pytest.mark.parametrize('view, prizes, coins', [('bag', 4, 3), ('bagwindow', 4, 3), ('bagphone', 4, 3), ('bagtwo', 2, 1), ('bagpoor', 3, 1)])
+@pytest.mark.parametrize('view, prizes, coins', [('bag', 4, 5), ('bagwindow', 4, 5), ('bagphone', 4, 5), ('bagtwo', 2, 1), ('bagpoor', 3, 1)])
 def test_the_bag_shows_the_best_large_and_whole(seen, view, prizes, coins):
-    x = seen[view]; b = x['bag']; assert (b['prizes'], b['coins']) == (prizes, coins) and not b['out'] and not b['small'] and x['page'] == 'big', x
-    if view == 'bag': assert b['text'][2] == '153+ Exalted' and '2 more kinds, together 1.9 Exalted' in b['foot'] and '14 without a price' in b['foot'] and not x['say'], b
+    x = seen[view]; b = x['bag']; assert (b['prizes'], b['coins']) == (prizes, coins) and not b['out'] and not b['small'] and b['whole'], x
+    if view == 'bag': assert b['text'][2] == '153+ Exalted' and '14 without a price' in b['foot'], b
 
 
 @pytest.mark.parametrize('view', ['step', 'stepwindow', 'broken'])

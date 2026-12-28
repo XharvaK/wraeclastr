@@ -147,7 +147,7 @@ def board(plan, gear):
     """What takes the place of the tree on the page: market finds or a short list from the coach. None shows the tree."""
     closed, m, b = read_json(CLOSED, []), read_json(MARKET, {}), read_json(BAG, {})
     if isinstance(b, dict) and b.get('lines') and b.get('id') and b['id'] not in closed and time.time() - b.get('at', 0) < 60:
-        if b.get('things'): return dict(kind='bag', quiet=True, **{k: b.get(k) for k in ('id', 'total', 'old', 'new', 'things', 'other', 'strange')})
+        if b.get('things'): return dict(kind='bag', quiet=True, **{k: b.get(k) for k in ('id', 'at', 'total', 'old', 'new', 'things', 'other', 'strange')})
         return dict(kind='focus', id=b['id'], title=b.get('title', ''), lines=b['lines'][:7], quiet=True)  # the player asked for it this moment
     x = read_json(COPIED, {})
     if isinstance(x, dict) and x.get('lines') and x.get('id') and x['id'] not in closed and time.time() - x.get('at', 0) < 60: return dict(kind='focus', id=x['id'], title=x.get('title', ''), lines=x['lines'][:7], quiet=True)  # so did they for this
@@ -648,6 +648,7 @@ def private(s, trouble):
         L.append(f"The import is {many(age, 'minute')} old." + (f" Note: {s['note']}." if s['note'] else '') + (' Ask for a new one only when gear, a gem or a level changed since.' if by_hand else '') + (' ' + sync.advice(s['auto'])).rstrip())
     if trouble: L.append(f'The numbers could not be worked out: {trouble}')
     if s['uncounted']: L.append(uncounted(s))
+    if not core.settings()['you']['input']: L.append(f'Ask first of all: a gamepad, or mouse and keyboard? Then  {core.CMD} start --plays gamepad  (or keyboard), and word every step for that.')
     import night
     if first := night.morning(): L.append(first)
     if ask := diary.to_ask(): L.append(ask)

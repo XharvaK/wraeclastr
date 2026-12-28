@@ -48,9 +48,13 @@ def notes_of(path, most=60):
 def main(argv=None):
     core.utf8()
     ap = argparse.ArgumentParser(prog='coach.py start', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--open', action='store_true'); ap.add_argument('--all', action='store_true'); a = ap.parse_args(argv)
+    ap.add_argument('--open', action='store_true'); ap.add_argument('--all', action='store_true')
+    ap.add_argument('--plays', choices=('gamepad', 'keyboard'), help='what the player holds in their hands, once they said so'); a = ap.parse_args(argv)
     try: ready = core.ready()
     except core.Broken as e: raise SystemExit(f'{e}\nFix that line, or run setup again.')
+    if a.plays:
+        s = core.settings(); core.save_settings({**s, 'you': {**s['you'], 'input': a.plays}})
+        return print(f"Noted: {'a gamepad' if a.plays == 'gamepad' else 'mouse and keyboard'}. Word every step for that. The page does it too.")
     import roster
     if not ready: return print(core.not_ready() if roster.everybody() else WELCOME)
     import farm, now, patch, pc, self_update, server, sync, update
@@ -67,7 +71,7 @@ def main(argv=None):
         fresh = wait_for_sync(sync)
         print(f"GAME: {'running' if runs else 'not up yet'}. PAGE: {page}. IMPORT: {'fresh' if fresh else 'by hand, see the note below' if not sync.automatic() else 'FAILED, see the note below'}.")
     else: print(f'GAME: not running, so the page was left alone. Is {core.name()} about to play? Run this again with --open.')
-    print(f"PLAYER: {core.name()}, plays with {'a gamepad' if s['you']['input'] == 'gamepad' else 'mouse and keyboard'}. Times are {core.zone_name() or 'the time of this PC'}: it is {core.clock(time.time())}. Market hunt: {'on' if core.market_on() else 'switched off by the player, never offer one'}.")
+    print(f"PLAYER: {core.name()}, plays with {dict(gamepad='a gamepad', keyboard='mouse and keyboard').get(s['you']['input'], 'nobody asked yet what: a gamepad, or mouse and keyboard?')}. Times are {core.zone_name() or 'the time of this PC'}: it is {core.clock(time.time())}. Market hunt: {'on' if core.market_on() else 'switched off by the player, never offer one'}.")
     others = [n for n in roster.everybody() if n != core.character()]
     print(f"CHARACTER: {core.character()}. Folder: {core.shown(core.hero())}/ with HANDOFF.md, plan.json, hunt.json, build.toml and NOW.md." + (f" Also there: {', '.join(others)}. {core.CMD} play \"Name\"  switches, only when the player says so." if others else ''))
     try: news = patch.at_start(runs)

@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import core, diary, now, prices  # noqa: E402
+import core, diary, now, prices, trends  # noqa: E402
 
 FOLDER = os.path.join(core.DATA, 'icons')
 INDEX = os.path.join(FOLDER, 'index.json')   # {name: file}
@@ -206,18 +206,66 @@ def look(cell):
 
 # ---------- the whole bag ----------
 
-def cells(im):
-    """[(row, column, cell)] of the bag in a picture of the whole screen, [] when the bag is not there.
-
-    Measured in the layout for a gamepad at 2560 x 1440. A cell is a twentieth of the height, and other sizes are taken to scale with it."""
-    h = im.height; size = h / 20; left, top = im.width / 2 + 257 / 1440 * h, 879 / 1440 * h; gray = im.convert('L'); seen = 0
-    if left + WIDE * size > im.width: return []
-    at = lambda r, c: (round(left + c * size), round(top + r * size))
-    for r in range(HIGH):  # the thin lines between the cells say that it is the bag
+def lines_at(gray, left, top, size):
+    """How many of the 55 pieces of thin line between the cells are there, when the bag stands at that place."""
+    seen, off = 0, max(2, round(size / 18))
+    if left < 0 or top < 0 or left + WIDE * size > gray.width - 1 or top + HIGH * size > gray.height: return 0
+    for r in range(HIGH):
         for c in range(1, WIDE):
-            x, y = at(r, c); near = lambda x: sum(gray.getpixel((x, y + round(size * k / 8))) for k in range(1, 8)) / 7
-            line = max(near(x + d) for d in (-1, 0, 1)); seen += line > near(x - 4) + 12 and line > near(x + 4) + 12
-    if seen < HIGH * (WIDE - 1) * .25: return []
+            x, y = round(left + c * size), round(top + r * size); near = lambda x: sum(gray.getpixel((x, y + round(size * k / 8))) for k in range(1, 8)) / 7
+            line = max(near(x + d) for d in (-1, 0, 1)); seen += line > near(x - off) + 12 and line > near(x + off) + 12
+    return seen
+
+
+def search(gray):
+    """(left, top, size) of a grid of 12 by 5 cells anywhere in the right half of the screen, or None. The layout for mouse and keyboard has the bag
+    somewhere else than the one for a gamepad, and another size of the interface moves it too, so this goes by the lines and by no numbers of a layout."""
+    from PIL import Image, ImageChops, ImageFilter
+    w, h = gray.size; x0, y0 = w // 2, round(h * .3); part = gray.crop((x0, y0, w, h)); pw, ph = part.size; off = max(2, round(h / 360))
+    def thin(dx, dy):  # white where a point is brighter than what is a little to both sides of it
+        sides = [part.crop((k * dx, k * dy, pw + k * dx, ph + k * dy)) for k in (-off, off)]
+        return ImageChops.darker(*(ImageChops.subtract(part, s) for s in sides)).point(lambda v: 255 if v > 10 else 0)
+    up, flat = thin(1, 0), thin(0, 1); step = max(4, round(h / 180)); best = (0, 0, 0, 0)
+    # upright lines: how much of a cell's height is white, for each column, every few rows. Then twelve steps to the right are laid over each other
+    wide = up.filter(ImageFilter.MaxFilter(3)).resize((pw, ph // step), Image.BOX); size = h / 32
+    while size <= h / 15:
+        tall = max(1, round(HIGH * size / step)); one = wide.filter(ImageFilter.BoxBlur((0, tall / 2))).point(lambda v: v // 13); total = one
+        for c in range(1, WIDE + 1): total = ImageChops.add(total, one.crop((round(c * size), 0, round(c * size) + pw, one.height)))
+        top_ = total.getextrema()[1]
+        if top_ > best[0]: at = total.tobytes().index(top_); best = (top_, at % pw, at // pw * step, size)
+        size += .25 * h / 1440
+    _, left, middle, size = best
+    if not size: return None
+    # now to the point: the same lines unblurred, a little to each side, then the level ones in the width of the bag, for each place of the top
+    y1 = max(0, round(middle - HIGH * size / 2)); column = up.crop((0, y1, pw, min(ph, round(y1 + HIGH * size)))).resize((pw, 1), Image.BOX).tobytes(); worth = lambda x: column[x] if 0 <= x < pw else 0
+    fine = [(sum(max(worth(round(l + c * s)), worth(round(l + c * s) + 1)) for c in range(WIDE + 1)), l, s) for s in (size + k * .05 for k in range(-8, 9)) for l in (left + k * .5 for k in range(-6, 7))]
+    good = [f for f in fine if f[0] >= max(fine)[0] * .985]; left, size = (sum(f[k] for f in good) / len(good) for k in (1, 2)); cols = [flat.crop((round(left + c * size) + 3, 0, max(round(left + c * size) + 4, round(left + (c + 1) * size) - 3), ph)).resize((1, ph), Image.BOX).tobytes() for c in range(WIDE)]
+    level = [sum(col[y] for col in cols) for y in range(ph)]; deep = lambda y: max(level[y:y + 2] or [0]) if y >= 0 else 0
+    tops = sorted(((sum(deep(round(t + r * size)) for r in range(HIGH + 1)), t) for t in range(0, max(1, round(ph - HIGH * size)))), reverse=True)[:12]
+    if not tops: return None
+    _, top = max((lines_at(gray, x0 + left, y0 + t, size) * 200 + v, t) for v, t in tops)
+    return x0 + left + .4, y0 + top + 1.25, size  # that much too far left and up it was at every size of the screen, measured against the known place for a gamepad. A point too high, and a rune is taken for another
+
+
+_places = {}  # where the bag was found last, for a size of the screen
+
+
+def place(im):
+    """(left, top, size of a cell) of the bag on this screen, None when it is not there. The layout for a gamepad first, then where it was the last time,
+    then a look for it. Measured for a gamepad at 2560 x 1440: a cell is a twentieth of the height, and other sizes are taken to scale with it."""
+    h, gray = im.height, im.convert('L'); enough = HIGH * (WIDE - 1) * .25
+    for p in ((im.width / 2 + 257 / 1440 * h, 879 / 1440 * h, h / 20), _places.get(im.size)):
+        if p and lines_at(gray, *p) >= enough: return p
+    p = search(gray)
+    if not p or lines_at(gray, *p) < enough: return None
+    _places[im.size] = p; return p
+
+
+def cells(im):
+    """[(row, column, cell)] of the bag in a picture of the whole screen, [] when the bag is not there."""
+    p = place(im)
+    if not p: return []
+    left, top, size = p; at = lambda r, c: (round(left + c * size), round(top + r * size))
     return [(r, c, im.crop((at(r, c)[0] + 1, at(r, c)[1] + 1, *at(r + 1, c + 1)))) for r in range(HIGH) for c in range(WIDE)]
 
 
@@ -259,13 +307,15 @@ def show(found, strange=(), fresh=True):
     p = prices.load(); rows = sorted(((p['stack'][name][0] * n, name, n, sure) for name, n, sure in found if name in p['stack']), reverse=True)
     if not known()['files']: return say('No pictures yet', ['Ask your coach to get the pictures of the items.'])
     other = sum(n for name, n, _ in found if name not in p['stack']); rest = [f"{'One square' if other == 1 else f'{other} squares'} with something I have no price for"] if other else []
-    if not rows: return say('Nothing with a price', rest or ['No orbs, runes or the like in sight. Is the bag open?'])
+    if not rows: return say('Nothing with a price', rest or ['No orbs, runes or the like in sight. Is the bag open?'] + ([] if core.settings()['you']['input'] == 'gamepad' else ['Keep the pointer off your items, what it shows covers the bag']))
     line = lambda r: f"{r[2]} x {r[1]}: {'' if r[3] else 'at least '}{money(r[0], p['divine'])}"
     new = diary.note_bag(found) if fresh else None
     room = 7 - len(rest); more = rows[room - 1:] if len(rows) > room else []
     old = '' if time.time() - p['at'] < 86400 else ', by old prices'
     chaos = (p['stack'].get('Chaos Orb') or [10])[0]; files = core.read_json(INDEX, {})
-    things = [dict(name=r[1], n=r[2], price=money(r[0], p['divine']), worth=round(r[0], 2), sure=r[3], icon=files.get(r[1]), big=r[0] >= chaos) for r in rows]
+    def way(name):  # which way its price went in a week, only when that is clear
+        week = trends.week_of(name); w = trends.signal(week); return dict(way={'sell': 'sell', 'buy': 'keep'}[w], week=round(100 * (week[-1] / week[0] - 1))) if w else {}
+    things = [dict(way(r[1]), name=r[1], n=r[2], price=money(r[0], p['divine']), worth=round(r[0], 2), sure=r[3], icon=files.get(r[1]), big=r[0] >= chaos) for r in rows]
     say(f"In your bag: {money(sum(r[0] for r in rows), p['divine'])}{old}", [line(r) for r in rows[:len(rows) - len(more)]] + ([f"{len(more)} more kinds, together {money(sum(r[0] for r in more), p['divine'])}"] if more else []) + rest,
         total=money(sum(r[0] for r in rows), p['divine']), old=bool(old), things=things, other=other, strange=list(strange), new=money(new, p['divine']) if new else '')
 

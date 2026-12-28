@@ -183,24 +183,29 @@ button.find:hover,button.find:focus-visible{border-color:var(--gold-hi)}
 .mini em{font-style:normal;font-size:1.25rem;line-height:1.1;color:var(--ash)}.mini em.same{font-size:1rem}
 .find .also{color:var(--gold)}.find .up{color:var(--gem)}.find .down{color:var(--warn)}.find p{text-wrap:balance}
 .find .watch{flex:none;margin-top:auto;padding-top:.45rem;align-self:stretch;border-top:1px solid var(--line);color:var(--warn);font-size:1.25rem;line-height:1.2;text-wrap:balance}
-/* the bag: what is worth picking up gets a large picture, small change a line, and what has no price is shown as it lies there */
-#bag{flex:1;min-height:0;display:flex;flex-direction:column;gap:.75rem;padding-top:.2rem}
-.bar .total{font-family:var(--big);font-size:2.5rem;line-height:1;white-space:nowrap}
-#page:has(#bag) #say.coach{display:none}
-#prizes{flex:1 1 0;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.8rem}
-.prize{min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;padding:.7rem .7rem .8rem;text-align:center;border:1px solid color-mix(in srgb,var(--gold),transparent 62%);border-radius:.25rem;background:radial-gradient(90% 90% at 50% 40%,color-mix(in srgb,var(--gold),transparent 80%),transparent),linear-gradient(#18212f,#0a0e15)}
-.prize .pic{flex:1 1 0;min-height:0;width:100%}.prize img{display:block;width:100%;height:100%;object-fit:contain}
-.prize p{flex:0 0 auto;max-width:100%;min-width:0}.prize b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:1.25rem;line-height:1.14;text-wrap:balance}
-.prize strong{display:block;font-family:var(--big);font-weight:400;font-size:2rem;line-height:1.1;color:var(--gold-hi);white-space:nowrap}
-/* one or two: the picture beside the name, as large as the panel lets it be */
-#prizes:has(>:nth-child(4)) .prize{padding-inline:.4rem}#prizes:has(>:nth-child(4)) strong{font-size:1.8rem}#prizes:has(>:nth-child(4)) b{font-size:1.16rem}
-#prizes.few .prize{flex-direction:row;gap:1.1rem;text-align:left;background:radial-gradient(60% 100% at 25% 50%,color-mix(in srgb,var(--gold),transparent 78%),transparent),linear-gradient(#18212f,#0a0e15)}#prizes.few .pic{flex:0 0 auto;width:8rem;height:min(100%,8rem)}#prizes.few p{flex:0 1 auto}#prizes.few b{font-size:1.55rem}#prizes.few strong{font-size:2.3rem}
+/* the bag, over the whole screen like the rates: what all of it is worth on the left, the best things large beside it, the rest below them.
+   The line at the bottom runs out with the minute it stays */
+#haul{position:fixed;inset:4.65rem 1.5rem 3.35rem;z-index:6;display:none;grid-template-columns:21rem minmax(0,1fr);gap:.75rem;background:var(--pit)}#haul.on{display:grid}
+#haul .sum{display:flex;flex-direction:column;padding:1.5rem 1.7rem 1.3rem}#haul .sum h2{color:var(--gold);font-size:1.9rem}
+#haul .total{font-family:var(--big);font-size:6.4rem;line-height:.95;margin-top:1.6rem;white-space:nowrap}#haul .total small{display:block;font-size:2.5rem;line-height:1.1;margin-top:.3rem}
+#haul .sum>p{font-size:1.45rem;line-height:1.3;color:var(--ash);margin-top:1.1rem;text-wrap:balance}#haul .sum>p b{color:var(--gem)}
+#odd{margin-top:auto;color:var(--ash);font-size:1.3rem;line-height:1.3}#odd div{display:grid;grid-template-columns:repeat(4,3.6rem);gap:.45rem;margin:.55rem 0 .7rem}#odd img{display:block;width:3.6rem;height:3.6rem;border-radius:.2rem;border:1px solid var(--line-hi)}
+#haul .shut{position:absolute;top:.6rem;right:.6rem;z-index:4;width:2.8rem;height:2.8rem;border-radius:50%;color:var(--ash);font-family:var(--big);font-size:2rem;line-height:1}#haul .shut:hover,#haul .shut:focus-visible{color:var(--gold-hi)}
+#haul .time{position:absolute;left:0;right:0;bottom:0;height:.22rem;z-index:3;background:var(--gold);transform-origin:left;animation:drain 60s linear forwards}@keyframes drain{from{transform:none;opacity:.9}to{transform:scaleX(0);opacity:.35}}
+#bag{min-width:0;min-height:0;display:flex;flex-direction:column;gap:.75rem}
+#prizes{flex:1 1 0;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.75rem}
+.prize{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;padding:1.1rem .9rem 1.1rem;text-align:center;border:1px solid color-mix(in srgb,var(--gold),transparent 62%);border-radius:.25rem;background:radial-gradient(90% 70% at 50% 34%,color-mix(in srgb,var(--gold),transparent 78%),transparent),linear-gradient(#18212f,#0a0e15)}
+.prize .pic{flex:1 1 0;min-height:0;width:100%;max-height:13rem}.prize img{display:block;width:100%;height:100%;object-fit:contain}
+.prize p{flex:0 0 auto;max-width:100%;min-width:0;min-height:9rem}.prize b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:1.55rem;line-height:1.14;text-wrap:balance}
+.prize strong{display:block;margin-top:.3rem;font-family:var(--big);font-weight:400;font-size:2.7rem;line-height:1.1;color:var(--gold-hi);white-space:nowrap}
+#prizes:has(>:nth-child(4)) .prize{padding-inline:.5rem}#prizes:has(>:nth-child(4)) strong{font-size:2.3rem}#prizes:has(>:nth-child(4)) b{font-size:1.4rem}
 #prizes.plain .prize{border-color:var(--line-hi);background:linear-gradient(#18212f,#0a0e15)}#prizes.plain strong{color:var(--bone)}
 .times{color:var(--gold);white-space:nowrap}
-#change{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem 1.1rem}
-.coin{min-width:0;height:2.9rem;display:grid;grid-template-columns:2.8rem minmax(0,1fr);gap:0 .65rem;align-items:center}.coin .pic{height:2.8rem}.coin img{width:2.8rem;height:2.8rem;object-fit:contain}
-.coin p{min-width:0;line-height:1.12}.coin b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1.06rem;color:var(--ash)}.coin .pic{position:relative}.coin u{position:absolute;left:-.25rem;top:-.35rem;text-decoration:none;font-size:1.15rem;line-height:1;color:#fff;text-shadow:0 0 .2rem #000,0 0 .2rem #000,0 0 .3rem #000}.coin i{font-style:normal;font-size:1.3rem}
-#odd{flex:none;display:flex;align-items:center;gap:.4rem;height:2.1rem;color:var(--ash);font-size:1.15rem;white-space:nowrap}#odd span:first-child{margin-right:auto}#odd img{width:2.1rem;height:2.1rem;border-radius:.15rem}
+/* which way its price goes, only when that says something: orange falls and wants to be sold, green rises and can wait */
+.way{display:block;font-size:1.25rem;line-height:1.2;color:var(--ash)}.way.sell{color:var(--warn)}.way.keep{color:var(--gem)}
+#change{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem 1.2rem;padding:.9rem 1.2rem}
+.coin{min-width:0;height:3.3rem;display:grid;grid-template-columns:3.2rem minmax(0,1fr);gap:0 .75rem;align-items:center}.coin .pic{position:relative;height:3.1rem}.coin img{width:3.1rem;height:3.1rem;object-fit:contain}
+.coin p{min-width:0;line-height:1.14}.coin b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1.15rem;color:var(--ash)}.coin u{position:absolute;left:-.25rem;top:-.3rem;text-decoration:none;font-size:1.25rem;line-height:1;color:#fff;text-shadow:0 0 .2rem #000,0 0 .2rem #000,0 0 .3rem #000}.coin i{font-style:normal;font-size:1.4rem}.coin .way{display:inline;margin-left:.6rem;font-size:1.15rem}
 /* one step at a time */
 #one{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 2rem;align-items:center;padding:0 .6rem 0 .2rem}#one b{display:block;font-family:var(--big);font-size:2.35rem;line-height:1.14;text-wrap:balance}#one p{font-size:1.45rem;line-height:1.28;color:var(--ash);margin-top:.6rem;text-wrap:pretty}
 #one nav{display:grid;gap:.8rem;justify-items:center}#one nav button{font-size:1.4rem;color:var(--ash)}#one nav .act{font-size:1.7rem;padding:.5rem 2.2rem .6rem;color:var(--gold-hi)}
@@ -231,6 +236,16 @@ button.find:hover,button.find:focus-visible{border-color:var(--gold-hi)}
 #tour section{position:absolute;display:flex;flex-direction:column;justify-content:center;gap:.35rem;padding:.6rem 1.6rem;border-radius:.5rem;background:#0b1018;box-shadow:inset 0 0 0 1px var(--line-hi);line-height:1.25}
 #tour h2{display:flex;align-items:center;gap:.8rem;color:var(--gold);font-size:1.75rem;white-space:normal}#tour h2 i{flex:none;display:grid;place-items:center;width:2rem;height:2rem;border:1px solid var(--gold-lo);border-radius:50%;font:1.15rem/1 var(--big);letter-spacing:0;color:var(--gold-hi)}
 #tour p{font-size:1.32rem;text-wrap:pretty}#tour p b{color:var(--gold)}#tour p .bad{color:var(--warn)}#tour .ring{display:inline-block;width:1.25rem;height:1.25rem;margin:0 .3rem -.2rem 0;border-radius:50%;background:radial-gradient(circle closest-side,#0b1018 62%,#0000 66%),conic-gradient(var(--cold) 100%,#273041 0)}#tour small{color:var(--ash);font-size:1.15rem}#tour .hello{align-items:flex-start;gap:.7rem;padding:1rem 2.2rem;background:radial-gradient(120% 140% at 80% 0,#22304a,#0c121d 70%)}#tour .hello h2{font-size:2.5rem;line-height:1.05}#tour .hello p{font-size:1.45rem}#tour .hello .act{margin-top:.35rem;padding:.45rem 2rem .55rem;font-size:1.45rem}
+/* what one can do here comes first, over the whole page */
+#tour .intro{inset:0;justify-content:space-between;gap:1.4rem;padding:2.6rem 3.4rem 2.2rem;border-radius:0;background:var(--grain),radial-gradient(90% 75% at 64% 12%,#1d2a40 0,#0c121c 52%,var(--pit) 100%);box-shadow:none}
+#tour .top{display:flex;align-items:flex-end;justify-content:space-between;gap:2rem}#tour .top h2{font-size:3.6rem;line-height:1.05}#tour .top p{font-size:1.6rem;color:var(--ash);margin-top:.3rem;text-wrap:balance}
+#tour nav{display:flex;align-items:center;gap:.6rem;font-size:1.35rem;color:var(--ash);white-space:nowrap}#tour nav .act{padding:.45rem 1.3rem .55rem;font-size:1.35rem;color:var(--ash);border-color:var(--line-hi);background:none;box-shadow:none}#tour nav .act.on{color:var(--gold-hi);border-color:var(--gold);background:linear-gradient(#3a2d1a,#1d160d)}
+#tour .tiles{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:1.1rem}
+#tour .tile{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:1.4rem 1.7rem;text-align:center;border:1px solid var(--line-hi);border-radius:.3rem;background:linear-gradient(#161f2d,#0a0e15)}
+#tour .tile h2{font-size:2.15rem;line-height:1.1;justify-content:center}#tour .tile p{font-size:1.5rem;line-height:1.32;color:var(--bone);text-wrap:balance}#tour .tile .act{font-size:1.45rem;padding:.45rem 1.7rem .55rem}
+.keys{display:flex;align-items:center;justify-content:center;gap:.55rem;height:6.4rem}.keys i{font-style:normal;color:var(--ash);font-size:1.5rem}.keys svg{width:5.4rem;height:5.4rem;fill:none;stroke:var(--gold);stroke-width:1.1;stroke-linejoin:round;stroke-linecap:round}
+kbd{min-width:4rem;padding:.75rem 1.1rem .85rem;border:1px solid var(--gold-lo);border-bottom-width:.32rem;border-radius:.5rem;font-family:var(--big);font-size:2rem;line-height:1;color:var(--gold-hi);background:linear-gradient(#2a3447,#141b28)}
+#tour .foot{display:flex;align-items:center;justify-content:space-between;gap:2rem}#tour .foot p{font-size:1.5rem;color:var(--ash)}#tour .foot p b{margin-left:.7rem;white-space:nowrap}#tour .foot .act{padding:.55rem 2rem .65rem;font-size:1.55rem}
 #lost{position:fixed;inset:0;display:none;place-items:center;background:rgba(6,8,12,.92);font-size:1.7rem;text-align:center;z-index:9}
 #lost.on{display:grid}
 /* a phone held upright: one column that scrolls */
@@ -240,7 +255,9 @@ button.find:hover,button.find:focus-visible{border-color:var(--gold-hi)}
   #page>#plan,#page.big>#plan,#page.shop>#plan{height:auto;flex:none;grid-template-columns:minmax(0,1fr)}#next{grid-area:auto;padding:1rem}#left,#left.board{grid-area:auto;padding:0;height:62vw}#left.board{height:auto}#left.board::before{display:none}#lines{font-size:1.4rem}#steps,#orbs{container-type:normal}
   .rates{padding-top:1.1rem}#view{mask:none}#page>#work,#page.big>#work{height:auto;flex:none;grid-template-columns:minmax(0,1fr)}#todo,#todo.wide{grid-template-columns:minmax(0,1fr);gap:1rem}#todo .art{inset:.42rem}
   #finds{flex:none;grid-template-columns:minmax(0,1fr)}.find{overflow:visible}
-  #bag,#prizes{flex:none}#prizes{grid-auto-flow:row;grid-template-columns:minmax(0,1fr)}#prizes .prize,#prizes.few .prize{flex-direction:row;justify-content:flex-start;gap:1rem;text-align:left}#prizes .pic,#prizes.few .pic{flex:none;width:5rem;height:5rem}#prizes .prize p{flex:0 1 auto}#prizes .prize strong{font-size:2.1rem}#prizes .prize b{font-size:1.3rem}#change{grid-template-columns:minmax(0,1fr)}#odd{flex-wrap:wrap;height:auto}
+  #haul{inset:0;overflow:auto;grid-template-columns:minmax(0,1fr);align-content:start;padding:.7rem}#haul .total{font-size:4.6rem;margin-top:.8rem}#haul .total small{display:inline;font-size:2.2rem;margin-left:.6rem}#haul .shut{position:fixed;min-width:44px;min-height:44px}#haul .time{position:fixed}#odd{margin-top:1rem}
+  #prizes{flex:none;grid-auto-flow:row;grid-template-columns:minmax(0,1fr)}#prizes .prize{flex-direction:row;justify-content:flex-start;gap:1rem;text-align:left}#prizes .pic{flex:none;width:5.4rem;height:5.4rem}#prizes .prize p{flex:0 1 auto;min-height:0}#prizes .prize strong{font-size:2.1rem}#prizes .prize b{font-size:1.35rem}#change{grid-template-columns:minmax(0,1fr)}
+  #tour .intro{position:relative;min-height:100vh;justify-content:flex-start;padding:1.4rem 1.2rem}#tour .top,#tour .foot{flex-direction:column;align-items:flex-start;gap:1rem}#tour .top h2{font-size:2.6rem}#tour .top p,#tour .foot p{font-size:1.4rem}#tour .foot p b{margin:0 .7rem 0 0}#tour nav{flex-wrap:wrap}#tour .tiles{flex:none;grid-auto-flow:row;grid-auto-columns:auto}
   .act,#help,#zoom,.bar button,#one nav button,#orbs h2 button,#state button{min-width:44px;min-height:44px}.act,.bar button,#one nav button{padding-inline:1rem}#help{border-color:transparent;font-size:1.7rem}.then{row-gap:.7rem}#one{grid-template-columns:minmax(0,1fr)}#say{grid-template-columns:minmax(0,1fr)}#say.dead{order:-1}header{order:-2}#say.dead nav{display:grid;grid-template-columns:1fr 1fr}#say p,#say p:has(~nav),#say.dead p{white-space:normal}
   #news{min-width:0;width:94vw}#tour section{padding:.8rem 1.2rem}#tour .hello{padding:1rem 1.4rem}#tour .hello h2{font-size:2rem}}
 @media (prefers-reduced-motion:reduce){*,::before,::after{transition:none!important}}
@@ -258,6 +275,7 @@ button.find:hover,button.find:focus-visible{border-color:var(--gold-hi)}
   <div id="xp"></div>
 </div>
 <div id="hourly" role="status" aria-label="Exchange"></div>
+<div id="haul" role="status" aria-label="In your bag"></div>
 <div class="panel framed" id="news" role="status"></div>
 <div id="tour" role="dialog" aria-modal="true" aria-label="What is what on this page"></div>
 <div id="lost"><p>This page has gone to sleep.<br>Say hi to your coach, or double click <b class="leaf">page</b> in the folder of Wraeclastr.</p></div>
@@ -372,18 +390,27 @@ const short=x=>x.replace(/^(\d+%) bigger (.*?)hits? survived$/,(_,n,k)=>`survive
 const gets=r=>(r.gains||[r.gain]).map(short).reduce((a,x)=>a&&(a+x).length>32?a:a?a+', '+x:x,'');
 function weakest(){const p=S.pool;if(!p)return null;return[['physical',p.physical],['chaos',p.chaos],['fire',p.fire],['cold',p.cold],['lightning',p.lightning]].reduce((a,b)=>b[1]<a[1]?b:a)}
 
+/* the bag. What is worth a Chaos Orb or more is large, four of those at most, then nine small ones, then a line for what is left */
+const isBag=()=>S.board?.kind==='bag';
+function haul(b){
+  const e=$('haul');e.classList.toggle('on',!!b);if(!b)return;
+  const pic=(t,badge)=>`<span class="pic">${/^[0-9a-f]+\.webp$/.test(t.icon||'')?`<img src="bag/${t.icon}" alt="" onerror="this.remove()">`:''}${badge&&t.n>1?`<u>${num(t.n)}</u>`:''}</span>`,name=t=>`<b>${t.n>1?`<span class="times">${num(t.n)} x</span> `:''}${esc(t.name)}</b>`,price=t=>esc(t.sure?t.price:t.price.replace(' ','+ ')); /* 12+ Exalted: at least that */
+  const way=(t,long)=>!t.way?'':`<span class="way ${t.way}">${t.way==='sell'?'&#9662;':'&#9652;'} ${Math.abs(t.week)}%${long?t.way==='sell'?', sell it':', keep it':''}</span>`;
+  const rich=b.things.filter(t=>t.big),top=(rich.length?rich:b.things).slice(0,rich.length?4:3),rest=b.things.slice(top.length),few=rest.slice(0,PHONE?6:9),more=rest.slice(few.length),sum=more.reduce((a,t)=>a+t.worth,0),odd=(b.strange||[]).filter(u=>/^data:image\/webp;base64,[\w+\/=]+$/.test(u)).slice(0,8);
+  const [n,...unit]=b.total.split(' ');
+  const html=`<section class="panel framed sum"><h2>In your bag</h2><b class="total leaf">${esc(n)}<small>${esc(unit.join(' '))}</small></b>${b.new?`<p><b>${esc(b.new)}</b> of it since the last look</p>`:''}${b.old?'<p>By old prices</p>':''}${more.length?`<p>With ${more.length} more kind${more.length>1?'s':''} for ${sum<10?sum.toFixed(1):num(Math.round(sum))} Exalted</p>`:''}
+    ${b.other?`<div id="odd">${b.other} without a price${odd.length?`<div>${odd.map(u=>`<img src="${u}" alt="">`).join('')}</div>`:'. '}${S.keys?.copy?'Copy one, and I look at it.':'Show them to your coach.'}</div>`:''}</section>
+    <div id="bag"><div id="prizes" class="${rich.length?'':'plain'}">${top.map(t=>`<div class="prize">${pic(t)}<p>${name(t)}<strong>${price(t)}</strong>${way(t,true)}</p></div>`).join('')}</div>
+    ${few.length?`<div id="change" class="panel">${few.map(t=>`<div class="coin">${pic(t,true)}<p><b>${esc(t.name)}</b><i>${price(t)}</i>${way(t)}</p></div>`).join('')}</div>`:''}</div>
+    <button class="shut" data-post="/close" aria-label="Close" title="Close">&times;</button><i class="time"></i>`;
+  if(e._html!==html||e._id!==b.id){e._html=html;e._id=b.id;e.innerHTML=html;e.querySelector('.time').style.animationDelay=Math.min(0,(b.at||Date.now()/1000)-Date.now()/1000)+'s'}
+}
+
 function board(){
-  const b=S.board;$('left').className=b?'board':'';if(!b)return;
+  const b=S.board;$('left').className=b&&!isBag()?'board':'';if(!isBag())haul(null);if(!b)return;
   const bar=(title,note)=>`<div class="bar"><h2>${esc(title)}</h2><p>${esc(note)}</p><button data-post="/close">Close</button></div>`;
   if(b.kind==='focus'){panel('board',bar(b.title,'')+`<div id="steps"><ol id="lines" style="--n:${b.lines.reduce((n,l)=>n+Math.ceil(l.length/62),0)}">${b.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ol></div>`);return}
-  if(b.kind==='bag'){
-    const pic=(t,badge)=>`<span class="pic">${/^[0-9a-f]+\.webp$/.test(t.icon||'')?`<img src="bag/${t.icon}" alt="" onerror="this.remove()">`:''}${badge&&t.n>1?`<u>${num(t.n)}</u>`:''}</span>`,name=t=>`<b>${t.n>1?`<span class="times">${num(t.n)} x</span> `:''}${esc(t.name)}</b>`,price=t=>esc(t.sure?t.price:t.price.replace(' ','+ ')); /* 12+ Exalted: at least that */
-    const rich=b.things.filter(t=>t.big),top=(rich.length?rich:b.things).slice(0,rich.length?4:3),rest=b.things.slice(top.length),few=rest.slice(0,3),more=rest.slice(3),sum=more.reduce((a,t)=>a+t.worth,0),odd=b.strange.filter(u=>/^data:image\/webp;base64,[\w+\/=]+$/.test(u)).slice(0,6);
-    const foot=[more.length?`${more.length} more kind${more.length>1?'s':''}, ${more.length>1?'together ':''}${sum<10?sum.toFixed(1):num(Math.round(sum))} Exalted`:'',b.other?`${b.other} without a price`:''];
-    panel('board',`<div class="bar"><h2>In your bag</h2><b class="total leaf">${esc(b.total)}</b><p>${b.new?`${esc(b.new)} of it since the last look${b.old?', by old prices':''}`:b.old?'by old prices':''}</p><button data-post="/close">Close</button></div><div id="bag">
-      <div id="prizes" class="${rich.length?'':'plain'}${top.length<3?' few':''}">${top.map(t=>`<div class="prize">${pic(t)}<p>${name(t)}<strong>${price(t)}</strong></p></div>`).join('')}</div>
-      ${few.length?`<div id="change">${few.map(t=>`<div class="coin">${pic(t,true)}<p><b>${esc(t.name)}</b><i>${price(t)}</i></p></div>`).join('')}</div>`:''}
-      ${foot.some(Boolean)?`<div id="odd"><span>${foot[0]}</span>${foot[1]?`<span>${foot[1]}</span>${odd.map(u=>`<img src="${u}" alt="">`).join('')}`:''}</div>`:''}</div>`);return}
+  if(b.kind==='bag')return haul(b); /* over the whole screen, the tree stays where it is */
   if(b.kind==='step'){panel('board',bar(b.title,`Step ${b.n} of ${b.of}`)+`<div id="one"><div><b>${esc(b.do)}</b>${b.how?`<p>${esc(b.how)}</p>`:''}</div><nav><button class="act" data-post="/step/${b.n}">Done</button>${b.n>1?`<button data-post="/step/${b.n-2}">Back</button>`:''}</nav></div>`);return}
   const cap=x=>x[0].toUpperCase()+x.slice(1);
   const open=b.cards.map((k,n)=>({...k,n:n+1})).filter(k=>k.state==='open'),sold=b.cards.filter(k=>k.state==='sold').length,duo=b.pair; /* two pieces for one price: what counts is what both do together */
@@ -500,7 +527,7 @@ let mode='',big=false,look=0,seenStep=false;
 const fresh_level=()=>Date.now()/1000-(S.session?.leveled||0)<180&&S.routes.length>0; /* the point waits, and the server that would say so runs minutes behind */
 function draw_if(){const on=step>0||Date.now()<look||fresh_level();if(on!==seenStep){seenStep=on;draw()}}
 function draw(){
-  const want=S.board?.kind==='market'?'shop':S.board||step>0||Date.now()<look||fresh_level()||S.jobs.some(j=>j.key==='points')?'big':'calm';
+  const want=S.board?.kind==='market'?'shop':S.board&&!isBag()||step>0||Date.now()<look||fresh_level()||S.jobs.some(j=>j.key==='points')?'big':'calm';
   if(want!==mode){mode=want;big=mode!=='calm';$('page').className=mode==='calm'?'':mode;drawn=''}
   paint();
 }
@@ -563,20 +590,32 @@ function todo(){
 
 /* The first look. Each text stands on what it is about, so nobody has to look for it. It goes with a click, or by itself after some minutes:
    on a TV there may be no mouse. */
-let asked=false,since=0;
-const wantsTour=()=>S&&mode!=='shop'&&(asked||S.tour);
+let asked=false,since=0,leaf=0; /* leaf 0: what one can do. leaf 1: what is where */
+const wantsTour=()=>S&&mode!=='shop'&&!isBag()&&(asked||S.tour);
+const KEYS=s=>s.map(k=>`<kbd>${esc(k)}</kbd>`).join('<i>+</i>');
+/* what one can do here, before what is where. What is off can be switched on right here, on this PC */
+function intro(pad){
+  const k=S.keys||{},tile=(keys,title,text,off)=>`<div class="tile"><span class="keys">${keys}</span><h2>${title}</h2><p>${text}</p>${off?`<button class="act" data-post="/on/${off[0]}">${off[1]}</button>`:''}</div>`,can=!PHONE&&k.can;
+  return`<section class="intro"><div class="top"><div><h2>Hello, ${esc(S.character.name)}</h2><p>This page follows your game by itself. Just play, and glance over.</p></div>
+    <nav><span>You play with</span>${[['gamepad','Gamepad'],['keyboard','Mouse and keyboard']].map(([v,t])=>`<button class="act${S.input===v?' on':''}" aria-pressed="${S.input===v}" data-post="/input/${v}">${t}</button>`).join('')}</nav></div>
+    <div class="tiles">${k.can===false?'':tile(KEYS([k.bag||'Home']),'What is in my bag?',`Open your inventory${pad?'':', keep the pointer off your items'} and press <b>${esc(k.bag||'Home')}</b>${pad?' on the keyboard':''}. The page counts it all up, the best first.`,!k.bag&&can&&['bag','Switch it on'])
+      +tile(KEYS(['Ctrl','Alt','C']),'Wear it or sell it?',`${pad?'Select':'Point at'} an item in the game and press all three. The page says whether it is better than yours, and what it sells for.`,!k.copy&&can&&['copy','Switch it on'])}
+      ${tile('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500a5.800 5.800 0 0 0-5.800 5.800c0 5-2.200 6.500-2.200 8h16c0-1.500-2.200-3-2.200-8A5.800 5.800 0 0 0 12 3.500ZM12 3.500V2M9.800 20a2.300 2.300 0 0 0 4.400 0"/></svg>','The bell rings',`Look over: something good turned up, or something needs fixing. After a death, say here what it was, and your coach learns from it.`)}</div>
+    <div class="foot"><p>For the rest, ask your coach: <b>What now?</b> <b>Should I wear this?</b></p><button class="act" data-leaf>Next: what is where</button></div></section>`;
+}
 function tour(){
-  const e=$('tour'),on=wantsTour();if(!on&&e.contains(document.activeElement))setTimeout(()=>$('help').focus({preventScroll:true}));$('page').inert=on;e.classList.toggle('on',on);if(!on){since=0;return}
+  const e=$('tour'),on=wantsTour();if(!on&&e.contains(document.activeElement))setTimeout(()=>$('help').focus({preventScroll:true}));$('page').inert=on;e.classList.toggle('on',on);if(!on){since=0;leaf=0;return}
   const pad=!PHONE&&S.input==='gamepad',how=PHONE?'Tap':'Click';
-  since||=Date.now();const c=S.character,at=(id,cls,html)=>{const r=$(id).getBoundingClientRect();
+  since||=Date.now();if(pad&&Date.now()-since>120000)leaf=1; /* on a TV nobody may be there to click */
+  const at=(id,cls,html)=>{const r=$(id).getBoundingClientRect();
     return`<section class="${cls}" style="left:${r.left}px;top:${r.top+scrollY}px;width:${r.width}px;height:${r.height}px">${html}</section>`};
-  const html=at('next','','<h2><i>1</i>Your next points</h2><p>The passives worth taking next, what they bring, and the way there.</p>')
-    +at('left',$('left').offsetWidth>$('next').offsetWidth*1.5?'hello half':'hello',`<h2>Hello, ${esc(c.name)}</h2><p>This page follows your game by itself. Just play, and glance at it. For everything else say hi to your coach: <b>what now?</b> or <b>should I wear this?</b></p><button class="act" data-tour>Got it</button>${pad?'<small>Or just play on: this goes away by itself.</small>':''}`)
+  const html=!leaf?intro(pad):at('next','','<h2><i>1</i>Your next points</h2><p>The passives worth taking next, what they bring, and the way there.</p>')
+    +at('left',$('left').offsetWidth>$('next').offsetWidth*1.5?'hello half':'hello',`<h2>The way there</h2><p>The passive tree, close to your next point. Finds from the market and cards from your coach come up here too. The <b>?</b> at the top brings all this back.</p><button class="act" data-tour>Got it</button>${pad?'<small>Or just play on: this goes away by itself.</small>':''}`)
     +at('todo','','<h2><i>2</i>What to do</h2><p>The best thing first. <span class="bad">Orange</span> is broken and comes before the rest.'+(pad?'':` ${how} a line to put it away for a while.`)+'</p>')
     +at('orbs','','<h2><i>3</i>Can you take it?</h2><p>The hit you are weakest to, then your resistances. A <span class="ring"></span>full ring is enough'+(S.act<7?' for this act':'')+'.</p>');
-  if(e._html!==html||!e.contains(document.activeElement)){e._html=html;e.innerHTML=html;
+  if(e._html!==html||!e.contains(document.activeElement)){const was=document.activeElement?.dataset?.post;e._html=html;e.innerHTML=html;
     const h=e.querySelector('.half'),n=$('next').getBoundingClientRect();if(h&&n.width){const r=$('left').getBoundingClientRect();if(r.left<n.right){h.style.left=n.right+'px';h.style.width=r.right-n.right+'px'}}
-    e.querySelector('[data-tour]').focus({preventScroll:true})}
+    (was&&e.querySelector(`[data-post="${was}"]`)||e.querySelector('[data-leaf],[data-tour]')).focus({preventScroll:true})}
 }
 function leave(){if(!wantsTour())return;asked=false;if(S.tour){S.tour=false;send('/seen')}tour()}
 
@@ -614,12 +653,13 @@ async function ask(){
 }
 const send=async url=>{try{const r=await fetch(url.replace(/^\//,''),{method:'POST',headers:{'X-Display':'1'}});if(r.ok){take(await r.text(),true);return true}}catch{}return false};
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){if($('hourly').classList.contains('on'))showRates(false);else leave()}
+  if(e.key==='Escape'){if($('hourly').classList.contains('on'))showRates(false);else if(isBag())send('/close');else leave()}
   else if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button]')){e.preventDefault();e.target.click()}
 });
 document.addEventListener('click',e=>{
   const one=e.target.closest('[data-pair]');if(one&&!e.target.closest('[data-shut]'))return showRates(true,+one.dataset.pair);
   if(e.target.closest('#hourly,[data-rates]'))return showRates(!$('hourly').classList.contains('on'));
+  if(e.target.closest('[data-leaf]')){leaf=1;return tour()}
   if(e.target.closest('[data-tour]'))return leave();
   if(e.target.closest('#help')){asked=!wantsTour();if(!asked)leave();return tour()}
   const b=e.target.closest('[data-act],[data-post]');

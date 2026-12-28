@@ -112,6 +112,13 @@ def test_the_first_look_is_over_after_a_click(page):
     assert json.loads(ask(page, '/seen', 'POST')[1])['tour'] is False and json.loads(ask(page, '/state.json')[1])['tour'] is False
 
 
+def test_the_introduction_asks_what_one_plays_with_and_switches_things_on(page):
+    state = lambda: json.loads(ask(page, '/state.json')[1]); before = state(); press = lambda what, **more: ask(page, what, 'POST', **more)[0]
+    assert before['keys']['copy'] is False and press('/input/keyboard') == 200 and state()['input'] == 'keyboard' and press('/input/gamepad') == 200 and state()['input'] == 'gamepad'
+    assert press('/on/copy') == 200 and state()['keys']['copy'] is True and press('/on/everything') == 404 and press('/input/wheel') == 404
+    assert press(f'/{SECRET}/on/bag', host=f'192.168.1.20:{page}') == 404 and state()['keys']['bag'] == before['keys']['bag'], 'keys of this PC are switched on at this PC'
+
+
 def test_the_page_follows_to_another_character(running):
     """Last in this file: afterwards another program answers on the same port."""
     r = subprocess.run([sys.executable, os.path.join(ROOT, 'coach.py'), 'play', 'testa'], env=running.env, capture_output=True, text=True, encoding='utf-8', timeout=120)
