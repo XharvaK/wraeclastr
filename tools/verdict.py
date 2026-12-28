@@ -12,7 +12,7 @@ import argparse, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE]
-import appraise, card, core, engine, gear, hunt, imports, now, prices, spend  # noqa: E402
+import appraise, card, core, engine, gear, hunt, imports, now, prices, spend, trends  # noqa: E402
 
 STAYS = 180  # seconds on the page
 
@@ -56,20 +56,40 @@ def summed(x, w, price):
     if price is None: lines.append('Asking the market for the price')
     elif keep: lines.append(f'It would sell for {ask[1]}' if ask else 'The market has no price for it')
     elif p.startswith('NOT WORTH'): lines.append('A vendor or a Salvage Bench')
+    elif not ask and not p.startswith('IDENTIFY'): lines.append(p.partition('. ')[2] or p.partition(', ')[2] or 'Nobody sells anything like it')
+    elif ask and price[2:]: lines.append(re.sub(r'^FACTS: ', '', price[2]).partition('. ')[0])
     if price: lines += [re.sub(r'^\w+: ', '', l) for l in price[2:] if l.startswith('CATCH')]
     return title, [l[0].upper() + l[1:].rstrip('.') for l in lines if l][:5]
 
 
+def orb(x):
+    """(the title, the lines) for what stacks and has a price: what all of it is worth, each, and which way it goes. None for anything else."""
+    p = prices.load(); one = p['stack'].get(x['name'])
+    if not one or x['rarity'] in ('Rare', 'Magic', 'Unique'): return None
+    chaos = (p['stack'].get('Chaos Orb') or [0])[0]; num = lambda v: f'{v:,.1f}'.replace('.0', '') if v < 100 else f'{v:,.0f}'
+    def said(ex):  # never in itself: a Divine is so many Exalted, an Exalted so much of a Chaos
+        if p['divine'] and ex >= p['divine'] and x['name'] != 'Divine Orb': return num(ex / p['divine']) + ' Divine'
+        return num(ex / chaos) + ' Chaos' if x['name'] == 'Exalted Orb' and chaos and ex >= chaos else num(ex) + ' Exalted' if ex >= .1 else 'less than 0.1 Exalted'
+    n, ex, vol = x['stack'], one[0], one[1]; week = [v for v in trends.week_of(x['name'])]; lines = [f'{said(ex)} each'] if n > 1 and x['name'] != 'Exalted Orb' else []
+    if all(week) and x['name'] != 'Divine Orb':
+        change = round(100 * (week[-1] / week[0] - 1)); way = trends.signal(week)
+        lines.append((f"{'Up' if change > 0 else 'Down'} {abs(change)}% against the Divine in a week" if change else 'The same against the Divine as a week ago') + {'sell': ', so sell it now', 'buy': ', so keep it for now'}.get(way, ''))
+    if vol < 20: lines.append('Hardly anybody buys it, so it may take a while')
+    return f"{f'{n} x ' if n > 1 else ''}{x['name']}: {said(n * ex)}", lines or ['On the currency exchange']
+
+
 def show(title, lines, first=None):
     """On the page. first: the id of the card this one brings up to date, so that a card the player closed stays closed."""
-    i = first or f'item:{time.time():.2f}'; core.write_json(now.COPIED, dict(id=i, at=time.time(), title=title, lines=lines or ['One moment'])); return i
+    i = first or f'item:{time.time():.2f}'; core.write_json(now.COPIED, dict(id=i, at=time.time(), title=title, lines=lines or [title])); return i
 
 
 def look(text, put=show):
     """A copied item, onto the page: first whether to wear it, then with the price."""
     found = appraise.read(text)
     if not found: return
-    x = found[0]; w = None; i = put(f"{x['name']}: one moment", ['Is it better than yours?'])
+    x = found[0]; w = None
+    if known := orb(x): put(*known); return
+    i = put(f"{x['name']}: one moment", ['Is it better than yours?' if slot_of(x) else 'Looking for its price'])
     try: w = wear(card.Hero(), x)
     except (card.Unknown, engine.Trouble): pass  # the price is still worth something
     put(*summed(x, w, None), i)

@@ -68,12 +68,23 @@ W = lambda v, **m: dict(dict(verdict=v, facts='Against Old Hold: +9% damage. Mor
 
 
 def test_the_verdict_says_one_thing():
-    said = lambda v, *price: verdict.summed(X, W(v), ['t', *price])
+    said = lambda v, *price: verdict.summed(X, W(v), ['t', *price] + ['FACTS: 3 for sale. The cheapest: 9 Chaos'] * ('OR MORE' in price[0]))
     assert said('WEAR IT.', 'VERDICT: ASK 2 Divine') == ('Gale Hold: wear it', ['Flicker Strike 100 to 109 damage a second', 'It would sell for 2 Divine'])
-    assert said('SELL IT: Old Hold is better for this character.', 'VERDICT: ASK 10 Chaos OR MORE, and go down when nobody comes') == ('Gale Hold: sell it, 10 Chaos or more', ['Yours is better'])
+    assert said('SELL IT: Old Hold is better for this character.', 'VERDICT: ASK 10 Chaos OR MORE, and go down when nobody comes') == ('Gale Hold: sell it, 10 Chaos or more', ['Yours is better', '3 for sale'])
     assert said('SELL IT: Old Hold is better.', 'VERDICT: NOT WORTH A LISTING, the likes of it start at 3 Exalted. A vendor or a Salvage Bench')[0] == 'Gale Hold: junk'
     assert said('STASH IT: better than what is worn, but not yet: 8 Dexterity short.', 'VERDICT: ASK 1 Chaos')[1][0] == 'Better than what is worn, but not yet: 8 Dexterity short'
     assert verdict.summed(X, W('SELL IT: x'), None)[0] == 'Gale Hold: one moment' and verdict.summed(X, None, ['t', 'VERDICT: ASK 5 Chaos'])[0] == 'Gale Hold: sell it, 5 Chaos'
+
+
+def test_orbs_are_never_priced_in_themselves(book, monkeypatch):
+    """The first item anybody copied were two Chaos Orbs. "Sell it, 2 Chaos for 2", said the page, and then "One moment" for minutes (Dec 28, 2026)."""
+    monkeypatch.setattr(verdict.prices, 'load', lambda: dict(at=time.time(), divine=300, stack={'Chaos Orb': [15, 900, ''], 'Exalted Orb': [1, 900, ''], 'Divine Orb': [300, 900, ''], 'Odd Rune': [4, 2, '']}))
+    week = dict(n=[1, 1, 1, 1, 1, 1, 1.1]); monkeypatch.setattr(verdict.trends, 'week_of', lambda name: week['n']); monkeypatch.setattr(verdict.trends, 'signal', lambda w: 'buy')
+    said = lambda name, n: verdict.orb(dict(name=name, stack=n, rarity='Currency'))
+    assert said('Chaos Orb', 2) == ('2 x Chaos Orb: 30 Exalted', ['15 Exalted each', 'Up 10% against the Divine in a week, so keep it for now']) and said('Chaos Orb', 40)[0].endswith(': 2 Divine')
+    assert said('Exalted Orb', 60)[0] == '60 x Exalted Orb: 4 Chaos' and said('Divine Orb', 1) == ('Divine Orb: 300 Exalted', ['On the currency exchange'])
+    week['n'] = [None] * 7; assert said('Odd Rune', 1) == ('Odd Rune: 4 Exalted', ['Hardly anybody buys it, so it may take a while']) and said('Waystone', 1) is None
+    seen = []; verdict.look('Item Class: Stackable Currency\nRarity: Currency\nChaos Orb\n--------\nStack Size: 2/20\n', lambda *a: seen.append(a)); assert len(seen) == 1 and seen[0][0] == '2 x Chaos Orb: 30 Exalted'
 
 
 def test_a_copied_item_is_on_the_page_for_three_minutes(book, monkeypatch):
