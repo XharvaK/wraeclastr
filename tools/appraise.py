@@ -21,6 +21,7 @@ GOOD = 4          # a line of that tier or better counts as one buyers look at
 LEAST = {'life': 50, 'mana': 80, 'elemental': 25, 'chaos': 13, 'movement': 20, 'strength': 20, 'dexterity': 20, 'intelligence': 20, 'spirit': 15}
 DULL = re.compile(r'per enemy killed|Light Radius|Stun Threshold|Attribute Requirements|Life Regeneration|Thorns|Stun Buildup|Freeze Buildup|Ignite|Shock|Bleed|Poison|Recharge Rate of|Charges', re.I)
 HEAD = ('Armour', 'Evasion Rating', 'Energy Shield', 'Runic Ward', 'Block chance', 'Spirit', 'Physical Damage', 'Fire Damage', 'Cold Damage', 'Lightning Damage', 'Chaos Damage', 'Elemental Damage', 'Critical Hit Chance', 'Attacks per Second', 'Quality')
+CRIT = re.compile(r'^\+?[\d.]+% (?:increased|to) Critical Hit Chance$')  # the line of the weapon itself
 RANGE = re.compile(r'(-?[\d.]+)\((-?[\d.]+)-(-?[\d.]+)\)')
 
 
@@ -73,6 +74,8 @@ def points(x, category):
     if weapon:
         head['dps'] = round(v['dps'] * SHARE)
         if v['physical dps'] >= .7 * v['dps']: head['pdps'] = round(v['physical dps'] * SHARE)
+        crit = next((float(p['values'][0][0].rstrip('%')) for p in it['properties'] if p['name'] == 'Critical Hit Chance'), 0)  # no damage number has it in it, and it makes the price of a weapon many times over
+        if crit and any(CRIT.search(l['text']) and (not l['tier'] or l['tier'] <= GOOD) for l in x['lines'] if l['where'] == 'explicit'): head['crit'] = round(crit * SHARE, 1)
     own = [l for l in x['lines'] if worth.OWN.match(tables.pattern(l['text']))]
     for word in ('armour', 'evasion', 'energy shield', 'runic ward') if any(not l['tier'] or l['tier'] <= GOOD for l in own) else ():  # with nothing on it that raises them they are only those of the base
         n = market.has(it, word, category) if market.printed_on(word, category) else 0

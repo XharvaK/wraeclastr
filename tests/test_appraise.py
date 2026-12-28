@@ -67,6 +67,34 @@ def test_only_what_buyers_look_for_is_asked():
     assert [w for w, _, _ in lines] == ['30 Elemental Resistance', 'Adds 14 to 23 Physical Damage to Attacks', '+2 to Level of all Melee Skills']
 
 
+SWORD = '''Item Class: Two Hand Swords
+Rarity: Rare
+Test Saw
+Greatsword
+--------
+Quality: +20% (augmented)
+Physical Damage: 360-834 (augmented)
+Critical Hit Chance: 11.40% (augmented)
+Attacks per Second: 1.00
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Vicious" (Tier: 5) — Damage, Physical, Attack }
+105(85-109)% increased Physical Damage
+{ Suffix Modifier "of Ruin" (Tier: 2) — Attack, Critical }
+52(47-56)% increased Critical Hit Chance
+{ Crafted Suffix Modifier "of the Essence" (Tier: 1) — Attack }
++3 to Level of all Attack Skills
+'''
+
+
+def test_a_weapon_that_crits_is_held_against_those_that_crit():
+    """Without it one that sells for 5 Divine was held against 4000 that never crit, and called 10 Chaos."""
+    head, lines = appraise.points(appraise.read(SWORD)[0], 'weapon.twosword'); assert head == {'dps': 537, 'pdps': 537, 'crit': 10.3} and [w for w, _, _ in lines] == ['+3 to Level of all Attack Skills']
+    plain = SWORD.replace('11.40% (augmented)', '7.50%').replace('{ Suffix Modifier "of Ruin" (Tier: 2) — Attack, Critical }\n52(47-56)% increased Critical Hit Chance\n', '')
+    assert 'crit' not in appraise.points(appraise.read(plain)[0], 'weapon.twosword')[0], 'what every base has is nothing special'
+
+
 def test_many_that_ask_little_make_it_worthless(asked):
     asked['answers'] = [(900, [(1, 0), (1, 0), (2, 5)])]; assert 'NOT WORTH A LISTING' in appraise.judge(appraise.read(GLOVES)[0])[1] and len(asked['all']) == 1
 
