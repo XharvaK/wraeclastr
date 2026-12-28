@@ -101,11 +101,18 @@ run("OnFrame") well()
 
 -- Damage in a second: the player's, and the minions' when the skill has some. For some skills Path of Building counts one average hit instead,
 -- without the time it takes and without the damage over time. Then nothing that makes them faster would seem to help.
+-- Culling Strike is worth what it takes off the enemies somebody has to fight for. Path of Building takes 35% off a normal one, and that made +40%
+-- damage out of an anoint for 5 Divine Orbs (Dec 28, 2026). A normal enemy is dead after a hit or two anyway, a rare one is culled at 10%.
+local function cull(o)
+	local as = math.max(o.CullMultiplier or 1, 1)
+	if as == 1 or build.calcsTab.mainEnv.enemyDB:Flag(nil, "Condition:RareOrUnique") then return as end
+	return 1 / (1 - (1 - 1 / as) * data.gameConstants.CullingStrikeRareThreshold / data.gameConstants.CullingStrikeNormalThreshold)
+end
 local function second(o, skill)
-	if not (skill and skill.skillData and skill.skillData.showAverage) then return o.CombinedDPS or 0 end
+	if not (skill and skill.skillData and skill.skillData.showAverage) then return (o.CombinedDPS or 0) / math.max(o.CullMultiplier or 1, 1) * cull(o) end
 	local speed = o.HitSpeed or o.Speed or 0
 	if speed <= 0 or speed == math.huge then return o.CombinedAvg or o.CombinedDPS or 0 end
-	return ((o.TotalDPS or 0) + (o.ImpaleDPS or 0) * speed + (o.TotalDotDPS or 0)) * math.max(o.CullMultiplier or 1, 1) * (o.ReservationDpsMultiplier or 1)
+	return ((o.TotalDPS or 0) + (o.ImpaleDPS or 0) * speed + (o.TotalDotDPS or 0)) * cull(o) * (o.ReservationDpsMultiplier or 1)
 end
 -- Path of Building works out what an Ancestral Boost adds, and then leaves it out of the damage of a weapon: the factor stands in the output of
 -- the character, the damage is made with the one of the hand, and that one stays 1. The day it is put right there, both are the same.

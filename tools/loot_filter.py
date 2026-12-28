@@ -3,6 +3,9 @@
 
   coach.py filter           writes it into the game's folder and says what is in it
   coach.py filter --dry     only says what would be in it
+  coach.py filter --set own_gear no      what the player said, without opening a file. Also: strictness 0 to 6 or auto, only_mine yes or no,
+                                         least "1 chaos", least_gear "5 chaos", hide "Belts", show "Sapphire Ring", name "...", asked no (wants none)
+  coach.py filter --unset hide "Belts"   takes that back
   coach.py filter --get     downloads NeverSink's filter again (7 files, about 2 MB, from github.com/NeverSinkDev/NeverSink-Filter-for-PoE2)
 
 NeverSink's part follows the game: soft in the acts, stricter in maps ("strictness" under [filter] in build.toml overrules that).
@@ -557,10 +560,56 @@ def install():
     return path, made
 
 
+def talked():
+    """Has anybody spoken with the player about the filter? Who set something in the profile has."""
+    f = core.profile()['filter']; return bool(f['asked']) or any(f[k] != v[0] for k, v in core.PROFILE_SHAPE['filter'].items() if k != 'name')
+
+
+def question():
+    """What the coach has to ask the player about the filter, None when there is nothing to ask. Setup only asks whether there should be one."""
+    try: path = target()
+    except SystemExit: return None
+    if core.profile()['filter']['asked'] == 'no': return None
+    if not talked():
+        maps = now.where()[0] >= core.ENDGAME; have = os.path.exists(path)
+        return ('talk', f"Nobody asked {core.name()} yet how their loot filter should be" + ('' if have else ', and there is none') + ". Ask at a quiet moment, one question at a time, and write each answer down: "
+                f"Do they pick up their own gear or buy it ({core.CMD} filter --set own_gear yes, or no)? See everything, the usual, or only what is worth something (--set strictness 0, auto or 4)? "
+                + ('From which price on is gear worth a stop (--set least_gear "5 chaos")? ' if maps else '') + f"Anything they never want to see (--set hide \"Belts\")? Then ask whether to write it:  {core.CMD} filter" + ('' if os.path.exists(os.path.join(STORE, file_of(0))) else f"  (after a yes to a download of 2 MB:  {core.CMD} filter --get)")
+                + f". They want none?  {core.CMD} filter --set asked no")
+    offer = core.read_json(now.FILTER, None)
+    if offer and offer.get('key'): return offer['key'], f"The loot filter no longer fits the character: {offer['b'][0].lower() + offer['b'][1:]}. Ask whether to write it again. After a yes:  {core.CMD} filter,  then the reload button in Options, Game, Item Filter"
+    return None
+
+
+def change(key, words, back=False):
+    """One answer of the player into the build profile."""
+    shape = {k: v[0] for k, v in core.PROFILE_SHAPE['filter'].items()}
+    if key not in shape: raise SystemExit(f"The filter has no \"{key}\". It has: {', '.join(shape)}.")
+    p = core.load_toml(core.PROFILE, core.PROFILE_SHAPE); f = p['filter']; old = shape[key]; words = words.strip()
+    if back and not isinstance(old, list): f[key] = old
+    elif not words: raise SystemExit(f'What should {key} be?')
+    elif isinstance(old, list):
+        left = [x for x in f[key] if x.lower() != words.lower()]
+        if back and len(left) == len(f[key]): raise SystemExit(f"That is not under {key}. There is: {', '.join(f[key]) or 'nothing'}.")
+        if not back and key == 'hide' and words.lower() in (x.lower() for x in f['show']): f['show'] = [x for x in f['show'] if x.lower() != words.lower()]
+        f[key] = left + ([] if back else [words])
+    elif isinstance(old, bool):
+        if words.lower() not in ('yes', 'no', 'true', 'false'): raise SystemExit(f'{key} is yes or no.')
+        f[key] = words.lower() in ('yes', 'true')
+    elif key == 'strictness' and words.lower() != 'auto' and not (words.isdigit() and int(words) < len(VERSIONS)): raise SystemExit(f'strictness is auto, or a number from 0 (soft) to {len(VERSIONS) - 1} (very strict).')
+    elif key == 'asked' and words.lower() not in ('yes', 'no'): raise SystemExit('asked is yes or no.')
+    elif key in ('least', 'least_gear') and not re.fullmatch(r'[\d.]+ *(ex|exalted|chaos|divines?)', words.lower()): raise SystemExit(f'{key} is a price, for example "1 chaos".')
+    else: f[key] = words.lower() if key in ('strictness', 'asked') else words
+    if key != 'asked' and not back: f['asked'] = 'yes'
+    core.save_profile(p); v = f[key]
+    return f"{key} is {', '.join(v) or 'empty' if isinstance(v, list) else ('yes' if v else 'no') if isinstance(v, bool) else v or 'empty'} now." + ('' if key == 'asked' else f' It counts from the next  {core.CMD} filter  on, which needs a yes.')
+
+
 def main(argv=None):
     core.utf8()
     ap = argparse.ArgumentParser(prog='coach.py filter', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--dry', action='store_true'); ap.add_argument('--get', action='store_true'); a = ap.parse_args(argv)
+    ap.add_argument('--dry', action='store_true'); ap.add_argument('--get', action='store_true'); ap.add_argument('--set', nargs='+', metavar=('KEY', 'WORDS')); ap.add_argument('--unset', nargs='+', metavar=('KEY', 'WORDS')); a = ap.parse_args(argv)
+    if a.set or a.unset: return print(change((a.set or a.unset)[0], ' '.join((a.set or a.unset)[1:]), not a.set))
     if a.get: return get()
     if not a.dry and not prices.solo():
         try: prices.fetch()

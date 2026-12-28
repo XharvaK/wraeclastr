@@ -35,6 +35,7 @@ GOALS = _auto('goals.json')        # since when each of the coach's goals has st
 XPLOG = _auto('xp_log.json')       # [time, level, XP] of the imports, for XP per hour
 ALARMS = _auto('alarms.json')      # what is broken: since when, and whether a coach was woken for it
 HEADS = _auto('heads.json')        # when each heads-up was first shown
+FILTER_ASKED = _auto('filter_asked.json')  # what the coach was told to ask about it, and when
 FILTER = _auto('filter.json')      # a loot filter that would fit better than the installed one
 HUNTING = _auto('hunting.json')    # what the market search that was clicked is doing
 SUGGEST = _auto('suggest.json')    # passives worth taking, measured, for when nobody has set a target
@@ -623,6 +624,16 @@ def watch():
 OLD = 20  # minutes from which the age of an import is worth a word
 
 
+def about_the_filter():
+    """What to ask the player about the loot filter, each thing once in half a day: a coach who asks with every card is a nuisance."""
+    import loot_filter
+    try: q = loot_filter.question()
+    except (Exception, SystemExit): return None  # it is no reason to stay without a card
+    told = {k: at for k, at in read_json(FILTER_ASKED, {}).items() if time.time() - at < 12 * 3600}
+    if not q or q[0] in told: return None
+    write_json(FILTER_ASKED, {**told, q[0]: time.time()}); return q[1] + '.'
+
+
 def private(s, trouble):
     """What only the coach needs, in one block with a name, so that nobody reads it out to the player."""
     age = round((time.time() - s['import_time']) / 60); state = s['auto']['state']; by_hand = state == 'manual'; L = []
@@ -630,6 +641,7 @@ def private(s, trouble):
         L.append(f"The import is {many(age, 'minute')} old." + (f" Note: {s['note']}." if s['note'] else '') + (' Ask for a new one only when gear, a gem or a level changed since.' if by_hand else '') + (' ' + sync.advice(s['auto'])).rstrip())
     if trouble: L.append(f'The numbers could not be worked out: {trouble}')
     if s['uncounted']: L.append(uncounted(s))
+    if ask := about_the_filter(): L.append(ask)
     if not s['coach']: L.append(f'Your watcher is not running. {AGAIN}')
     return 'NOTES FOR YOU, never read them out:\n' + '\n'.join(f'  - {x}' for x in L) if L else ''
 

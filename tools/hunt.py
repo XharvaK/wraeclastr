@@ -582,8 +582,13 @@ def asks(cost, top): return CLEAR + DEAR * min(cost / top, 1)  # how many percen
 def real(j, cost, top):
     """Is it clearly better for that price, without a hole somewhere else? What gets worse counts a second time, unless it is toughness that the player
     can spare by what their deaths say (adapt.py)."""
+    return total_of(j) - loss(j) >= asks(cost, top) and whole(j)
+
+
+def loss(j):
+    """What gets worse, in percent, 0 when nobody would miss it."""
     t = j['tried']; soft = -min(t['damage'], j['liked']); hard = -min(t['survival'], t['physical'], t['fire'], t['cold'], t['lightning'], t['chaos'] / 2)
-    return total_of(j) - max(soft if soft > SLIP else 0, hard if hard > max(SLIP, adapt.now()['room']) else 0) >= asks(cost, top) and whole(j)
+    return max(soft if soft > SLIP else 0, hard if hard > max(SLIP, adapt.now()['room']) else 0)
 
 
 def whole(j):

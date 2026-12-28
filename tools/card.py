@@ -264,6 +264,26 @@ def _gem_measure(h, skill, target, again=False):
     return h.kept(f'gem:{skill}:{target}', make, again)
 
 
+def gem_stops(h, d):
+    """What keeps the player from using that level: the character's own level, Attributes (both weapon sets) and Spirit. d: what _gem_measure() gives."""
+    lv_req = (d['main_target']['meta'] or {}).get('levelReq') or 0
+    blockers = []
+    if lv_req > (h.c.get('level') or 1):
+        blockers.append(f"needs character level {lv_req}, you are {h.c.get('level') or 1}")
+    req_base = d.get('reqs') or [0, 0, 0]
+    for (short_k, full_a), base_req in zip(totals.SHORT.items(), req_base):
+        if not base_req: continue
+        need_a = totals.attribute_need(lv_req, base_req)
+        sets = [s for s in h.n['attributes'] if s.get('have')]
+        if sets:
+            low_have = min(s['have'][full_a] for s in sets)
+            if low_have < need_a: blockers.append(f'{need_a - low_have} {full_a} short (needs {need_a}, has {low_have})')
+    sp_delta = d.get('spirit_delta') or 0
+    spare = max(h.n['spirit']['spare'], 0)
+    if sp_delta > spare: blockers.append(f'{sp_delta:.0f} more Spirit, {spare} are free')
+    return blockers
+
+
 def gem(h, skill, target, again=False):
     mine = skills_of(h); skill = {k.lower(): k for k in mine}.get(skill.lower())
     if not skill: raise Unknown(f"{core.character()} has no such skill. In use: {', '.join(mine)}.")
@@ -289,22 +309,7 @@ def gem(h, skill, target, again=False):
     def_facts = [x for x in facts.told(None, dict(seen, moved=seen.get('moved') or {}), small=True) if 'damage' not in x and 'Mana cost' not in x]
     worth_it, why = todo.gem_worth(bool(d['is_buff']), stat_changes, main_gain=gain[0], surv_gain=gain[1], own_gain=own_gain, defence_facts=def_facts)
 
-    # Level, Attributes (both weapon sets) and Spirit requirements.
-    lv_req = (m_to['meta'] or {}).get('levelReq') or 0
-    blockers = []
-    if lv_req > (h.c.get('level') or 1):
-        blockers.append(f"needs character level {lv_req}, you are {h.c.get('level') or 1}")
-    req_base = d.get('reqs') or [0, 0, 0]
-    for (short_k, full_a), base_req in zip(totals.SHORT.items(), req_base):
-        if not base_req: continue
-        need_a = totals.attribute_need(lv_req, base_req)
-        sets = [s for s in h.n['attributes'] if s.get('have')]
-        if sets:
-            low_have = min(s['have'][full_a] for s in sets)
-            if low_have < need_a: blockers.append(f'{need_a - low_have} {full_a} short (needs {need_a}, has {low_have})')
-    sp_delta = d.get('spirit_delta') or 0
-    spare = max(h.n['spirit']['spare'], 0)
-    if sp_delta > spare: blockers.append(f'{sp_delta:.0f} more Spirit, {spare} are free')
+    blockers = gem_stops(h, d); lv_req, sp_delta = (m_to['meta'] or {}).get('levelReq') or 0, d.get('spirit_delta') or 0
 
     # Uncut gem price and age (live, never cached inside the engine output).
     book = prices.load(); age = _price_age(book.get('at') or 0)
