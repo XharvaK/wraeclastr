@@ -49,6 +49,15 @@ def test_poe_ninja_is_asked_once_an_hour_and_only_in_maps(world, monkeypatch):
     assert server.rates_due > time.time() + 3500
 
 
+def test_who_opens_them_gets_the_newest(world, monkeypatch):
+    lists = []; monkeypatch.setattr(prices, 'fetch', lambda: lists.append(1)); monkeypatch.setattr(prices, 'load', lambda: dict(at=time.time() - 400)); monkeypatch.setattr(server, 'rates_due', 0)
+    server.get_rates(60, 300); assert len(world) == 2 and len(lists) == 1 and server.rates_due > time.time() + 3500, 'the hour starts again'
+    server.get_rates(60, 300); assert len(world) == 2, 'a second click in the same minute asks nobody'
+    d = core.read_json(prices.RATES, {}); core.write_json(prices.RATES, dict(d, at=d['at'] - 61)); server.get_rates(60, 300); assert len(world) == 4
+    monkeypatch.setattr(prices, 'solo', lambda: True); core.write_json(prices.RATES, dict(d, at=1)); server.get_rates(60, 300); assert len(world) == 4
+    assert server.POST.fullmatch('rates')
+
+
 def test_a_failed_look_tries_again_later(world, monkeypatch):
     def down(path): raise OSError('no internet')
     monkeypatch.setattr(prices, 'ask', down); monkeypatch.setattr(server, 'rates_due', 0); monkeypatch.setattr(server, 'log', lambda text: None)

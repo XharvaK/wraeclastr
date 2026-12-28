@@ -62,6 +62,7 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 #hourly section[data-pair]:hover h2,#hourly section[data-pair]:focus-visible h2{color:var(--gold-hi)}
 #hourly .shut{position:absolute;top:.7rem;right:.7rem;z-index:4;width:2.8rem;height:2.8rem;border-radius:50%;color:var(--ash);font-family:var(--big);font-size:2rem;line-height:1}#hourly .shut:hover,#hourly .shut:focus-visible{color:var(--gold-hi)}
 /* one pair alone: every day of the week with its number */
+#hourly .stale{grid-column:1/-1;text-align:center;color:var(--ash);font-size:1.15rem;line-height:1.1}#hourly:not(.more):has(.stale){grid-template-rows:minmax(0,1fr) auto}
 #hourly.one{grid-template-columns:minmax(0,1fr)}#hourly .chart{align-items:stretch;justify-content:flex-start;padding:1.3rem 2.2rem 1.1rem}
 #hourly .chart .pair{justify-content:center;font-size:3.6rem;gap:.9rem;line-height:1}#hourly .chart .orbs_{width:4.4rem;height:4.4rem}#hourly .chart b{font-size:4.6rem}#hourly .chart p{font-size:1.5rem;margin-top:.5rem}
 #hourly .plot{position:relative;flex:1;min-height:0;margin:.9rem 3rem 3.6rem}#hourly .plot svg{position:absolute;inset:0;width:100%;height:100%;stroke-width:3}#hourly .plot svg path{stroke:none;fill:url(#dusk)}
@@ -338,8 +339,12 @@ function exchange(){return S.rates?`<div class="rates"${OPENS()}><h2 class="head
   `<li>${orb(l.icons[0],l.one)}<span>=</span><p><b>${rate(l.rate)}</b>${orb(l.icons[1],l.other)}</p>${week(l.days)}<em>${moved(l.change)}</em></li>`).join('')}</ul></div>`:''}
 /* the big view, for a minute: after a click on the rates, and by itself right after new ones, then never over finds or the bag. On this PC only.
    A click on a pair shows its week alone, the next one goes back. The cross, Escape or a click beside the pairs ends it */
-const MINUTE=60,wideRates=()=>!PHONE&&innerWidth>innerHeight,OPENS=()=>wideRates()?' role="button" tabindex="0" data-rates title="Show it big"':'';let seenRates=0,openRates=0,pair=-1;
-function showRates(on,one=-1){openRates=on?Date.now()+MINUTE*1000:0;pair=one;if(!on)seenRates=S.rates.at;hourly()}
+const MINUTE=60,wideRates=()=>!PHONE&&innerWidth>innerHeight,OPENS=()=>wideRates()?' role="button" tabindex="0" data-rates title="Show it big"':'';let seenRates=0,openRates=0,opened=0,stale=false,pair=-1;
+/* a click opens it with what is there, and the newest prices land in it a moment later. opened: those do not open it once more by themselves */
+function showRates(on,one=-1){
+  const fresh=on&&!$('hourly').classList.contains('on');openRates=on?Date.now()+MINUTE*1000:0;pair=one;if(!on)seenRates=S.rates.at;
+  if(fresh){opened=Date.now()/1000;stale=false;send('/rates').then(()=>{stale=Date.now()/1000-S.rates?.at>180;hourly()})}
+  hourly()}
 const SHUT='<button class="shut" data-shut aria-label="Close" title="Close">&times;</button>';
 /* the week of one pair: a number at every day, over the line where it peaks and under it where it dips */
 function chart(l,dates){
@@ -353,12 +358,12 @@ function chart(l,dates){
 const signs=g=>[['sell','Sell, it falls'],['keep','Keep, it rises'],['buy','Buy, it rises']].map(([k,t])=>{const[a,n]=g.right[k==='sell'?'sell':'buy'];
   return`<div class="panel framed sign"><h2>${t}${n>=20?`<span>right ${Math.round(100*a/n)}%</span>`:''}</h2><ul>${g[k].map(x=>`<li>${x.icon?orb(x.icon,''):'<i></i>'}<span>${x.n?x.n+' ':''}${esc(x.name)}</span><em>${k==='buy'?x.price:(x.week>0?'+':'')+x.week+'%'}</em></li>`).join('')||'<li><i></i><span>Nothing now</span></li>'}</ul></div>`}).join('');
 function hourly(){
-  const r=S?.rates,e=$('hourly'),on=!!r&&wideRates()&&!wantsTour()&&(Date.now()<openRates||S.hourly!==false&&Date.now()/1000-r.at<MINUTE&&seenRates!==r.at&&!['market','bag'].includes(S.board?.kind));
+  const r=S?.rates,e=$('hourly'),on=!!r&&wideRates()&&!wantsTour()&&(Date.now()<openRates||S.hourly!==false&&Date.now()/1000-r.at<MINUTE&&seenRates!==r.at&&Math.abs(r.at-opened)>2*MINUTE&&!['market','bag'].includes(S.board?.kind));
   const g=S?.signals,one=on&&r.lines[pair]?.days.length>2&&r.dates?.length===r.lines[pair].days.length?r.lines[pair]:null,more=!one&&!!g&&['sell','keep','buy'].some(k=>g[k].length);e.classList.toggle('more',more);e.classList.toggle('one',!!one);
   if(!on)pair=-1;
   if(one)put('hourly',chart(one,r.dates));
   else if(on)put('hourly',r.lines.map((l,i)=>{const d=l.days,top=d.length>2&&l.rate>=Math.max(...d),low=d.length>2&&l.rate<=Math.min(...d);
-    return`<section class="panel framed"${d.length>2?` role="button" tabindex="0" data-pair="${i}" title="Show its week"`:''}><h2>1 ${esc(l.one)}</h2><div class="pair">${orb(l.icons[0],l.one)}=${orb(l.icons[1],l.other)}</div><b class="leaf">${rate(l.rate)}</b><p>${esc(l.other)}${l.change==null?'':`<br><span>${moved(l.change)}</span> since yesterday`}</p>${week(d)}<p>${top?'<span>Highest</span> in a week':low?'<span>Lowest</span> in a week':d.length>2?`${rate(Math.min(...d))} to ${rate(Math.max(...d))} this week`:''}</p></section>`}).join('')+(more?signs(g):'')+SHUT);
+    return`<section class="panel framed"${d.length>2?` role="button" tabindex="0" data-pair="${i}" title="Show its week"`:''}><h2>1 ${esc(l.one)}</h2><div class="pair">${orb(l.icons[0],l.one)}=${orb(l.icons[1],l.other)}</div><b class="leaf">${rate(l.rate)}</b><p>${esc(l.other)}${l.change==null?'':`<br><span>${moved(l.change)}</span> since yesterday`}</p>${week(d)}<p>${top?'<span>Highest</span> in a week':low?'<span>Lowest</span> in a week':d.length>2?`${rate(Math.min(...d))} to ${rate(Math.max(...d))} this week`:''}</p></section>`}).join('')+(more?signs(g):'')+(stale&&Date.now()<openRates?`<small class="stale">No newer prices right now, these are from ${time(r.at)}</small>`:'')+SHUT);
   e.classList.toggle('on',on);
 }
 function top_(say){

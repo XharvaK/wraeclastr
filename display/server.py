@@ -226,7 +226,7 @@ def put_away(key):
 # ---------- who may ask what ----------
 
 TREE = {'tree/tree.json': 'application/json', **{f'tree/{n}.webp': 'image/webp' for n in ('icons', 'glows', 'frames', 'hero', 'medals')}}  # made by tools/tree_art.py
-POST = re.compile(r"(?:act/([1-7])|open/([1-3])|(close|pob|login|quit|filter|seen)|(away|hunt)/([\w%.:~!*()'-]{1,1200})|step/(\d{1,2})|died/(\d{9,11})/(frozen|hit|swarm|ground)|input/(gamepad|keyboard)|on/(bag|copy))")
+POST = re.compile(r"(?:act/([1-7])|open/([1-3])|(close|pob|login|quit|filter|seen|rates)|(away|hunt)/([\w%.:~!*()'-]{1,1200})|step/(\d{1,2})|died/(\d{9,11})/(frozen|hit|swarm|ground)|input/(gamepad|keyboard)|on/(bag|copy))")
 
 
 def phone_on():
@@ -304,6 +304,7 @@ class Handler(BaseHTTPRequestHandler):
                 if sync.automatic():
                     with engine_lock: engine.start()
             elif m[3] == 'seen': core.write_json(WELCOME, dict(at=time.time()))
+            elif m[3] == 'rates': get_rates(60, 300)  # half a second. Before the lock, so that a slow answer holds nobody up
             elif m[3] == 'login': threading.Thread(target=log_in, daemon=True).start()
             else:
                 with lock:
@@ -354,6 +355,19 @@ rates_due = 0
 HOUR, AGAIN = 3600, 600  # seconds between two looks at the prices, and after one that failed
 
 
+def get_rates(old, list_old):
+    """New rates when those there are older than old seconds, then the price list when that is older than list_old. What fails stays as it was."""
+    global rates_due
+    if prices.solo(): return
+    d = core.read_json(prices.RATES, {})
+    if d.get('league') != prices.league() or time.time() - d.get('at', 0) >= old:
+        try: prices.fetch_rates(); rates_due = time.time() + HOUR
+        except Exception as e: return log(f'the rates: {type(e).__name__}: {e}')
+    if time.time() - prices.load()['at'] > list_old:
+        try: prices.fetch()
+        except (Exception, SystemExit) as e: log(f'the price list: {type(e).__name__}: {e}')
+
+
 def look_at_rates():
     """What the orbs are worth against each other, and the whole price list for the bag, the signals and the log of prices: once an hour and only in maps.
     In a thread, so a slow answer holds nothing up."""
@@ -363,15 +377,7 @@ def look_at_rates():
     if prices.solo() or now.where()[0] < core.ENDGAME: return
     d = core.read_json(prices.RATES, {}); left = d.get('at', 0) + HOUR - time.time()
     if d.get('league') == prices.league() and left > 0: rates_due = time.time() + left; return
-
-    def go():
-        global rates_due
-        try: prices.fetch_rates(); rates_due = time.time() + HOUR
-        except Exception as e: return log(f'the rates: {type(e).__name__}: {e}')
-        if time.time() - prices.load()['at'] > HOUR - 300:
-            try: prices.fetch()
-            except (Exception, SystemExit) as e: log(f'the price list: {type(e).__name__}: {e}')
-    threading.Thread(target=go, daemon=True).start()
+    threading.Thread(target=lambda: get_rates(0, HOUR - 300), daemon=True).start()
 
 
 def keep_going():
