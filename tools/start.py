@@ -14,14 +14,16 @@ sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'display')]
 import core  # noqa: E402
 
 PATIENCE = 75  # seconds: Path of Building needs about 10 to start, and the first login renewal of a day can fail once
+OPEN = 'py -3 -c "import os; os.startfile(\'setup.bat\')"'  # the same in every shell. Git Bash makes a path out of cmd /c
 WELCOME = f'''SETUP HAS NOT RUN HERE YET, so there is no character to coach.
 
 What you do now, as the coach:
 1. Say hello in one or two lines: this is a coach for Path of Exile 2, and it needs a few minutes to get to know the player and the PC.
-2. Setup asks questions, so the player runs it in a terminal in this folder, not you:   {core.CMD.rsplit(' ', 1)[0]} setup.py
-   (or a double click on setup.bat in Windows, ./setup.sh in Linux)
+2. Setup asks the player, so it needs a window of its own, and you do not answer for them. Offer to open it:   {OPEN if core.WINDOWS else './setup.sh in a terminal'}
+   You cannot? Then they double click setup.bat in this folder, or run {core.CMD.rsplit(' ', 1)[0]} setup.py in a terminal (./setup.sh in Linux).
 3. While it runs, stay around for questions. It asks before every download. The login happens on the website of the game in their browser, and nobody here sees it.
-4. When the player says it is done, run  {core.CMD} start  again.'''
+4. When the player says it is done, run  {core.CMD} start  again.
+5. Did this chat start in another folder? Then ask them to open this one with you and say hi there, so that you read its rules by yourself from now on.'''
 
 
 def wait_for_sync(sync):

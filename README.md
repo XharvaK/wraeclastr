@@ -15,9 +15,33 @@ Before you start, you need two things:
 - **Path of Exile 2 on a PC**, Windows or Linux.
 - **An AI assistant that works in a folder on your PC and may run commands there**: Claude Code, Codex, Gemini CLI, Antigravity or a similar one. The chat on a website or on a phone cannot do that.
 
+### The short way: let your assistant do it
+
+Give it the link to this page and write:
+
+> Set this up for me. The README has a part for you.
+
+It fetches the files and opens the setup. You answer a handful of questions, log in on the website of the game, and say hi in the new folder. That is all.
+
+### By hand
+
 1. **Download it.** The green **Code** button up there, then **Download ZIP**. Unpack it where you like.
 2. **Double click `setup.bat`.** A handful of questions, about five minutes. When Path of Building or Python are missing, it says so and helps you get them. In Linux run `./setup.sh`, and [read this first](docs/LINUX.md).
 3. **Play.** Start the game, open the folder with your assistant and say hi.
+
+<details>
+<summary><b>For the assistant that got this link</b></summary>
+
+Somebody wants to play with this coach. You bring them to their first card. Do these in order, and say in a line what you are doing.
+
+1. **Can you run commands on their PC?** When you are a chat on a website or a phone, you cannot. Say so, name Claude Code, Codex, Gemini CLI or Antigravity, and tell them to give the same link to that one. Stop here.
+2. **Ask where it may go**, and offer a folder like `Documents/wraeclastr`. Then `git clone` this repository there, with the link they gave you. Without git, download and unpack the ZIP of the branch `main`. Is it there already? Use that one, and leave its folder `player/` alone.
+3. **Read `AGENTS.md`** in the folder. From here on it says how you behave.
+4. **Run `py -3 coach.py start`** in the folder (Linux: `python3 coach.py start`). It says what comes next and changes nothing. No Python? `setup.bat` helps them get it.
+5. **Setup is theirs to answer.** Open it for them in a window of its own when you can (Windows: `py -3 -c "import os; os.startfile('setup.bat')"`, Linux: `./setup.sh` in a terminal), otherwise tell them to double click it. It asks before every download. Never answer for them, and never ask for a password: they log in on the website of the game, in their browser.
+6. **It is done?** Tell them to open the new folder in you and say hi there. In a chat that started somewhere else, most assistants do not read the rules of this folder by themselves.
+
+</details>
 
 From then on there are two things: **the chat**, where you ask, and **the page**, which you glance at. It opens by itself and follows your game.
 You need to know nothing about Path of Building, and setup asks before every download.

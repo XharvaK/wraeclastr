@@ -91,13 +91,14 @@ def measure(source, act, tests, skills=None, ahead=None):
 
 def plain_runes(it):
     """A listing has its runes in another shape than an import, and Path of Building stops at that."""
+    if isinstance(it, list): return [plain_runes(x) for x in it]
     text = lambda m: m if isinstance(m, str) else m.get('description') or ''
     return dict(it, runeMods=[text(m) for m in it['runeMods']]) if it.get('runeMods') else it
 
 
 def try_on(source, act, items, every=False):
     """What each item would do in the place of what is worn now, in percent (life and es as they would be, dressed when it was counted with
-    the quality and runes of the old one, unread: the lines it does not understand and so left out, seen: what moved, for facts.told). None where Path of Building cannot tell. The items look like those in an import, with inventoryId set.
+    the quality and runes of the old one, unread: the lines it does not understand and so left out, seen: what moved, for facts.told). None where Path of Building cannot tell. The items look like those in an import, with inventoryId set. A list in the place of one item: all of them on at once.
 
     every: a piece of gear is there for the whole fight. So damage is that of all main skills, each counting the same, less what the Mana does not
     allow. hits is the same without a look at the Mana, skills says it for each of them, and more has the words for all that (facts.whole)."""

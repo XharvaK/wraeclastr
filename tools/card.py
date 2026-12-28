@@ -716,7 +716,9 @@ def main(argv=None):
         elif a.what == 'gem':
             if len(a.words) < 2 or not a.words[-1].isdigit(): raise Unknown(f'Say the skill and the target level, for example: {core.CMD} card gem "Wind Dancer" 19')
             print(gem(h, ' '.join(a.words[:-1]), int(a.words[-1]), a.again))
-        else: print(item(h, a.words[0], a.words[1:], a.base, a.quality, a.level, a.name, a.unique, a.sockets))
+        else:
+            n = 2 if ' '.join(a.words[:2]).lower() in {*gear.SLOTS, *gear.OTHER_WORDS} else 1  # "second ring", "body armour"
+            print(item(h, ' '.join(a.words[:n]), a.words[n:], a.base, a.quality, a.level, a.name, a.unique, a.sockets))
     except Unknown as e: raise SystemExit(str(e))
     except engine.Trouble as e: raise SystemExit(f'Path of Building could not measure it: {e}')
 

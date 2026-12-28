@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  POB: v0.27.0
+  POB: v0.28.0
   PORT: v0.3.7
 
 jobs:

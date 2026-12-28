@@ -84,6 +84,7 @@ with part('hunt'):
     hunt.call = s = ring_market(); out['hunt'] = told(hunt.hunt(dict(slot='ring')), s)
     slot, want, must, *_ = WISH[kind]
     hunt.call = s = wish_market(); out['wish'] = told(hunt.hunt(dict(slot=slot, want=want, must=must)), s)
+    hunt.write_json(hunt.SEEN, {})  # nor anything that was read before
     hunt.call = s = stall.Stall(); out['nothing'] = told(hunt.hunt(dict(slot=slot, want=want, must=must)), s)
 with part('waystone'): out['waystone'] = said(waystone, 'Monsters deal 25% of Damage as Extra Lightning', 'Players have 20% less Recovery Rate of Life and Energy Shield', 'Something nobody has ever read', '--mods', '6', '--revives', '1')
 with part('tree'): out['tree'] = said(tree_scan, '--points', '4')

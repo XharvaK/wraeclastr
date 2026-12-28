@@ -36,6 +36,8 @@ Old things.
 '''
 
 
+LATER = time.strftime('%Y/%m/%d', time.localtime(time.time() + 86400))  # a release from after the patch, which is always today in here. A fixed date ran out on Dec 28, 2026
+
 @pytest.fixture
 def pc(tmp_path, monkeypatch, data):
     """A PC of its own: a player folder with two characters, Steam, the log of the game and a Path of Building from December 20."""
@@ -61,7 +63,7 @@ def pc(tmp_path, monkeypatch, data):
     def built(version, day, says='* Better trees'):
         (pob / 'manifest.xml').write_text(f'<PoBVersion>\n<Version branch="master" number="{version}" platform="win32"/>'); (pob / 'changelog.txt').write_text(f'VERSION[{version}][{day}]\n\n{says}\n\nVERSION[0.1.0][2024/12/01]\n* 1.0.2 is old\n')
     def newest():
-        it.asked.append(1); return dict(version=it.out, day='2026-12-27', name='pob-portable.zip', url=it.url, size=it.size, digest='')
+        it.asked.append(1); return dict(version=it.out, day=LATER.replace('/', '-'), name='pob-portable.zip', url=it.url, size=it.size, digest='')
     it.steam, it.wrote, it.built, it.out, it.url, it.size = steam, wrote, built, '0.27.0', '', 0
     built('0.27.0', '2026/12/20')
     monkeypatch.setattr(fetch_pob, 'newest', newest); monkeypatch.setattr(update, 'stale', lambda: []); monkeypatch.setattr(update, 'run', lambda *a, **k: ['database'])
@@ -228,14 +230,14 @@ def test_the_page_takes_short_lines(pc, notes):
 def test_older_than_the_patch_and_then_caught_up(pc, notes):
     begin(pc); pc.steam('101'); assert 'DATA IS OLDER' in read(pc, notes.text) and patch.book()['behind']['before'].keys() == {'Testa', 'Testus'}
     patch.tell(['x']); assert 'DATA IS OLDER' in patch.at_start(False) and 'DATA IS OLDER' in patch.at_start(False), 'one line, as long as it is true'
-    pc.built('0.28.0', '2026/12/27', '* Update the passive tree to 1.0.2'); pc.numbers['Testa'] = dict(damage=90, survival=1000, life=500, es=0, spirit=0, attributes=dict(Strength=-2))
+    pc.built('0.28.0', LATER, '* Update the passive tree to 1.0.2'); pc.numbers['Testa'] = dict(damage=90, survival=1000, life=500, es=0, spirit=0, attributes=dict(Strength=-2))
     said = patch.at_start(False); assert 'fits the game again' in said and '1.0.2' in said and 'OLDER' not in said
     said = patch.at_start(False); assert 'SECOND, SHORTER BRIEF' in said and 'Testa: damage -10%, Strength above its need -2, was 3' in said and 'Testus' not in said
     patch.tell(['Testa hits 10% softer']); assert patch.at_start(False) == '' and not os.path.exists(patch.BEFORE)
 
 
 def test_no_second_brief_when_nothing_moved(pc, notes):
-    begin(pc); pc.steam('101'); read(pc, notes.text); patch.tell(['x']); pc.built('0.28.0', '2026/12/27'); pc.numbers['Testa'] = dict(damage=101, survival=1010, life=500, es=0, spirit=0, attributes=dict(Strength=3))
+    begin(pc); pc.steam('101'); read(pc, notes.text); patch.tell(['x']); pc.built('0.28.0', LATER); pc.numbers['Testa'] = dict(damage=101, survival=1010, life=500, es=0, spirit=0, attributes=dict(Strength=3))
     said = patch.at_start(False); assert 'nothing about the characters moved' in said and 'does not name the patch' in said and patch.at_start(False) == ''
 
 
@@ -248,7 +250,7 @@ def packed(it, version):
     """A release as the makers pack it."""
     path = it.tmp / 'release.zip'
     with zipfile.ZipFile(path, 'w') as z:
-        for name, text in {'Launch.lua': version, 'manifest.xml': f'<PoBVersion>\n<Version number="{version}"/>', 'changelog.txt': f'VERSION[{version}][2026/12/27]\n* Data of 1.0.2\n', 'TreeData/1_0/tree.json': '{}', 'Data/ModRunes.lua': '', 'Settings.xml': 'theirs'}.items(): z.writestr('PathOfBuilding/' + name, text)
+        for name, text in {'Launch.lua': version, 'manifest.xml': f'<PoBVersion>\n<Version number="{version}"/>', 'changelog.txt': f'VERSION[{version}][{LATER}]\n* Data of 1.0.2\n', 'TreeData/1_0/tree.json': '{}', 'Data/ModRunes.lua': '', 'Settings.xml': 'theirs'}.items(): z.writestr('PathOfBuilding/' + name, text)
     it.out, it.url, it.size = version, path.as_uri(), path.stat().st_size
 
 

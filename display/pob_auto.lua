@@ -92,9 +92,11 @@ local heard = { request = startedAt - 1, characters = startedAt - 1, login = sta
 local busySince, signing
 local state, note = "starting", ""
 
+local lastWant = {} -- Python swaps the file while this reads it. A look that fails once is no wish to stop
 local function readWant()
 	local want = {}
 	local f = io.open(AUTO .. "want.txt", "r")
+	if not f then return lastWant end
 	if f then
 		for line in f:lines() do
 			local k, v = line:match("^(%w+)=(.-)%s*$")
@@ -102,6 +104,7 @@ local function readWant()
 		end
 		f:close()
 	end
+	lastWant = want
 	return want
 end
 

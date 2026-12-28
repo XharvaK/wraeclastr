@@ -118,6 +118,7 @@ def test_new_supports_and_keystones_weigh_every_line_again(data):
     c = characters.made('warrior')['character']; at = lambda x: worth.stage(x, 7, 7)
     more = characters.made('warrior')['character'] | dict(skills=[dict(g, socketedItems=[dict(typeLine='Brutality I')]) for g in c['skills']])
     assert at(c) != at(more) and at(c) != at(characters.with_road('warrior', 'Chaos Inoculation')['character']) and at(c) == at(dict(c, experience=5))
+    bare = dict(c, equipment=[i for i in c['equipment'] if i['inventoryId'] in ('Weapon', 'Weapon2', 'Offhand', 'Offhand2')]); assert at(c)['standing'] != at(bare)['standing'], 'other armour, other resistances'
 
 
 def test_a_skill_of_an_item_does_not_push_the_others_away(data):

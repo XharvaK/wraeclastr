@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  POB: v0.27.0
+  POB: v0.28.0
   PYTHONUTF8: '1'
 
 jobs:

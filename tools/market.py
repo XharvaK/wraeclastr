@@ -139,6 +139,11 @@ def book():
     return _book['ids']
 
 
+def lines_with(words):
+    """The lines on gear that have those words in them."""
+    return [text for text in tables.load()['mods'] if bare(words) in bare(text)]
+
+
 def can_learn(): book(); return time.time() - _book['asked'] > 86400  # a patch can bring lines that Path of Building does not have yet
 
 

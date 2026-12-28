@@ -263,7 +263,7 @@ def to_do(c, plan, cls, act, ahead, snaps, now_worn, road, area, gains, rated, c
             except Exception: picks = {}
         spent, weak = totals.quest_points(c), None if everything else slots.weakest(rated, c)
         return todo.lines(dict(skills=both[0], gear=both[1], level=c.get('level') or 1, have=attributes_short(c, n), act=act, ahead=ahead, area=area, points=totals.ascension_points(c), ascended=bool(character.ascendancy_of(c)), traps=totals.number_traps(n),
-                               owed=max([totals.quest_points(x) for x in history] + [spent]) - spent, lacking=acts.owed_points(act) - spent, weak=weak, base=None if everything or weak and weak['slot'] == 'weapon' else slots.new_base(c, gains),
+                               owed=max([totals.quest_points(x) for x in history] + [spent]) - min(totals.points_over_level(c), spent), lacking=acts.owed_points(act) - spent, weak=weak, base=None if everything or weak and weak['slot'] == 'weapon' else slots.new_base(c, gains),
                                empty=[] if everything else [r['slot'] for r in rated if r['empty']], res=later['resistances'], missed=acts.missed(c, act, area), road=road, goals=goals, cap=cap, spare=n['spirit']['spare'],
                                picks=picks, attr_room=attr_room, rejected=rejected, gains=gains), everything)
     old = [character.load(p) for p in snaps[-9:]]

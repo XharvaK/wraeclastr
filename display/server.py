@@ -228,6 +228,10 @@ class Handler(BaseHTTPRequestHandler):
         if phone_on() and hmac.compare_digest(secret.encode(), str(core.settings()['display']['secret']).encode()): return (rest, True) if slash else ('__redirect__', True)
         return None
 
+    def asked(self):
+        """The address for the log, without the secret of the phone."""
+        secret = str(core.settings()['display']['secret']); return self.path.replace(secret, '...') if secret else self.path
+
     def do_GET(self):
         try:
             who = self.who()
@@ -254,7 +258,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404)
         except FileNotFoundError: self.reply(404)
         except (Exception, SystemExit) as e:  # the page keeps its last good picture
-            log(f'{self.path}: {type(e).__name__}: {e}')
+            log(f'{self.asked()}: {type(e).__name__}: {e}')
             self.reply(500, json.dumps({'error': str(e)}).encode('utf-8'))
 
     def drop(self):
@@ -285,7 +289,7 @@ class Handler(BaseHTTPRequestHandler):
                     else: put_away(unquote(m[5]))
             self.reply(200, state())
         except (Exception, SystemExit) as e:
-            log(f'{self.path}: {type(e).__name__}: {e}')
+            log(f'{self.asked()}: {type(e).__name__}: {e}')
             self.reply(500)
 
     def log_message(self, *a): pass
@@ -362,7 +366,7 @@ def keep_going():
             who = (now.stats_body(), mtime(os.path.join(os.path.expanduser(core.settings()['game']['filters'] or '-'), loot_filter.title() + '.filter')))
             if who != dressed and imports.newest(): dressed = who; look_at_filter()
             if imports.newest(): look_at_rates()
-            if time.time() - looked > 150: looked = time.time(); check_market()
+            if time.time() - looked > 600: looked = time.time(); check_market()  # seldom, those calls are missing for the next hunt
         except (Exception, SystemExit) as e: log(f'keep_going: {type(e).__name__}: {e}')
     with engine_lock: engine.stop(sync.ask_quit)
 

@@ -10,6 +10,7 @@
   coach.py plan goal "..."                      something to finish in this session
   coach.py plan done "..."                      a goal or a passive of the plan is done or dropped: a part of its words is enough
   coach.py plan mute "Skill"                    the player does not care about it: no more lines and warnings.   unmute brings it back
+  coach.py plan protect "Freeze Duration"       a line on gear that a hunt must not take away: "I die when I am frozen".   unprotect
   coach.py plan reject "Name"                   a skill, support or passive the player turned down: never suggested again.   unreject
   coach.py plan opener "Skill"                  the player starts fights with it, so nothing is built up when it hits.   unopener
   coach.py plan full "Combo"                    the opener fills that at once, so the skills after it have all of it.   unfull
@@ -117,6 +118,17 @@ def reject(name, back=False):
     return f'{name} may be suggested again.' if back else f'{name} is not suggested any more.'
 
 
+def protect(words, back=False):
+    """Into the build profile: what kills this player, said as the line on gear that helps against it. A hunt keeps it from then on."""
+    p = core.load_toml(core.PROFILE, core.PROFILE_SHAPE); have = p['gear']['protect']; left = [x for x in have if x.lower() != words.lower()]
+    if back and len(left) == len(have): raise SystemExit(f"That is not protected. Protected are: {', '.join(have) or 'none'}.")
+    if not back:
+        import market
+        if not market.lines_with(words): raise SystemExit(f'No line on gear says "{words}". Use words the game prints, for example "Freeze Duration" or "Stun Threshold".')
+    p['gear']['protect'] = left + ([] if back else [words]); core.save_profile(p)
+    return f'A hunt may give {words} away again.' if back else f'No hunt takes {words} away any more.'
+
+
 def opener(name, back=False):
     """Into the build profile too: how the player fights is nothing Path of Building could know."""
     p = core.load_toml(core.PROFILE, core.PROFILE_SHAPE); have = p['build']['openers']; name = name if back else called(name)
@@ -137,9 +149,12 @@ def full(what, back=False):
 def main(argv=None):
     core.utf8()
     ap = argparse.ArgumentParser(prog='coach.py plan', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('what', nargs='?', choices=('say', 'focus', 'steps', 'next', 'goal', 'done', 'mute', 'unmute', 'reject', 'unreject', 'opener', 'unopener', 'full', 'unfull', 'act', 'budget')); ap.add_argument('words', nargs='*'); ap.add_argument('--first', action='store_true'); ap.add_argument('--only', action='store_true')
+    ap.add_argument('what', nargs='?', choices=('say', 'focus', 'steps', 'next', 'goal', 'done', 'mute', 'unmute', 'reject', 'unreject', 'protect', 'unprotect', 'opener', 'unopener', 'full', 'unfull', 'act', 'budget')); ap.add_argument('words', nargs='*'); ap.add_argument('--first', action='store_true'); ap.add_argument('--only', action='store_true')
     a = ap.parse_args(argv)
     if not core.ready(): raise SystemExit(core.not_ready())
+    if a.what in ('protect', 'unprotect'):
+        if not a.words: raise SystemExit('Say the words of the line, for example "Freeze Duration".')
+        return print(protect(' '.join(a.words).strip(), a.what == 'unprotect'))
     if a.what in ('reject', 'unreject'):
         if not a.words: raise SystemExit(f'What? {core.CMD} plan --help shows how.')
         return print(reject(' '.join(a.words).strip(), a.what == 'unreject'))

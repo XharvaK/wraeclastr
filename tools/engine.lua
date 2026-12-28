@@ -8,6 +8,12 @@ function io.open(name, mode)
 	if (mode or "r"):find("[wa+]") or tostring(name):lower():find("settings%.xml") then return nil, name .. ": No such file or directory" end
 	return open(name, mode)
 end
+local each = io.lines
+function io.lines(name, ...)
+	if name and tostring(name):lower():find("settings%.xml") then error(name .. ": No such file or directory") end
+	return each(name, ...)
+end
+package.loadlib = nil
 os.remove = function() end  os.rename = os.remove  os.execute = os.remove  io.popen = os.remove
 
 -- The part of lua-utf8 that Path of Building uses, in plain Lua. So no library has to be compiled for any system.
@@ -454,7 +460,7 @@ local function wear(n, key, every)
 	local slots, was, on = build.itemsTab.slots, {}, false
 	for name, s in pairs(slots) do was[name] = s.selItemId end
 	local ok, r = pcall(function()
-		build.importTab:ImportItem(finds[n])
+		for _, it in ipairs(finds[n][1] and finds[n] or { finds[n] }) do build.importTab:ImportItem(it) end  -- several at once: a find, and what was changed elsewhere to make room for it
 		local left = {}
 		for name, s in pairs(slots) do if s.selItemId ~= was[name] then
 			for k, list in pairs(build.itemsTab.items[s.selItemId] or {}) do if type(list) == "table" and tostring(k):match("ModLines$") then

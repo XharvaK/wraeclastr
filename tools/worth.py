@@ -6,9 +6,9 @@ one line more ("+30 to maximum Life") and says what changes. So it is right for 
 
 What the engine cannot turn into damage or survival (walking speed, a slow, Mana) has a small general weight in GENERAL. [worth] in
 build.toml wins over both. Measured again when the character is three levels further, reaches another act, or plays another skill, support,
-keystone, unique, weapon or fight: each of them can turn a line that did nothing into a good one.
+keystone, unique, weapon or fight, when a resistance falls short or gets full, and when one kind of defence doubles or halves: each of them can turn a line that did nothing into a good one.
 """
-import os, re, sys, time
+import math, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -60,7 +60,7 @@ JEWELS = {'strjewel', 'dexjewel', 'intjewel'}  # a jewel has no numbers of its o
 RADIUS = re.compile(r'(?:Small|Notable) Passive Skills in Radius')  # worth something only in a socket, so the engine has to put the jewel in
 ELEMENTS = ('Fire', 'Cold', 'Lightning')
 ALWAYS = {'+# to maximum Life': 30, '+# to maximum Energy Shield': 20, '+# to maximum Runic Ward': 20, '+# to Armour': 60, '+# to Evasion Rating': 60, '+#% to Chaos Resistance': 6, '+# to Strength': 10, '+# to Dexterity': 10, '+# to Intelligence': 10,
-          '#% increased Attack Speed': 6, '#% increased Cast Speed': 6, 'Adds # to # Physical Damage to Attacks': 5, '#% increased Spell Damage': 10, '+# to Level of all Minion Skills': 1, '+# to Level of all Spell Skills': 1,
+          '#% increased Attack Speed': 6, '#% increased Critical Hit Chance': 10, '#% increased Cast Speed': 6, 'Adds # to # Physical Damage to Attacks': 5, '#% increased Spell Damage': 10, '+# to Level of all Minion Skills': 1, '+# to Level of all Spell Skills': 1,
           '+# to Level of all Melee Skills': 1, '+# to Level of all Projectile Skills': 1}
 
 
@@ -69,7 +69,14 @@ def stage(c, act, ahead):
     p = core.profile(); main, nodes = p['build']['main_skills'], reference.nodes()
     gems = sorted([g.get('typeLine') or '', sorted(s.get('typeLine') or '' for s in g.get('socketedItems') or [])] for g in c.get('skills') or [] if g.get('typeLine') in main or not main)
     rules = sorted(nodes[i]['name'] for i in character.allocated(c) if i in nodes and nodes[i]['keystone']) + sorted(i.get('name') or '' for i in c.get('equipment') or [] if i.get('rarity') == 'Unique')
-    return dict(gems=gems, rules=rules, fight=sorted(p['fight']['switches']), worth=[list(x) for x in sorted(p['worth'].items())], counts=2, name=c.get('name'), cls=c.get('class'), level=(c.get('level') or 1) // LEVELS, ahead=ahead, act=act, skills=p['build']['main_skills'][:1], tables=tables.SHAPE, weapon=(gear.base_of(next((i for i in c.get('equipment') or [] if i.get('inventoryId') == 'Weapon'), {})) or {}).get('type'), pob=core.pob_version())
+    return dict(gems=gems, rules=rules, fight=sorted(p['fight']['switches']), worth=[list(x) for x in sorted(p['worth'].items())], counts=3, name=c.get('name'), cls=c.get('class'), level=(c.get('level') or 1) // LEVELS, ahead=ahead, act=act, skills=p['build']['main_skills'][:1], tables=tables.SHAPE, weapon=(gear.base_of(next((i for i in c.get('equipment') or [] if i.get('inventoryId') == 'Weapon'), {})) or {}).get('type'), pob=core.pob_version(), standing=standing(c, ahead))
+
+
+def standing(c, ahead):
+    """What gear changes about the weights, in big steps, so that not every new ring costs half a minute: the resistances that are short, and each kind of
+    defence. On Dec 28, 2026 the weights were from before a new helmet and body armour, and Cold, 3% short by then, still counted as nothing."""
+    heads = {n: sum(totals.number_of(i, n) or 0 for i in c.get('equipment') or [] if i.get('inventoryId') not in ('Weapon2', 'Offhand2')) for n in HEAD}
+    return dict(short=[r['element'] for r in totals.numbers(c, character.class_of(c), ahead)['resistances'] if r['shown'] < r['goal']], heads={n: round(math.log2(v)) for n, v in heads.items() if v >= 1})
 
 
 def lines_to_try(level):

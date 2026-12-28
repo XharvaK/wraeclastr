@@ -105,6 +105,7 @@ class Stall:
         if method == 'GET': return dict(result=[dict(id=x['id'], item=x['item'], listing=x['listing']) for x in self.stock if x['id'] in re.split(r'[/,?]', path)])
         q, (by, way) = body['query'], next(iter(body['sort'].items()))
         assert q['status']['option'] == 'securable', 'instant buyout only'
+        assert sum(len(g['filters']) for g in q['stats']) <= 20, 'Query is too complex'  # 19 passed and 21 did not, on Dec 28, 2026
         for g in q['stats']:
             for s in g['filters']: assert s['id'] in known(), f"the site does not know {s['id']}"
         found = [x for x in self.stock if self.fits(x, q)]

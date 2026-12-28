@@ -236,7 +236,7 @@ def small(cell):
 def read(im, strange=None):
     """[(name, how many, is it certain)] of everything in the bag that has a price, the same things put together, and ('', cells, True) for those with
     something else in them: into the list strange go pictures of the first eight. The screen's picture stays until the next one."""
-    os.makedirs(os.path.dirname(os.fspath(LAST)), exist_ok=True); im.save(os.fspath(LAST))
+    os.makedirs(os.path.dirname(os.fspath(LAST)), exist_ok=True); im.crop((im.width // 2, round(im.height * .55), im.width, im.height)).save(os.fspath(LAST))  # the corner with the bag, not the chat
     got = {}
     for _, _, cell in cells(im):
         if filled(cell):

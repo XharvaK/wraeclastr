@@ -143,6 +143,13 @@ Areas far above the character's level belong to another character and do not cou
 - Words for `want` and `must`: life, mana, fire, cold, lightning, chaos, elemental, movement, rarity, energy shield, evasion, armour, runic ward, block, spirit, dps, physical dps, elemental dps, strength, dexterity,
   intelligence, attributes, sockets. And any other line as the game writes it, without its number: `"must": {"increased Mana Regeneration Rate": 30}`. A part of an ordinary modifier will do ("cast speed").
 - A word the market does not know stops the hunt and names the closest lines. So does one that kind of item cannot have, like block on a ring.
+- **A resistance that a find takes away** does not rule it out when runes can bring it back, in the find or in any other piece of armour (`tools/mend.py`). The engine measures the find together with them, and their price is part of its price.
+- **A find gets a socket** when the worn piece has one and an Artificer's Orb can add it. That orb and the runes are in the price too.
+- **What holds the build up is measured**: every line of the worn piece is taken off once, and one that costs 10% or more has to be on the new piece, like the Mana Leech without which a build runs dry.
+- **What a line is worth** comes from `coach.py worth`, and is measured again when a resistance falls short or gets full, or a kind of defence doubles or halves. A resistance counts only as far as it is missing.
+- **What the player wants kept**: `coach.py plan protect "Freeze Duration"` for somebody who dies when frozen. No hunt gives that away any more. `unprotect` takes it back.
+- **"Nearly the same, for less"** on a card: it costs 65% or less of a dearer find and is hardly behind, in damage, in survival and in sum. The note says which one it stands for.
+- Listings stay in `market_seen.json` for two hours, and the next hunt for that kind of item tries them again without asking the market.
 - When nothing at all is for sale, the hunt says what it asked for. Read that before you believe that nobody sells it, and ask for less.
 - A jewel goes into a Jewel Socket that is still empty, otherwise in the place of the one that does least. The hunt and `coach.py card item jewel "line" "line"` both say which.
 - An amulet for sale has no anoint. When the worn one has, the hunt puts the same notable on each it tries, and counts what the three Liquid Emotions for it cost today as part of the price. A corrupted amulet takes none, and one with its own keeps that.
@@ -157,7 +164,7 @@ Areas far above the character's level belong to another character and do not cou
 1. A total the market adds up itself (`pseudo`): Life, Mana, resistances, Movement Speed, Attributes. On every item.
 2. A number printed on the item (`equipment_filters`): Evasion, Energy Shield, Armour and Runic Ward on armour, Block on a shield, damage on what hits, Spirit on a sceptre, rune sockets. A ring has none of them. The bases in Path of Building say which kind of item has which.
 3. A line: "+48 to Spirit" on a body armour. Every origin of a line has its own id. `explicit` finds fractured and desecrated ones too, implicit, crafted, enchant and rune do not. So the search asks for "one of these origins has that much" (a `count` group). Adding
-   them up (a `weight` group) is refused without a login: "Query is too complex".
+   them up (a `weight` group) is refused without a login: "Query is too complex". So is a search with too many lines: 19 were fine, 21 were not (Dec 28, 2026).
 
 - "15% reduced" of something is "-15% increased" there: a most, on a number below zero.
 - Some lines have a twin with the same words on other items ("increased Attack Speed" of a weapon and of gloves). Sorting only works by the one that is really there. Path of Building's modifiers say which one rolls where.
@@ -196,7 +203,7 @@ and what the filter does not know. Every step from 2 up has a beam and a sound. 
 
 `coach.py bag --pictures` gets the pictures of the items once (about 640, 3 MB, from poe.ninja), `coach.py bag --key Home` names the key. Then, with the page open: open the bag in the game, press the key, and the page shows what stacks and has a price: large what is worth a Chaos Orb or more, then the small change. The card goes after a minute.
 
-- One press, one look at the screen. GGG's rules allow that and no more, so it never looks by itself. The key belongs to it only while the game is in front. The picture stays on this PC (`player/characters/<name>/auto/bag.png`, only the last one).
+- One press, one look at the screen. GGG's rules allow that and no more, so it never looks by itself. The key belongs to it only while the game is in front. The picture stays on this PC (`player/characters/<name>/auto/bag.png`, only the corner with the bag, and only the last one).
 - Gear, waystones and uniques are not priced: their modifiers only show with the pointer on them. The last line shows the squares with something like that. Uncut gems of all levels share one picture, so they count as the cheapest one, with a plus: 12+ Exalted.
 - The place of the bag is measured in the layout for a gamepad at 2560 x 1440 and taken to scale for other sizes. The layout for a mouse is not measured yet. Windows only.
 

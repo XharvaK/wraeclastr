@@ -254,9 +254,14 @@ def spent_points(c):
     return len(walked(character.allocated(c) - own)) + max(len(walked(s)) for s in sets.values())
 
 
+def points_over_level(c):
+    """Points on the tree more than one for each level. Below zero: that many of the levels were never spent."""
+    return spent_points(c) - ((c.get('level') or 1) - 1)
+
+
 def quest_points(c):
     """Passive points from quests that are on the tree already: everything walked, minus one per level."""
-    return min(max(spent_points(c) - ((c.get('level') or 1) - 1), 0), acts.QUEST_POINTS[-1])
+    return min(max(points_over_level(c), 0), acts.QUEST_POINTS[-1])
 
 
 def ascension_points(c): return sum(1 for i in character.allocated(c) if (reference.nodes().get(i) or {}).get('ascendancy_id') and not reference.nodes()[i]['start'] and reference.nodes()[i]['stats'])
