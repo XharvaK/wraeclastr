@@ -38,7 +38,7 @@ import argparse, collections, copy, json, math, os, re, sys, time, urllib.error,
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import acts, character, core, engine, facts, gear, imports, market, mend, now, pretend, prices, slots, totals, weapons, worth  # noqa: E402
+import acts, adapt, character, core, engine, facts, gear, imports, market, mend, now, pretend, prices, slots, totals, weapons, worth  # noqa: E402
 from core import read_json, write_json  # noqa: E402
 from market import NAMES, PERCENT, UNIT, bare, has, value, where  # noqa: E402
 
@@ -172,6 +172,12 @@ def wears(it):
                 has=[amount_of(k, v[k]) for k in NAMES if v[k]] + [f'{n} {a}' for a, n in market.points_of(it).items()] + ([holes(n)] if n else []) + worth.oddities(it)[0][:3])
 
 
+def resists(before, after, per):
+    """What the change of the resistances is worth, about. Points over the goal are worth little."""
+    one = lambda e: sum(per.get(f'+#% to {e} Resistance', (0, 0))) or (.45 if e != 'Chaos' else .2)
+    return sum(one(x['element']) * ((min(y['real'], y['cap']) - min(x['real'], x['cap'])) + .1 * (max(y['real'] - y['cap'], 0) - max(x['real'] - x['cap'], 0))) for x, y in zip(before['resistances'], after['resistances']))
+
+
 def judge(c, cls, act, before, worn, it, slot, spec):
     """An estimate of one listing against what is worn, good enough to choose what the engine tries. A plain sentence when it cannot be worn."""
     if totals.asks_level(it) > (c.get('level') or 1): return 'too high a level'
@@ -183,9 +189,7 @@ def judge(c, cls, act, before, worn, it, slot, spec):
     per, a, b = worth.load().get('per', {}), worth.score(worn or {}, resist=False), worth.score(it, resist=False)
     guess = worth.total(b[0] - a[0], b[1] - a[1]) + b[2] - a[2]
     if old['dps'] and new['dps']: guess += 80 * (new['dps'] / old['dps'] - 1)
-    for x, y in zip(before['resistances'], after['resistances']):  # points over the goal are worth little
-        one = sum(per.get(f"+#% to {x['element']} Resistance", (0, 0))) or (.45 if x['element'] != 'Chaos' else .2)
-        guess += one * ((min(y['real'], y['cap']) - min(x['real'], x['cap'])) + .1 * (max(y['real'] - y['cap'], 0) - max(x['real'] - x['cap'], 0)))
+    guess += resists(before, after, per)
     gain, lose = [], []
     for k in NAMES:
         d = new[k] - old[k]
@@ -205,7 +209,7 @@ def judge(c, cls, act, before, worn, it, slot, spec):
     points = {a: totals.least(after, a) - totals.least(before, a) for a in totals.SHORT.values()}
     words = lambda x, sign: [t for _, t in sorted(x, reverse=True)] + [f'{abs(d)} {a}' for a, d in points.items() if d * sign > 0]
     lost = unprotected(worn, it)
-    under = [f"{y['element']} drops under {y['goal']}%" for x, y in zip(before['resistances'], after['resistances']) if y['under'] and not x['under'] and y['element'] != 'Chaos']
+    under = [f"{y['element']} drops under {x['real'] if x['under'] else y['goal']}%" for x, y in zip(before['resistances'], after['resistances']) if y['element'] in mend.gaps(before, after)]
     carries = sum(market.points_of(it).values())
     return dict(gap=max([*short.values(), *soon.values()], default=0), score=round(guess, 2), after=shown(after), more=words(gain, 1), less=words(lose, -1) + gone[:2], also=also[:3], lost=lost, liked=round(worth.comfort(it) - worth.comfort(worn), 1), unsure=unsure,
                 warn=[f'{n} {a} short' for a, n in short.items()] + [f'{n} {a} short for gem level {wants[1]}' for a, n in soon.items() if a not in short] + under + [f'gives up {x}, which has to stay' for x in lost] + ([f'carries {carries} Attributes'] if carries >= 15 and not core.profile()['gear']['attributes'] else []))
@@ -576,9 +580,10 @@ def asks(cost, top): return CLEAR + DEAR * min(cost / top, 1)  # how many percen
 
 
 def real(j, cost, top):
-    """Is it clearly better for that price, without a hole somewhere else?"""
-    loss = -min(j['tried']['damage'], j['tried']['survival'], j['tried']['physical'], j['tried']['fire'], j['tried']['cold'], j['tried']['lightning'], j['tried']['chaos'] / 2, j['liked'])
-    return total_of(j) - (loss if loss > SLIP else 0) >= asks(cost, top) and whole(j)
+    """Is it clearly better for that price, without a hole somewhere else? What gets worse counts a second time, unless it is toughness that the player
+    can spare by what their deaths say (adapt.py)."""
+    t = j['tried']; soft = -min(t['damage'], j['liked']); hard = -min(t['survival'], t['physical'], t['fire'], t['cold'], t['lightning'], t['chaos'] / 2)
+    return total_of(j) - max(soft if soft > SLIP else 0, hard if hard > max(SLIP, adapt.now()['room']) else 0) >= asks(cost, top) and whole(j)
 
 
 def whole(j):
@@ -603,7 +608,7 @@ def hunt(spec=None):
     if not prices.load()['divine']: raise Stop(f'There are no prices for {prices.league()}, so I cannot tell what anything costs. Is the league in build.toml right?')
     spec, wait = read_spec(spec, c, act), wait_for(ONE_HUNT)
     if wait > 20: raise pause(wait)  # before it starts, not halfway
-    worth.measure(source, act, ahead)
+    adapt.refresh(); worth.measure(source, act, ahead)
     before = totals.numbers(c, cls, ahead); slot, category = gear.SLOTS[spec['slot']][0], spec['category']
     worn, x = slots.place(c) if slot == 'PassiveJewels' else (slots.worn_in(c, spec['slot']), None)
     if slot == 'PassiveJewels' and x is None: raise Stop('There is no Jewel Socket on the passive tree yet, so a jewel has no place to go.')
@@ -700,6 +705,16 @@ def settle(spec, worn, before, rated):
     return dict(spec=spec, worn=worn, before=before, cards=cards, note=note, best=best, tried=len(rated), good=len(good), unlinked=unlinked, rated=rated)
 
 
+def trades(rated):
+    """Nothing is clearly better, but something may be better in one way and worse in the other: the best of each, for the player to choose. Only
+    what can be worn, and only when both together still come out ahead."""
+    out = []
+    for word, k, other in (('for more damage', 'damage', 'survival'), ('for more safety', 'survival', 'damage')):
+        x = max((x for x in rated if whole(x[1]) and total_of(x[1]) > 0 and x[1]['tried'][k] >= CLEAR and x[1]['tried'][other] < -SLIP), key=lambda x: total_of(x[1]), default=None)
+        if x: out.append((word, x))
+    return out
+
+
 def called(r): return f"{r['item'].get('name')} for {r['listing']['price']['amount']:g} {r['listing']['price']['currency'].capitalize()}"
 
 
@@ -745,8 +760,10 @@ def main(argv=None):
     print(f"{f['total']} listings{' about as good as yours or better' if f['ways'] else ' with clearly more ' + re.sub(r'^[+]?#%? (?:to )?', '', spec['want'][0]) if spec['want'] else ''} for {label_of(spec)}{'' if f['every'] else ', too many to read all'}. Read {f['looked']}{f' and {n} from before' if (n := f['recalled']) else ''}, tried {f['tried']} on, {f['good']} are a clear upgrade." + (f" Left out {f['broke'].total()}: {', '.join(f'{n} {why}' for why, n in f['broke'].most_common(3))}." if f['broke'] else ''))
     print(f"At least: {f['asked'] or 'nothing in particular'}.")
     if f['lost']: print(f"Path of Building could not measure {len(f['lost'])}: {', '.join(map(str, f['lost'][:5]))}. If that is many, look at tools/engine.py before you trust this hunt.")
+    if adapt.now()['why']: print(f"How safety counts: {adapt.now()['why']}.")
     print(f"Worn now: {character.item_label({'name': worn.get('name'), 'base': worn.get('typeLine')}) if worn else 'nothing there'}\n{f['note']}")
     if not cards:
+        for word, x in trades(f['rated']): print(f"  a choice, not an upgrade, {word}: {x[0]['item'].get('name')}, {x[3]:.0f} Exalted, {', '.join(x[1]['facts'])}")
         for r, j, _, cost in sorted(f['rated'], key=lambda x: -total_of(x[1]))[:3]: print(f"  closest: {r['item'].get('name')}, {cost:.0f} Exalted, {', '.join(j['facts']) or 'nothing that can be measured'}; loses {', '.join(j['less']) or 'nothing'}")
         return
     show(f)

@@ -10,10 +10,12 @@
   coach.py now                fetch the character, then what changed, what is broken, what helps most
   coach.py now --watch        wait in the background and end when something is worth a message
   coach.py hunt boots --budget 10 --want life fire     a market hunt. Without a slot it does what hunt.json describes
+  coach.py pair gloves boots --max "10 divine"         two pieces that are good together, out of what the last hunts have read
   coach.py waystone "..."     can this build run that map?
   coach.py db ...             passives, gems, supports, bases and ways through the tree, 1.0 and later
   coach.py wiki "..."         the offline wiki copy
   coach.py tree               the passives that would help most, measured
+  coach.py adapt              what keeps this player alive and how much safety still counts, learned from their deaths
   coach.py worth              what one point of every stat is worth for this build
   coach.py numbers            Life, resistances, damage and the biggest hits, from Path of Building's engine
 
@@ -40,7 +42,7 @@ Every command knows --help. It starts the tool with the Python that setup prepar
 import os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-TOOLS = {'start': 'start', 'card': 'card', 'plan': 'plan', 'now': 'now', 'hunt': 'hunt', 'waystone': 'waystone', 'db': 'reference', 'wiki': 'wiki', 'tree': 'tree_scan', 'worth': 'worth', 'numbers': 'engine', 'filter': 'loot_filter', 'resale': 'resale', 'share': 'share',
+TOOLS = {'start': 'start', 'card': 'card', 'plan': 'plan', 'now': 'now', 'hunt': 'hunt', 'pair': 'pair', 'waystone': 'waystone', 'db': 'reference', 'wiki': 'wiki', 'tree': 'tree_scan', 'worth': 'worth', 'adapt': 'adapt', 'numbers': 'engine', 'filter': 'loot_filter', 'resale': 'resale', 'share': 'share',
          'sync': 'imports', 'login': 'login', 'profile': 'draft', 'update': 'update', 'upgrade': 'self_update', 'patch': 'patch', 'art': 'tree_art', 'prices': 'prices', 'trends': 'trends', 'sell': 'appraise', 'bag': 'bag', 'farm': 'farm', 'log': 'gamelog', 'characters': 'roster', 'play': 'roster', 'display': '../display/server', 'setup': '../setup'}
 
 

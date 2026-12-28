@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import acts, core, facts, pretend  # noqa: E402
+import acts, adapt, core, facts, pretend  # noqa: E402
 
 STATS = core.Mine('auto', 'stats.json')
 WANT = dict(life='Life', mana='Mana', es='EnergyShield', ward='Ward', armour='Armour', evasion='Evasion', spirit='Spirit', fire='FireMaximumHitTaken', cold='ColdMaximumHitTaken', lightning='LightningMaximumHitTaken',
@@ -138,6 +138,7 @@ def work(act, tests=(), again=False, ahead=None):
     s.update(first=r.get('first'), assumed=r['assumed'], gains={k: percent(v[:2]) for k, v in r['gains'].items()}, seen=r['seen'], now=r['now'], trouble=dict(r['trouble'], **{k: 'Path of Building has no such switch, or the word behind the = means nothing to it. See [fight] in build.toml' for k in r['strange']}))
     s.update({'import': at, 'act': act, 'body': body, 'how': how})
     core.write_json(STATS, s)
+    adapt.note(s, at)
     return s
 
 

@@ -16,6 +16,7 @@ import character, gear, market, pretend, prices, tables, totals, worth  # noqa: 
 ORB = "Artificer's Orb"
 # How many sockets that orb can add up to: two on a body armour, one on every other piece (wiki, Augment socket, Dec 12, 2026). More come from drops and corruption.
 UP_TO = {'Body Armour': 2}
+SMALL = 5      # percent a resistance that was short already may fall further
 MOST_RUNES = 3  # more than that is no small fix any more
 
 
@@ -95,8 +96,9 @@ def places(c, slot):
 
 
 def gaps(before, after):
-    """{element: percent missing} where the goal was reached before and is not any more. Chaos has no goal that has to be reached."""
-    return {y['element']: y['under'] for x, y in zip(before['resistances'], after['resistances']) if y['under'] and not x['under'] and y['element'] != 'Chaos'}
+    """{element: percent to bring back} where the goal was reached before and is not any more, or where a small gap of before becomes a big one.
+    Chaos has no goal that has to be reached."""
+    return {y['element']: y['under'] - x['under'] for x, y in zip(before['resistances'], after['resistances']) if y['under'] - x['under'] > (SMALL if x['under'] else 0) and y['element'] != 'Chaos'}
 
 
 def close(c, slot, before, after, most):

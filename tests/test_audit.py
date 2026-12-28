@@ -97,7 +97,7 @@ def test_weapon_dps_and_market_value_handle_annotated_aps():
 
 def test_server_look_into_the_bag_catches_system_exit(monkeypatch):
     shown = []
-    monkeypatch.setattr(server.pc, 'picture_of', lambda w: 'img')
+    monkeypatch.setattr(server.pc, 'picture_of', lambda w: 'img', raising=False)  # only there in Windows
     monkeypatch.setattr(server.bag, 'read', lambda pic, odd: [('Exalted Orb', 1, True)])
     monkeypatch.setattr(server.bag, 'show', lambda found, odd: shown.append(found))
     monkeypatch.setattr(server.bag, 'say', lambda title, lines: shown.append((title, lines)))

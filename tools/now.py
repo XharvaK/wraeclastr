@@ -16,7 +16,7 @@ import argparse, hashlib, json, math, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'display')]
-import acts, character, core, engine, draft, facts, farm, gamelog, gear as gearing, imports, prices, reference, roster, slots, sync, todo, totals, trends, worth  # noqa: E402
+import acts, adapt, character, core, engine, draft, facts, farm, gamelog, gear as gearing, imports, prices, reference, roster, slots, sync, todo, totals, trends, worth  # noqa: E402
 from core import clock, read_json, write_json  # noqa: E402
 from totals import SHORT  # noqa: E402
 
@@ -194,7 +194,7 @@ def count_again(again=False):
             tests = [[j['key'], *j['test']] for j in s['open'] if j.get('test')]
             tests += [['node:' + r['target'], 'nodes', r['target'], ' '.join(map(str, r['ids'][1:]))] for r in s['routes'][:4]]  # each on its own, against the tree of today
             tests += [['line:' + x, 'stat', x] for x in dict.fromkeys(x for r in s['routes'][:4] for x in lines_of(r))]  # does each line on the way do anything?
-            engine.work(act, tests + slots.tests(c, attributes_short(c, n), n), again, ahead)
+            adapt.refresh(); engine.work(act, tests + slots.tests(c, attributes_short(c, n), n), again, ahead)
             import card
             open_sockets = {j['key'].partition(':')[2] for j in s['open'] if j['key'].startswith('socket:')}
             want_supports = [k['name'] for k in s['skills'] if k['name'] in open_sockets and k['kind'] != 'buff']

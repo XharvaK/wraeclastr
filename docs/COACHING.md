@@ -224,6 +224,9 @@ coach.py wiki "resistance penalty"
 
 - One exact item per link, always. Never a loose search. Never buy, bid or message anyone.
 - "2 Dexterity short" on a card means one travel passive first, then wear it. Say that in the same message.
+- "How safety counts" in a hunt says what the deaths in the log have taught it. Say it in one sentence when it decides the answer. The player sees it differently? Theirs wins: `plan protect` for a line that has to stay, `damage_weight` in `build.toml` for the rest.
+- "A choice, not an upgrade": say both sides with their numbers and let the player choose.
+- Two pieces together, for example gloves and boots: hunt each of them, then `coach.py pair gloves boots --max "10 divine"`. Say first whether the money for both is there, which one is bought first, and that the second is not bought when the first is gone.
 - The market allows only so many searches. When the hunt says it needs a pause, tell the player when, and do not try another way.
 
 ## 9. Working safely

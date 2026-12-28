@@ -12,7 +12,7 @@ import math, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import acts, character, core, engine, gear, imports, reference, tables, totals  # noqa: E402
+import acts, adapt, character, core, engine, gear, imports, reference, tables, totals  # noqa: E402
 
 FILE = core.Mine('auto', 'worth.json')
 LEVELS = 3
@@ -176,7 +176,9 @@ def score(it, per=None, resist=True):
     return d, s, more
 
 
-def total(damage, survival): return damage * core.profile()['fight']['damage_weight'] + survival
+def total(damage, survival):
+    """Both as one number. What survival counts is learned from how the player fares (adapt.py), the weight in the profile is theirs to set."""
+    return damage * core.profile()['fight']['damage_weight'] + survival * adapt.now()['safety']
 
 
 def comfort(it):
