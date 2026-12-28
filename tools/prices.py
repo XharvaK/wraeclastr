@@ -27,6 +27,16 @@ def league():
 def solo(): return bool(re.search(r'\bSSF\b|Solo Self-Found', core.profile()['character']['league'] or ''))
 
 
+FORGED = re.compile(r"^(Runeforged|Runemastered|Runefather's) ")  # what the Verisium Anvil makes of a base. Nothing drops like that
+WORTH_FORGING = 3  # Chaos more than before, because the Verisium costs something too, and only the anvil shows how much
+
+
+def forged(book, name, base):
+    """(what sellers ask, how many are for sale) for this unique once it is runeforged, None when that is hardly more or hardly anybody sells one. A fact and no advice: what the anvil takes is on no list."""
+    ex = next((ex for n, b, ex, _ in book['uniques'] if (n, b) == (name, base)), 0); chaos = (book['stack'].get('Chaos Orb') or [15])[0]
+    return max(((e, c) for n, b, e, c in book['uniques'] if n == name and FORGED.match(b) and FORGED.sub('', b) == base and c >= 20 and e >= ex + WORTH_FORGING * chaos), default=None)
+
+
 def ask(path):
     req = urllib.request.Request(API + path, headers={'User-Agent': 'Mozilla/5.0 (compatible; wraeclastr)'})
     with urllib.request.urlopen(req, timeout=20) as r: return json.load(r)

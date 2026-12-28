@@ -263,6 +263,22 @@ def test_plain_bases_have_to_sell(world):
     assert lit('Gold Ring', 82) and not lit('Gold Ring', 81) and lit('Iron Ring', 82) and not lit('Leather Vest', 84)
 
 
+def test_the_sound_and_the_page_say_the_same(world, quick, monkeypatch):
+    """Edge of Confluence rang like something great and the page called it junk: NeverSink had no block for its base, so it was "unknown"."""
+    import appraise
+    b = dict(at=9e9, league='Somewhere', divine=300, stack={k: [v, 100, 'Currency'] for k, v in STACK.items()}, uniques=[*UNIQUE, ['Edge', 'Arced Blade', .9, 6962], ['Edge', 'Runeforged Arced Blade', 134, 43], ['Benevolence', 'Commander Sword', 481, 6895], ['No Such', 'Base Nobody Knows', 900, 50]])
+    core.write_json(prices.FILE, b); text = NS + '\nShow # $type->uniques $tier->restex !utility_unknownitem\n\tRarity Unique\n\tSetFontSize 45\n\tPlayAlertSound 1 300\n'
+    there = lf.unique_bases(b); assert {'Arced Blade', 'Commander Sword'} <= there and not there & {'Runeforged Arced Blade', 'Base Nobody Knows'}, 'only names of the game, or it refuses the filter'
+    item = lambda name, base: appraise.read(f'Item Class: Swords\nRarity: Unique\n{name}\n{base}\n--------\nItem Level: 79\n')[0]; words = NAMES | there; loud, tiered = lf.rated(text)
+    for made in (lf.ground(NEED, words, text, b), lf.layer({**NEED, 'act': 2}, lf.money(words, loud, tiered, b), words)):
+        B = lf.blocks_of(made + '\n' + lf.paint(text, 1))
+        for name, base, rings in (('Edge', 'Arced Blade', False), ('Benevolence', 'Commander Sword', True)):
+            hit = lf.first(B, BaseType=base, Rarity='Unique', AreaLevel=80, Class='Swords'); said = appraise.judge(item(name, base))
+            assert 'unknown' not in hit[1] and any('AlertSound' in x for x in hit[3]) == rings == ('ASK' in said[1]), (name, hit, said)
+    assert 'runeforged ones ask 11 Chaos, 43 for sale' in appraise.judge(item('Edge', 'Arced Blade'))[-1]
+    assert 'can also be Headhunter' in appraise.judge(item('Waistgate', 'Heavy Belt'))[-1], 'the sound was for the other one on that base'
+
+
 def test_gear_has_a_bar_of_its_own(world, quick):
     """Orbs from 1 Chaos on, gear only from 5, and only what sells for that the way it drops."""
     world['filter']['least_gear'] = '5 chaos'; high = 5 * LINE

@@ -43,7 +43,7 @@ def summed(x, w, price):
     if keep: title = f"{name}: {'wear it' if word.startswith('WEAR') else 'stash it' if word.startswith('STASH') else 'your choice'}"
     elif price is None: title = f'{name}: one moment'
     elif ask: title = f"{name}: sell it, {ask[1]}{' or more' if 'OR MORE' in p else ''}"
-    elif p.startswith('NOT WORTH'): title = f'{name}: junk'
+    elif p.startswith('NOT WORTH'): title = f'{name}: junk' + (' as it is' if any('runeforged ones ask' in l for l in price) else '')
     elif p.startswith('IDENTIFY'): title = f'{name}: identify it first'
     else: title = f'{name}: no price'
     lines = []

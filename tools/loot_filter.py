@@ -111,6 +111,12 @@ def based(text): return {x for line in re.findall(r'(?m)^\s*BaseType([^\n]*)', t
 known_bases = based
 
 
+def unique_bases(book):
+    """What a unique with a price can drop on, by the names the game itself has. NeverSink's filter does not know the newest ones, and what no block
+    names ends as "unknown" there, with the sound of something great."""
+    there = gear.bases(); return {base for _, base, _, _ in book['uniques'] if base in there and not prices.FORGED.match(base)}
+
+
 def rated(text):
     """(names the filter gives a sound already, bases of uniques it rates). Those keep the look NeverSink gave them."""
     loud, tiered = set(), set()
@@ -231,7 +237,8 @@ def money(known_, loud, tiered, d=None):
     for name, base, ex, _ in d['uniques']: plain[base].append(ex)
     for base, all_ in plain.items():
         step = next((s for s in (LOUD, WELL) if min(all_) >= s), None)
-        if step and base in tiered and base not in loud: out['unique'][step].append(base)
+        if step and base in known_ and base not in loud: out['unique'][step].append(base)
+        elif base in known_ and base not in tiered and base not in loud: out['unique'][0].append(base)  # NeverSink has no place for it and would call it unknown
     return out
 
 
@@ -251,6 +258,7 @@ def layer(n, sells, names_known, classes_known=None):
     if hide_classes: add(False, 'never shown, because the build profile says so', ['Rarity Normal Magic Rare', f'Class == {names(hide_classes)}'])
     if hide_bases: bases(False, 'never shown, because the build profile says so', ['Rarity Normal Magic Rare'], hide_bases, ())
     for step in (LOUD, WELL): bases(True, f'uniques that sell for {step} Exalted or more', ['Rarity Unique'], sells['unique'][step], SELLS_UNIQUE[step])
+    bases(True, 'uniques that bring little', ['Rarity Unique'], sells['unique'].get(0, []), looks.look('unique', 1))
     for kind, levels in sorted(sells['gem'].items()):
         for k in sorted(levels): add(True, 'an uncut gem that sells very well', [f'GemLevel {k}', f'BaseType "Uncut {kind} Gem"'], looks.look('socket', 3))
     rare, clean = 'Rarity Rare', 'Corrupted False'
@@ -492,7 +500,7 @@ def paint(text, less=0):
 
 def compose(s=None, book=None):
     """(the whole filter as text, what the character needs, strictness, NeverSink's version). book: the prices, without it those of the installed filter."""
-    n = needs(s); k = strictness(n['level'], n['act']); text = original(k); words = known(text); n['orbs'] = orbs_hidden(text)
+    n = needs(s); k = strictness(n['level'], n['act']); text = original(k); words = known(text) | unique_bases(book or made_with()); n['orbs'] = orbs_hidden(text)
     if n['act'] >= core.ENDGAME and not core.profile()['filter']['own_gear']: n.update(armour={}, weapons={}, hands=[], rings=[], jewel=None)
     selling = bool((core.profile()['filter']['least'] or core.profile()['filter']['least_gear']) and n['act'] >= core.ENDGAME and not prices.solo())
     mine = ground(n, words, text, book) if selling else layer(n, money(words, *rated(text), book), words, known_classes(text))

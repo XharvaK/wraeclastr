@@ -158,19 +158,22 @@ def unique(x, b):
     known = {base: (ex, n) for name, base, ex, n in b['uniques'] if name == x['name']}; ex, n = known.get(x['base'], (None, 0)); x['found'] = dict(ex=ex, sure=True) if ex else None
     if ex is None: return ['VERDICT: NO PRICE, the list does not have it.']
     chaos = (b['stack'].get('Chaos Orb') or [15])[0]; fact = f'FACTS: {money(ex)} on the price list, {n} for sale'
-    if ex < chaos: return [f'VERDICT: {verdict(ex)}', fact]
+    anvil = None if x['corrupted'] else prices.forged(b, x['name'], x['base'])
+    more = [f'CATCH: runeforged ones ask {money(anvil[0])}, {anvil[1]} for sale. The Verisium Anvil shows what it costs'] if anvil else []
+    luck = max(((e, name) for name, base, e, _ in b['uniques'] if base == x['base'] and name != x['name'] and b['divine'] and e >= b['divine']), default=None)
+    if ex < chaos: return [f'VERDICT: {verdict(ex)}', fact, *([f'CATCH: this base can also be {luck[1]}, {money(luck[0])}, and only that one is worth the sound'] if luck else []), *more]
     category = gear.base_category(gear.base_of(x['it'])) if gear.base_of(x['it']) else None; rolls = []
     for l in x['lines'] if category else []:
         ids = market.ids_of(l['text'], category); m = [float(k) for k in re.findall(r'\d+(?:\.\d+)?', l['text'])]
         if l['where'] != 'explicit' or not ids or ids[0][1] < 0 or 'reduced' in l['text']: continue
         if not m: rolls.append((l['text'], ids[0][0], None))  # a line that some of them have and others do not
         elif l['wide']: rolls.append((l['text'], ids[0][0], .97 * sum(m) / len(m)))
-    if not rolls: return [f'VERDICT: {verdict(ex)}', fact]
+    if not rolls: return [f'VERDICT: {verdict(ex)}', fact, *more]
     total, cheap = listed(question(category, {}, rolls, len(rolls), x['corrupted'], name=x['name'], type=x['base']))
-    if not cheap: return [f'VERDICT: {verdict(ex, True)}', fact + '. Nobody sells one that rolled as well in everything']
+    if not cheap: return [f'VERDICT: {verdict(ex, True)}', fact + '. Nobody sells one that rolled as well in everything', *more]
     here = cheap[min(2, len(cheap) - 1)][0]; x['found'] = dict(ex=here, sure=total >= ENOUGH); out = [f'VERDICT: {verdict(here, total < ENOUGH)}', fact, f"{total} rolled at least as well in everything. The cheapest: {', '.join(money(e) for e, _ in cheap[:6])}"]
     if not .5 < here / ex < 2: out.append('CATCH: the price list and the market are far apart. Look at the listings before you decide')
-    return out
+    return out + more
 
 
 def main(argv=None):
