@@ -47,7 +47,7 @@ def test_all_digits_stand_on_the_line():
 @pytest.mark.parametrize('high', [1080, 1440, 2160])
 def test_everything_can_be_drawn_with_little_to_say(high):
     p = paint.Paint(high)
-    for pic, m in (p.look({}), p.whisper('Level 93'), p.whisper('A very long line that does not end where it should ' * 4, 'and more ' * 40), p.tag('1.9', None, True), p.verdict(dict(name='Rune Fist', word='One moment'))):
+    for pic, m in (p.rates([dict(rate=16.25, icons=[None, None], line=[17.0, 16.25], day=None)] * 3), p.next([dict(a='Level 93')] * 4), p.next([dict(a='Breach ' * 30, b='stabilise ' * 40)]), p.whisper('Level 93'), p.whisper('A very long line that does not end where it should ' * 4, 'and more ' * 40), p.tag('1.9', None, True), p.verdict(dict(name='Rune Fist', word='One moment'))):
         assert pic.mode == 'RGBA' and 0 < pic.width < high * 16 / 9 and pic.height < high / 2
 
 

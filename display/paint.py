@@ -158,27 +158,28 @@ class Paint:
         x0, y0, x1, y1 = box; lo, hi = min(line), max(line); s = 3; big = Image.new('L', ((x1 - x0) * s, (y1 - y0) * s)); at = [(i * (big.width - 1) / (len(line) - 1), (big.height - 4 * s) * (1 - (v - lo) / ((hi - lo) or 1)) + 2 * s) for i, v in enumerate(line)]
         ImageDraw.Draw(big).line(at, fill=255, width=self.u(2.2) * s, joint='curve'); ink = Image.new('RGBA', (x1 - x0, y1 - y0), colour); ink.putalpha(big.resize(ink.size, Image.LANCZOS)); im.alpha_composite(ink, (x0, y0))
 
-    def look(self, s, shop=None):
-        """What matters at one glance, for as long as the key is held: the rates, what is next, the shop. Life, resistances and level the game shows itself."""
-        jobs = [j for j in s.get('jobs') or [] if j.get('kind') != 'done'][:4]; W, H, p = self.u(1240), self.u(172 + 84 + 43 * max(len(jobs) - 1, 1) + 28), self.u(26); im, m = self.plate(W, H, solid=244); d = ImageDraw.Draw(im); X, Y = m + p, m
-        rule = lambda x0, y0, x1, y1: d.line((x0, y0, x1, y1), fill='#3a352b', width=1)
-        third = (W - 2 * p) // 3; rates = (s.get('rates') or {}).get('lines') or []
-        for i, r in enumerate(rates[:3]):
-            x = X + i * third + (self.u(24) if i else 0); y = Y + self.u(62); room = third - self.u(48)
-            if i: rule(X + i * third, Y + self.u(22), X + i * third, Y + self.u(150))
-            num = f"{r['rate']:,.0f}" if r['rate'] >= 100 else f"{r['rate']:.1f}"; a, b = (icon(f, self.u(40)) for f in r['icons']); e = self.write(im, x, y, '1', 40, BONE, BIG); self.place(im, a, e + self.u(5), y - self.u(34)); e += self.u(54)
-            e = self.write(im, e, y, '=', 32, ASH) + self.u(9); e = self.write(im, e, y, num, 50, LEAF, BIG); self.place(im, b, e + self.u(6), y - self.u(34)); hour = 100 * (r['line'][-1] / r['line'][-2] - 1) if len(r['line']) > 1 and r['line'][-2] else None
-            self.chart(im, (x, Y + self.u(78), x + room, Y + self.u(112)), r['line'][-48:], GOLD_LO); q = x
+    def rates(self, lines):
+        """The orbs against each other, one below the other, for the corner top left: what one is worth, the last two days, and the change in an hour and in a day."""
+        W, row, p = self.u(392), self.u(148), self.u(22); im, m = self.plate(W, row * len(lines) + self.u(8), solid=240); d = ImageDraw.Draw(im); x = m + p
+        for i, r in enumerate(lines):
+            top = m + i * row; y = top + self.u(56); a, b = (icon(f, self.u(40)) for f in r['icons']); num = f"{r['rate']:,.0f}" if r['rate'] >= 100 else f"{r['rate']:.1f}"
+            if i: d.line((x, top + self.u(4), m + W - p, top + self.u(4)), fill='#3a352b', width=1)
+            e = self.write(im, x, y, '1', 40, BONE, BIG); self.place(im, a, e + self.u(5), y - self.u(34)); e = self.write(im, e + self.u(54), y, '=', 32, ASH) + self.u(9); e = self.write(im, e, y, num, 50, LEAF, BIG); self.place(im, b, e + self.u(6), y - self.u(34))
+            self.chart(im, (x, top + self.u(70), m + W - p, top + self.u(102)), r['line'][-48:], GOLD_LO); hour = 100 * (r['line'][-1] / r['line'][-2] - 1) if len(r['line']) > 1 and r['line'][-2] else None
             for name, v in (('1H', hour), ('24H', r.get('day'))):
-                if v is not None: q = self.write(im, q, Y + self.u(144), name, 20, ASH) + self.u(7); q = self.write(im, q, Y + self.u(144), f'{v:+.1f}%'.replace('-', '\u2212'), 22, RISE if v >= 0 else FALL, BOLD) + self.u(22)
-        top = Y + self.u(172); rule(X, top, m + W - p, top); mid = X + round((W - 2 * p) * .6); self.write(im, X, top + self.u(42), 'Next', 30, LEAF, BIG); room = mid - X - self.u(40); y = top + self.u(84)
+                if v is not None: x = self.write(im, x, top + self.u(133), name, 20, ASH) + self.u(7); x = self.write(im, x, top + self.u(133), f'{v:+.1f}%'.replace('-', '\u2212'), 22, RISE if v >= 0 else FALL, BOLD) + self.u(22)
+            x = m + p
+        return im, m
+
+    def next(self, jobs):
+        """What is next, for the corner bottom left. As wide as its longest line."""
+        p, gap, room, rows = self.u(22), self.u(28), self.u(600), []
         for j in jobs:
-            d.polygon([(X + self.u(7), y - self.u(14)), (X + self.u(13), y - self.u(8)), (X + self.u(7), y - self.u(2)), (X + self.u(1), y - self.u(8))], fill=GOLD_LO); x = X + self.u(28)
-            e = self.write(im, x, y, self.cut(j['a'], 25, room - self.u(28), BOLD), 25, BONE, BOLD); more = self.cut((j.get('b') or '').partition('. ')[0], 22, room - (e - X) - self.u(12)); more and self.write(im, e + self.u(12), y, more, 22, ASH); y += self.u(43)
-        rule(mid, top + self.u(20), mid, m + H - self.u(20)); x = mid + self.u(28); right = m + W - p
-        if shop:
-            self.write(im, x, top + self.u(42), 'Shop', 30, LEAF, BIG); div = files().get('Divine Orb'); self.write(im, right - self.u(38), top + self.u(42), f"{shop['up']:.1f}", 34, BONE, BIG, 'rs'); self.place(im, icon(div, self.u(32)), right - self.u(33), top + self.u(16))
-            self.write(im, x, top + self.u(84), self.cut(shop['last'], 22, right - x), 22, ASH)
+            a = self.cut(j['a'], 25, room, BOLD); w = self.wide(a, 25, BOLD); b = self.cut((j.get('b') or '').partition('. ')[0], 22, room - w - self.u(12)); rows.append((a, b, w + (self.u(12) + self.wide(b, 22) if b else 0)))
+        im, m = self.plate(max(r[2] for r in rows) + gap + 2 * p, self.u(62 + 41 * len(rows)), solid=240); d = ImageDraw.Draw(im); x = m + p; self.write(im, x, m + self.u(42), 'Next', 30, LEAF, BIG)
+        for i, (a, b, _) in enumerate(rows):
+            y = m + self.u(82 + 41 * i); c, k = (x + self.u(7), y - self.u(8)), self.u(6); d.polygon([(c[0], c[1] - k), (c[0] + k, c[1]), (c[0], c[1] + k), (c[0] - k, c[1])], fill=GOLD_LO); e = self.write(im, x + gap, y, a, 25, BONE, BOLD)
+            if b: self.write(im, e + self.u(12), y, b, 22, ASH)
         return im, m
 
 

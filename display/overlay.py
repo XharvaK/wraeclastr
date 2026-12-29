@@ -8,7 +8,7 @@
   coach.py overlay --stop         ends it
 
 One key does two things. A tap looks at the screen once and puts a price next to everything that has one: the choices of a list, and what is in the bag.
-Another tap takes the prices away. Holding it shows the rates, what is next and the shop, and letting go hides it all.
+Another tap takes the prices away. Holding it shows the rates top left and what is next bottom left, and letting go hides it all.
 By itself it shows only: an item you copied, a map the coach looked at, a new level, a line from the coach, and what was sold.
 
 It is a program of its own next to the game: it reads nothing of the game's memory, changes none of its files, presses no key and clicks nothing. It looks at
@@ -25,6 +25,7 @@ LOOK = core.Mine('auto', 'overlay.png')  # the last picture of the screen
 STOP = core.Mine('auto', 'overlay.stop')
 HOLD = .3        # seconds after which a press is a hold
 STAYS = 9        # seconds the prices stay: the list under them may be gone by then
+LOW = 330        # how far above the lower edge the list ends, on a screen 1440 high: the globe with the life is below it
 STICKS = 0x00C0  # both sticks pressed, as Windows numbers the buttons of a gamepad
 
 
@@ -164,7 +165,7 @@ class Overlay:
         """From any thread: what stands there now under that name. The window itself is made by the thread that keeps them."""
         with self.lock: self.jobs.append((name, sheets))
 
-    def news(self, head, text='', pic=None, stays=7): self.put('news', [(*self.paint.whisper(head, text, pic), self.rect[0] + self.paint.u(36), self.rect[1] + self.paint.u(400), stays, self.paint.u(60))])
+    def news(self, head, text='', pic=None, stays=7): self.put('news', [(*self.paint.whisper(head, text, pic), self.rect[0] + self.paint.u(36), self.rect[1] + self.paint.u(520), stays, self.paint.u(60))])
 
     # what the page knows
 
@@ -172,11 +173,6 @@ class Overlay:
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{core.settings()['display']['port']}/state.json", timeout=3) as r: self.state = json.loads(r.read())
         except (OSError, ValueError): self.state = json.loads(json.dumps(now.refresh(), default=str))  # the page is closed: worked out here
-
-    def selling(self):
-        book, rows = prices.load(), shop.book(); gone = sorted((x for x in rows if (x.get('gone') or {}).get('price')), key=lambda x: -x['gone']['at'])
-        if not rows or not book['divine']: return None
-        return dict(up=sum(shop.worth(x['asks']) for x in shop.open_(rows)) / book['divine'], last=f"Last sold: {gone[0]['name']}, {shop.said(gone[0]['gone']['price'])}" if gone else 'Nothing sold yet')
 
     def follow(self):
         """In a thread: what is new since the last look, and the state for the next time the key is held."""
@@ -225,9 +221,16 @@ class Overlay:
         except Exception as e: say(f'tap: {type(e).__name__}: {e}'); self.news('That did not work', 'Tell your coach', stays=4)
         finally: self.busy = False
 
+    def glance(self):
+        """[(picture, its shadow, left, top)] of what holding the key shows: the rates top left, what is next bottom left. The middle of the screen stays free."""
+        s, u, (l, t, _, b), out = self.state or {}, self.paint.u, self.rect, []; rates = (s.get('rates') or {}).get('lines') or []; jobs = [j for j in s.get('jobs') or [] if j.get('kind') != 'done'][:4]
+        if rates: out.append((*self.paint.rates(rates), l + u(28), t + u(28)))
+        if jobs: pic, m = self.paint.next(jobs); out.append((pic, m, l + u(28), b - u(LOW) - pic.height + 2 * m))
+        return out
+
     def hold(self):
         if not self.state: return self.news('One moment', stays=2)
-        pic, m = self.paint.look(self.state, self.selling()); l, t, r, b = self.rect; self.put('look', [(pic, m, (l + r - pic.width + 2 * m) / 2, t + (b - t) * .2, None, 0)])
+        self.put('look', [(*x, None, self.paint.u(50)) for x in self.glance()])
 
     def pressed(self, xinput):
         if u32.GetAsyncKeyState(self.key) & 0x8000: return True
