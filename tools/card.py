@@ -670,7 +670,7 @@ def item(h, slot, lines, base=None, quality=None, level=None, name=None, unique=
     stop = ([f"it asks for level {totals.asks_level(it)}"] if totals.asks_level(it) > lv else []) + [f'{n} {a} short' for a, n in short.items()] + ([f"{-after['spirit']['spare']} Spirit too much is reserved then, a buff goes off"] if after['spirit']['spare'] < min(0, h.n['spirit']['spare']) else [])
     before = {k: m['now'][k] for k in facts.HITS}; then = {**before, **{k: v[1] for k, v in facts.moved(m['seen']).items() if k in before}}; weak, low = min(before, key=before.get), min(then, key=then.get); side = 100 * (then[low] / max(before[weak], 1) - 1)  # where the character dies first
     better = r['total'] >= CLEAR; much = r['total'] >= 4 * CLEAR; one_node = short and sum(short.values()) <= hunt.ONE_NODE and totals.asks_level(it) <= lv and after['spirit']['spare'] >= min(0, h.n['spirit']['spare']) and (much or not falls); mend = ' Then fix the resistance it takes away.' if falls else ''; old = slots.name_of(worn) if worn else None
-    lose = hunt.loss(dict(tried={k: m[k] for k in engine.TRIED}, liked=0))
+    lose = hunt.loss(dict(tried={k: m[k] for k in engine.TRIED}))
     if better and not stop and lose >= 4 * CLEAR and r['total'] - lose < CLEAR:  # evading more often is no comfort to somebody who dies from one hit
         worst = f"the biggest {low} hit survived goes from {facts.hit(before[low])} to {facts.hit(then[low])}" if then[low] < before[low] else f'something gets {lose:.0f}% worse'
         verdict = f"A REAL CHOICE: better in sum, but {worst}. Say both sides and ask."

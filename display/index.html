@@ -174,19 +174,17 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 /* shopping: the finds get the whole screen, next to what is worn */
 .shop #next,.shop #work,.shop #say.coach{display:none}#page.shop>#plan{height:auto;grid-template-columns:minmax(0,1fr);flex:1 1 0}.shop #left.board{grid-area:1/1;padding:0}.shop #left.board::before{display:none}
 .shop .bar h2{font-size:2rem}.shop .bar p{font-size:1.25rem}
-#finds{flex:1;min-height:0;display:grid;grid-template-columns:16.4rem repeat(var(--n),minmax(0,24rem));justify-content:center;gap:.9rem}
-.find{--m:2.75rem;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:.12rem;min-height:0;overflow:hidden auto;text-align:center;padding:.7rem .7rem .6rem;border:1px solid color-mix(in srgb,var(--c),transparent 62%);border-radius:.25rem;background:radial-gradient(110% 9rem at 50% 0,color-mix(in srgb,var(--c),transparent 78%),transparent),linear-gradient(#1a1a19,#101010);font-size:1.4rem;line-height:1.22}
+#finds{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,27rem));justify-content:center;gap:1.1rem}#finds.few{grid-template-columns:repeat(var(--n),minmax(0,34rem))}
+.find{--m:2.1rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;min-height:0;overflow:hidden auto;scrollbar-width:none;text-align:center;padding:1rem 1.2rem .9rem;border:1px solid color-mix(in srgb,var(--c),transparent 62%);border-radius:2px;background:radial-gradient(110% 12rem at 50% 0,color-mix(in srgb,var(--c),transparent 80%),transparent),linear-gradient(#1a1a19,#101010);font-size:1.4rem;line-height:1.22}
 button.find:hover,button.find:focus-visible{border-color:var(--gold-hi)}
-.find.worn{--m:2.3rem;padding-inline:.2rem;border-color:transparent;background:none;opacity:.8}#finds.few button{--m:3.3rem}
-.find .pic{height:5.4rem;display:grid;place-items:center}.find .pic:empty{height:0}.find .pic img{max-height:5.4rem;max-width:9rem}
+.find .pic{flex:none;height:5.6rem;display:grid;place-items:center}.find .pic:empty{height:0}.find .pic img{max-height:5.6rem;max-width:10rem}
 .find>b{font-family:var(--big);font-size:1.9rem;line-height:1.05;color:var(--c);text-wrap:balance}.find>small{font-size:1.12rem;color:var(--ash)}
-.find .price{font-family:var(--big);font-size:2.2rem;line-height:1.2;color:var(--gold)}
-.find .why{font-size:1.15rem;line-height:1.3;color:var(--gold);letter-spacing:.02em}.find .price{line-height:1.05;margin-top:.15rem}.find .price i{margin-left:.5rem;font-style:normal;font-family:"Sitka Subheading","Sitka Text","Constantia",serif;font-size:1.12rem;line-height:1.3;color:var(--ash)}.find .worth{display:grid;gap:.1rem;margin-top:.3rem;font-size:1.12rem;line-height:1.15;color:var(--ash)}.find .worth b{font-family:var(--big);font-size:1.55rem;font-weight:400;line-height:1.1;margin-right:.4rem;white-space:nowrap}
-.find.rated .pic{height:3.8rem}.find.rated .pic:empty{height:0}.find.rated .pic img{max-height:3.8rem}.find.rated .minis{margin:.45rem 0 .3rem}
-.minis{display:flex;justify-content:center;gap:.75rem;margin:.6rem 0 .5rem}.mini b{display:block;font-family:var(--big);font-size:1.6rem;line-height:1.1;margin-top:.15rem}.mini.short b{color:var(--warn)}
-.mini em{font-style:normal;font-size:1.25rem;line-height:1.1;color:var(--ash)}.mini em.same{font-size:1rem}
-.find .also{color:var(--gold)}.find .up{color:var(--gem)}.find .down{color:var(--warn)}.find p{text-wrap:balance}
-.find .watch{flex:none;margin-top:auto;padding-top:.45rem;align-self:stretch;border-top:1px solid var(--line);color:var(--warn);font-size:1.25rem;line-height:1.2;text-wrap:balance}
+.find .price{font-family:var(--big);font-size:2.9rem;line-height:1.05;color:var(--gold)}.find .why{font-size:1.45rem;line-height:1.25;color:var(--bone);text-wrap:balance}
+/* what changes for the character: now, and with it on */
+.worth{display:grid;grid-template-columns:repeat(3,auto);justify-content:center;align-items:center;gap:.1rem 1.1rem;margin:.7rem 0 .5rem}.worth>div{display:contents}
+.worth span{display:flex;align-items:center;gap:.5rem;text-align:left;font-size:1.4rem;line-height:1.1;color:var(--bone)}.worth i{font-style:normal;text-align:right;font-family:var(--big);font-size:1.5rem;color:var(--ash)}.worth b{text-align:right;font-family:var(--big);font-size:2.3rem;font-weight:400;line-height:1.05;white-space:nowrap}
+.worth .up b,.find .up{color:var(--gem)}.worth .down b,.find .down{color:var(--warn)}.find .also{color:var(--gold)}.find p{text-wrap:balance}
+.find .watch{flex:none;margin-top:.5rem;padding-top:.55rem;align-self:stretch;border-top:1px solid var(--line);color:var(--warn);font-size:1.25rem;line-height:1.2;text-wrap:balance}
 /* the bag, over the whole screen like the rates: what all of it is worth on the left, the best things large beside it, the rest below them.
    The line at the bottom runs out with the minute it stays */
 #haul{position:fixed;inset:4.65rem 1.5rem 3.35rem;z-index:6;display:none;grid-template-columns:21rem minmax(0,1fr);gap:.75rem;background:var(--pit)}#haul.on{display:grid}
@@ -304,7 +302,7 @@ function panel(id,html){const e=$(id),size=()=>e.clientWidth+'x'+e.clientHeight;
 /* a list never runs out of its panel: the last lines go, and they are the ones that matter least */
 function fit(id){const e=$(id),over=()=>{const end=e.getBoundingClientRect().bottom-parseFloat(getComputedStyle(e).paddingBottom)+2;return[...e.children].some(x=>!x.matches('.art')&&[x,...x.children].some(y=>y.getBoundingClientRect().bottom>end))};
   if(id==='orbs')for(const x of['#pool','#attr'])if(over()){const el=e.querySelector(x);if(el){el.remove();if(x==='#pool')e.classList.add('tight-pool')}}
-  if(id==='board'&&innerWidth>innerHeight)for(const f of e.querySelectorAll('.find'))for(const x of['.also','.worth span:nth-child(3)','.pic','.worth span:nth-child(2)','.minis'])if(f.scrollHeight>f.clientHeight+1)f.querySelector(x)?.remove(); /* what is missing for it stays, whatever goes */
+  if(id==='board'&&innerWidth>innerHeight)for(const f of e.querySelectorAll('.find'))for(const x of['.pic','.also','.worth>.up~.up~.up','.worth>.up~.up','.why'])if(f.scrollHeight>f.clientHeight+1)f.querySelector(x)?.remove(); /* what is missing for it stays, whatever goes */
   if(id==='todo')for(let n=0;n<8&&over();n++){const l=[...e.querySelectorAll('ul')].sort((a,b)=>b.getBoundingClientRect().bottom-a.getBoundingClientRect().bottom)[0];if(!l||l.children.length<2)break;l.lastChild.remove()}
   if(id==='next'&&over())e.classList.add('tight'); /* smaller words first, then the way there, last the second pick */
   if(id==='next')for(let n=0;n<8&&over();n++){const l=e.querySelector('.then');if(!l)break;for(let k=0;k<3;k++)l.lastChild.remove();if(!l.children.length)l.remove()}
@@ -443,20 +441,21 @@ function board(){
   if(b.kind==='step'){panel('board',bar(b.title,`Step ${b.n} of ${b.of}`)+`<div id="one"><div><b>${esc(b.do)}</b>${b.how?`<p>${esc(b.how)}</p>`:''}</div><nav><button class="act" data-post="/step/${b.n}">Done</button>${b.n>1?`<button data-post="/step/${b.n-2}">Back</button>`:''}</nav></div>`);return}
   const cap=x=>x[0].toUpperCase()+x.slice(1);
   const open=b.cards.map((k,n)=>({...k,n:n+1})).filter(k=>k.state==='open'),sold=b.cards.filter(k=>k.state==='sold').length,duo=b.pair; /* two pieces for one price: what counts is what both do together */
-  /* the same orbs as below, filled as they would be with that piece on */
-  const changes=b.before&&[...open,...(duo?[duo]:[])].some(k=>k.after&&Object.keys(k.after).some(e=>k.after[e][0]!==b.before[e][0]));
-  const orbs=v=>!changes||!v?'':`<span class="minis">${Object.entries(v).map(([e,[s,top]])=>{const d=s-b.before[e][0];
-    return`<span class="mini${s<top?' short':''}">${medal(e,s,top)}<b>${s}</b>${v===b.before?'':d?`<em class="${d>0?'up':'down'}">${d>0?'+':'&minus;'}${Math.abs(d)}</em>`:'<em class="same">same</em>'}</span>`}).join('')}</span>`;
+  /* now and then, for what moves: the numbers of the character, then each resistance that is another one with it on */
+  const row=([n,w,up],pic='')=>{const[a,z]=n.split(' to ');return`<div class="${up?'up':'down'}"><span>${pic}${esc(cap(w))}</span><i>${z?esc(a):''}</i><b>${esc(z||a)}</b></div>`};
+  const moves=(x,v)=>{const r=(x||[]).filter(f=>!/^(Fire|Cold|Lightning|Chaos) -?\d/.test(f)).slice(0,5).map(f=>row(fact(f))).concat(Object.entries(v&&b.before?v:{}).filter(([e,[n]])=>n!==b.before[e][0]).map(([e,[n]])=>row([`${b.before[e][0]}% to ${n}%`,e,n>b.before[e][0]],paint_(e)))).sort((a,z)=>z.startsWith('<div class="up')-a.startsWith('<div class="up'));return r.length?`<div class="worth">${r.join('')}</div>`:''};
+  const counted=/Evasion|Energy Shield$|Armour$|Runic Ward|Movement Speed|maximum (Life|Mana)|^\d+ (Life|Mana)|Resistance|^\d+% (Fire|Cold|Lightning|Chaos)$|^\d+% damage|socket/; /* these stand in the numbers already */
   const list=x=>esc(x.map(y=>y.replaceAll(' ','\u00a0')).join(', '));
-  const top=k=>`<span class="pic">${img(k.icon)}</span><b>${k.n?k.n+'. ':''}${esc(k.name)}</b>`,w=b.wears;
-  const facts_=x=>x.length?`<p class="worth">${x.filter(x=>!/^(Fire|Cold|Lightning|Chaos) -?\d/.test(x)).slice(0,3).map(fact).map(([n,w,up])=>`<span><b class="${up?'up':'down'}">${esc(n)}</b>${esc(w)}</span>`).join('')}</p>`:'';
-  panel('board',bar(cap(b.title),(b.note||(PHONE?'Tap one to open it':'Click one to open it in your browser'))+(sold?`. ${sold} already sold`:''))+`<div id="finds" class="${open.length<3?'few':''}" style="--n:${open.length}">
-    ${duo?`<div class="find worn rated" style="--c:var(--gold);opacity:1"><b>Both together</b><span class="price">${esc(duo.price)}</span>${facts_(duo.facts)}${orbs(duo.after)}${duo.warn.length?`<span class="watch">${esc(cap(duo.warn.join(', ')))}</span>`:''}</div>`:`<div class="find worn" style="--c:var(${RARITY[w?.rarity]||'--bone'})">${w?`${top(w)}<small>You wear this now</small>${orbs(b.before)}${w.has.map(x=>`<p>${esc(x)}</p>`).join('')}`:'<small>Nothing there now</small>'}</div>`}
-    ${open.map(k=>{const watch=k.warn.filter(x=>!/^carries|drops under/.test(x));if(k.corrupted)watch.push('corrupted, so it stays as it is');
-      return`<button class="find${k.tried?' rated':''}" data-post="/open/${k.n}" style="--c:var(${RARITY[k.rarity]||'--bone'})">${k.why?`<span class="why">${esc(k.why)}</span>`:''}${top(k)}<span class="price">${esc(k.price)}${k.cost?`<i>${k.cost} Exalted</i>`:''}</span>${k.facts?.length?(duo?'<small>On its own</small>':'')+facts_(k.facts):''}${orbs(k.after)}
-      ${(k.more||k.gain).length?`<p class="up">Gain ${list(k.more||k.gain)}</p>`:''}${k.also?.length?`<p class="also">${list(k.also)}</p>`:''}${(k.less||k.lose).length?`<p class="down">Lose ${list(k.less||k.lose)}</p>`:''}
+  const top=k=>`<span class="pic">${img(k.icon)}</span><b>${k.n&&open.length>1?k.n+'. ':''}${esc(k.name)}</b>`,w=b.wears;
+  const say=(b.note||(PHONE?'Tap one to open it':'Click one to open it in your browser'))+(duo||!b.before?'':w?`. You wear ${w.name}`:'. Nothing there now')+(sold?`. ${sold} already sold`:'');
+  panel('board',bar(cap(b.title),say)+`<div id="finds" class="${open.length+!!duo<3?'few':''}" style="--n:${open.length+!!duo}">
+    ${duo?`<div class="find" style="--c:var(--gold)"><b>Both together</b><span class="price">${esc(duo.price)}</span>${moves(duo.facts,duo.after)}${duo.warn.length?`<span class="watch">${esc(cap(duo.warn.join(', ')))}</span>`:''}</div>`:''}
+    ${open.map(k=>{const watch=k.warn.filter(x=>!/^carries|drops under/.test(x)),lost=(k.less||k.lose||[]).filter(x=>!(k.tried&&counted.test(x)||/Freeze Duration/.test(x)&&(k.also||[]).includes('Cannot be Frozen'))),also=(k.also||[]).filter(x=>!(k.why||'').toLowerCase().includes(x.toLowerCase()));if(k.corrupted)watch.push('corrupted');
+      return`<button class="find" data-post="/open/${k.n}" style="--c:var(${RARITY[k.rarity]||'--bone'})">${top(k)}<span class="price">${esc(k.price)}</span>${k.why?`<span class="why">${esc(k.why)}</span>`:''}${duo&&k.facts?.length?'<small>On its own</small>':''}${moves(k.facts,k.after)}
+      ${!k.tried&&(k.more||k.gain||[]).length?`<p class="up">Gain ${list(k.more||k.gain)}</p>`:''}${also.length?`<p class="also">${list(also)}</p>`:''}${lost.length?`<p class="down">Lose ${list(lost)}</p>`:''}
       ${watch.length?`<span class="watch">${esc(cap(watch.join(', ')))}</span>`:''}</button>`}).join('')}</div>`);
 }
+new ResizeObserver(()=>{if(S?.board&&!isBag())board()}).observe($('board')); /* less room than a moment ago: fitted again at once, nothing is cut */
 
 /* The passive tree: a close-up of one step on the road, in the game's own art. Gold is yours, blue is next, and the blue name is
    where it leads. The gold name is a notable you own, to find the spot. tools/tree_art.py makes the files. */
@@ -600,6 +599,7 @@ const ART={ascend:()=>paint_('Ascend'),resist:j=>paint_(j.key.split(':')[1]),...
 function fact(s){
   let m=/^([+-]\d\S*) (.+)$/.exec(s);if(m)return[m[1].replace('-','\u2212'),m[2],m[1][0]==='+'];
   m=/^(\d+%) (bigger|smaller) (.+?)(?: survived)?$/.exec(s);if(m)return[m[1],m[2]+' '+m[3],m[2]==='bigger'];
+  m=/^(\D+) (\d[\d,]*K?) to (\d[\d,]*K?|immune)$/.exec(s);if(m){const n=x=>x==='immune'?1/0:parseFloat(x.replace(/,/g,''))*(x.endsWith('K')?1e3:1);return[m[2]+' to '+m[3],m[1],n(m[3])>=n(m[2])]}
   m=/^(.+?) (-?\d+%) to (-?\d+%)(.*)$/.exec(s);return m?[m[2]+' to '+m[3],m[1]+m[4],parseInt(m[3])>=parseInt(m[2])]:['',s,true];
 }
 let gone=null;

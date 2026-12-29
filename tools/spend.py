@@ -4,21 +4,21 @@
   coach.py spend                        with the budget of the market hunt
   coach.py spend --max "5 divine"       with that much
 
-Measured are: other runes in the gear, another anoint, the next levels of the gems, and what the last market hunts have read (two hours at most). It asks
-the market nothing, so hunt a slot first when it says that nobody has looked there. One best step for each place, because a second rune in the same socket
-takes the first one out again. Prices are those of the last hour, gear costs what its seller asks.
+Measured are: other runes in the gear, another anoint and the next levels of the gems. It asks the market nothing. One best step for each place, because a second rune in the same socket
+takes the first one out again. Prices are those of the last hour.
 
-Not in it: quality, catalysts and new supports (coach.py card support has those), and passives, which cost nothing.
+Not in it: new gear, which is a question for the coach (coach.py hunt gloves), quality, catalysts and new supports (coach.py card support has those), and passives, which cost nothing.
 """
-import argparse, json, os, re, sys, time
+import argparse, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import adapt, card, character, core, engine, facts, gear, hunt, imports, market, mend, now, pretend, prices, reference, slots, tables, totals, worth  # noqa: E402
+import adapt, card, character, core, engine, facts, gear, hunt, imports, market, mend, pretend, prices, slots, tables, totals, worth  # noqa: E402
 
 LEAST = 1.5        # percent, all in all. Less than that nobody feels
 SMALL_CHANGE = .02 # of a Divine: below that the price does not matter, otherwise a rune for nothing always wins
-NODES, TRIED = 6, 12  # of the anoints: how many are measured on the amulet itself. Of the finds of a hunt: how many for each slot
+NODES = 6          # of the anoints: how many are measured on the amulet itself
+CLEAR = 5          # percent by which a dearer step has to be ahead twice over to stand next to the cheap one
 
 
 def kinds(it):
@@ -81,22 +81,6 @@ def anoints(source, c, ahead, most):
     return [('anoint', f"Anoint {found[i][0]}" + (f' in the place of {now_}' if now_ else ''), found[i][1], [pretend.edited(worn, enchantMods=[*rest, f'Allocates {found[i][0]}'])]) for i in dict.fromkeys([*good[:NODES], *best[:NODES]])]
 
 
-def finds(c, cls, ahead, act, before, most):
-    """What the last hunts have read, the best of each slot, and the slots nobody has looked at."""
-    out, looked = [], set()
-    for slot in slots.LOOK:
-        try: spec = hunt.read_spec(dict(slot=slot, max=f'{most} exalted', budget=most), c, act)
-        except hunt.Stop: continue
-        at = gear.SLOTS[slot][0]; worn = slots.worn_in(c, slot); rows = []
-        for r, q in hunt.recalled(spec, c, {}, set()):
-            it = dict(r['item'], inventoryId=at, x=(worn or {}).get('x', 0), y=(worn or {}).get('y', 0)); j = hunt.mended(c, cls, ahead, before, worn, it, at, spec); cost = hunt.in_exalted((r.get('listing') or {}).get('price') or {})
-            if isinstance(j, str) or not cost or not hunt.whole(j) or cost + j['extra'] > most: continue
-            rows.append((j['score'] - hunt.asks(cost, most), it.get('name') or it.get('typeLine'), cost + j['extra'], j))
-        if rows: looked.add(slot)
-        out += [('slot ' + slot, f'{name} as {slot}', cost, j['fit'], j) for _, name, cost, j in sorted(rows, key=lambda x: -x[0])[:TRIED]]
-    return out, looked
-
-
 def gems(h, most):
     """The next level of each gem in use, and the highest one that can be paid and carried."""
     stack = prices.load()['stack']; tests, by = [], {}
@@ -137,28 +121,23 @@ def best_of(rows):
     out = []
     for xs in by.values():
         more = max(xs, key=lambda r: r['total'])
-        if more is not xs[0] and more['total'] >= xs[0]['total'] + hunt.CLEAR / 2: xs[0]['or'] = more
+        if more is not xs[0] and more['total'] >= xs[0]['total'] + CLEAR / 2: xs[0]['or'] = more
         out.append(xs[0])
     return sorted(out, key=lambda r: -per_divine(r['total'], r['cost']))
 
 
 def look(most=None):
-    """dict(steps, most, blank): the steps, how much money there was, and the slots with the most to gain that nobody has looked at."""
+    """dict(steps, most, tried): the steps, and how much money there was."""
     imports.save(); h = card.Hero(); c, cls, act, ahead = h.c, h.cls, h.act, h.ahead
     if not prices.load()['divine']: raise SystemExit(f'There are no prices for {prices.league()}, so nobody can tell what anything costs.')
     most = hunt.read_spec({k: v for k, v in dict(slot='ring', max=most).items() if v}, c, act)['max']
     adapt.refresh(); worth.measure(h.source, act, ahead); before = totals.numbers(c, cls, ahead); mine = engine.fresh(h.source, act)
-    found, looked = finds(c, cls, ahead, act, before, most)
-    items = [*runes(c, cls, ahead, before, most), *anoints(h.source, c, ahead, most)]; every = [*((*x, None) for x in items), *found]; rows = []
-    for (place, what, cost, fit, j), m in zip(every, engine.try_on(h.source, ahead, [x[3] for x in every], True)):
-        if not m: continue
-        t = {k: m[k] for k in engine.TRIED}; liked = j['liked'] if j else 0
-        if j and not hunt.real(dict(j, tried=t), cost, most): continue
-        if not j and hunt.loss(dict(tried=t, liked=0)) > 0: continue  # no step that takes away what somebody would miss
-        rows.append(dict(place=place, what=what, cost=cost, total=worth.total(m['damage'], m['survival']) + liked, facts=facts.told((m['damage'],), m['seen'])[:4] + facts.heavy(m['seen']), numbers=numbers(mine, m), warn=j['warn'] if j else [], kind=place.split()[0]))
+    items = [*runes(c, cls, ahead, before, most), *anoints(h.source, c, ahead, most)]; rows = []
+    for (place, what, cost, _), m in zip(items, engine.try_on(h.source, ahead, [x[3] for x in items], True)):
+        if not m or hunt.loss(dict(tried={k: m[k] for k in engine.TRIED})) > 0: continue  # no step that takes away what somebody would miss
+        rows.append(dict(place=place, what=what, cost=cost, total=worth.total(m['damage'], m['survival']), facts=facts.told((m['damage'],), m['seen'])[:4] + facts.heavy(m['seen']), numbers=numbers(mine, m), warn=[], kind=place.split()[0]))
     rows += [dict(place=place, what=what, cost=cost, total=worth.total(g['damage'], g['survival']), facts=told, numbers=[], warn=[], kind='gem') for place, what, cost, g, told in gems(h, most)]
-    blank = [s['slot'] for s in now.build()['swaps'] if s['slot'] not in looked and not s['new'] and (s['gain'] or 0) >= hunt.CLEAR]
-    return dict(steps=best_of(rows), most=most, blank=blank[:3], tried=len(every))
+    return dict(steps=best_of(rows), most=most, tried=len(items))
 
 
 def money(n): divine = prices.load()['divine']; return f'{n / divine:.1f} Divine' if n >= divine else f'{n:.0f} Exalted' if n >= 1 else 'less than 1 Exalted'
@@ -176,8 +155,7 @@ def main(argv=None):
         print(f"\n{n}. {r['what']}: {money(r['cost'])}{'' if fits else ' (no longer in the budget after the ones above)'}\n   {', '.join(r['facts']) or 'only the sum gets better'}" + (f"\n   in numbers: {', '.join(r['numbers'])}" if r['numbers'] else '') + (f"\n   watch out: {', '.join(r['warn'])}" if r['warn'] else '')
               + (f"\n   or for more: {r['or']['what']}, {money(r['or']['cost'])}: {', '.join(r['or']['facts'])}" if r.get('or') else ''))
     if not f['steps']: print('\nNothing that money buys here brings anything anybody would feel. Keep it.')
-    if f['blank']: print(f"\nNobody has looked at the market for: {', '.join(f['blank'])}. An ordinary good one would help there. First {core.CMD} hunt {f['blank'][0]}, then this again.")
-    print(f"\nSay the first one, with its price and what it changes, and the second in half a sentence. New gear for a slot takes its runes along, so gear before runes there. Only the player clicks and buys.")
+    print(f"\nSay the first one, with its price and what it changes, and the second in half a sentence. New gear is not in this list: {core.CMD} hunt gloves. A new piece takes the runes of its slot along, so gear before runes there. Only the player clicks and buys.")
 
 
 if __name__ == '__main__': main()

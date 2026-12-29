@@ -158,12 +158,6 @@ def better(slot): return ('Better ' if slot.endswith('s') else 'A better ') + sl
 
 
 
-def headline(slot, cards, choice):
-    """What a market hunt says over its cards. Only a clear upgrade is called better: one that costs something else is just another one."""
-    if not cards: return 'No better ' + slot
-    return ('Other ' if slot.endswith('s') else 'Another ') + slot if choice else better(slot)
-
-
 def weakest(rated, c=None):
     """The one slot worth a line of its own: an ordinary item would clearly help there. Never something that was just bought."""
     low = next((r for r in rated if not r['new'] and not r['empty']), None)

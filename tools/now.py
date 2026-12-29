@@ -38,6 +38,7 @@ ALARMS = _auto('alarms.json')      # what is broken: since when, and whether a c
 HEADS = _auto('heads.json')        # when each heads-up was first shown
 FILTER_ASKED = _auto('filter_asked.json')  # what the coach was told to ask about it, and when
 FILTER = _auto('filter.json')      # a loot filter that would fit better than the installed one
+WISH = _auto('wish.json')          # the slot whose "Find one" was clicked, until the coach has looked
 HUNTING = _auto('hunting.json')    # what the market search that was clicked is doing
 SUGGEST = _auto('suggest.json')    # passives worth taking, measured, for when nobody has set a target
 STEPS = _auto('steps.json')        # how many steps of the coach's step card are done
@@ -605,6 +606,14 @@ def news():
     return (s, unseen(), wrong) if wrong else None
 
 
+def wished():
+    """The player clicked "Find one" on the page: once, for the coach."""
+    w = read_json(WISH, {})
+    if not w.get('slot') or w.get('told') or time.time() - w.get('at', 0) > 1800: return None
+    write_json(WISH, dict(w, told=True))
+    return f"{core.name().upper()} CLICKED \"FIND ONE\" FOR: {w['slot']}. Start with  {core.CMD} hunt {w['slot']}  and do what it says. Found something you would buy yourself? {core.CMD} hunt show <id> --why \"...\"  puts it on the page. Nothing worth it is a good answer too: say so in one sentence."
+
+
 def watch():
     """Wait without a word until something needs the player. The newest watcher wins."""
     me, end = f'{os.getpid()}-{time.time():.0f}', time.time() + 12 * 3600
@@ -615,6 +624,7 @@ def watch():
         if read_json(WATCH, {'id': me}).get('id') != me: return print('Another chat is watching now. End your turn without writing a message, and do not start the watcher again.')
         write_json(WATCH, {'id': me, 'beat': time.time()})
         if roster.switched(): return print(f"{core.name()} plays another character now: {core.settings()['you']['playing']}. Do not write a message. Run  {core.CMD} start , read the HANDOFF.md it names, then start the watcher again.")
+        if told := wished(): return print(told + '\n' + AGAIN)
         stamp = os.path.getmtime(core.answers()) if os.path.exists(core.answers()) else 0
         if stamp != live:
             _, reason = imports.save()

@@ -60,7 +60,6 @@ player/
       build.toml           the build profile. The name in it says whose folder this is
       HANDOFF.md           decisions and open questions
       plan.json            what the page shows
-      hunt.json            what the next market hunt looks for
       NOW.md               live facts, written by `now.py`
       imports/             every import that changed something, <name>_<date>_<time>.json
       auto/                last import, deaths, XP, measured numbers, cards, since when it was played (played.json)
@@ -164,7 +163,7 @@ The act comes from the log (the area codes say it), from the character's level w
 | Weapon | a new base every few levels, for the types in the profile | the hunt decides |
 | Level against area | too low, or far enough to move on | XP an hour, the penalty for a death |
 | Gems | which gem level the character can use now, sockets, quality last | quality and sockets too |
-| Hunt | small budgets, only what can be worn now or within 2 levels | resistances as they count in maps |
+| Hunt | the coach decides, small budgets, only what can be worn now or within 2 levels | the coach decides, resistances as they count in maps |
 | Loot filter | soft: bases for the class, sockets, first currencies | strict: by price |
 | Ascending | the trials of act 2 and 3, then the next one | the third and fourth |
 | Maps, waystones, farming | hidden | shown |

@@ -77,26 +77,29 @@ def test_stat_weights_fit_the_build(reports, kind):
 
 @each
 def test_hunt(reports, kind):
-    h = reports[kind]['hunt']; names = [k['name'] for k in h['cards']]
-    assert names == ['Find 1'], 'the good one, neither the useless nor the priceless one'
-    assert h['cards'][0]['link'].startswith('https://www.pathofexile.com/trade2/search/poe2/')
-    search = h['calls'][0][2]['query']; price = search['filters']['trade_filters']['filters']['price']
-    assert search['status']['option'] == 'securable', 'instant buyout only'
-    assert price['max'] <= (3 * acts.BUDGET[characters.ACT[kind]] if characters.ACT[kind] < 7 else 1000), 'an act has a small budget'  # the act ahead counts
+    h = reports[kind]['hunt']; assert 'Find 1' in h['names'] and 'Find 1' in h['text'][h['names'].index('Find 1')], 'what helps is measured and told'
+    search = h['calls'][0][2]['query']; assert search['status']['option'] == 'securable', 'instant buyout only'
+    assert search['filters']['trade_filters']['filters']['price']['max'] == 21, 'no dearer than what was said, and a crumb for the rounding'
     assert all(method in ('GET', 'POST') and '/api/trade2/' in path for method, path, _ in h['calls'])
+    assert not reports[kind]['doubts'], 'the quick sums and Path of Building say the same'
 
 
 @each
 def test_hunt_for_a_line(reports, kind):
     """A caster and a wand, minions and Spirit on a body armour, a quiver, boots against slows: the wish is looked for where that item has it."""
-    h = reports[kind]['wish']; card = h['cards'][0]
-    assert [k['name'] for k in h['cards']] == ['Find 1'] and not any('id3' in x[1] for x in h['calls']), 'the one with the wish that can be worn, the other one is not even read'
+    h = reports[kind]['wish']; assert h['names'] == ['Find 1'] and not any('id3' in x[1] for x in h['calls']), 'the one with the wish that can be worn, the other one is not even read'
     asked = [s for x in h['calls'] if x[0] == 'POST' for g in x[2]['query']['stats'] for s in g['filters']]
     assert any(s['id'].startswith('explicit.stat_') for s in asked) and 'spirit' not in str([x[2]['query']['filters'].get('equipment_filters') for x in h['calls'] if x[0] == 'POST'])
-    wish = dict(sorceress='45% more Spell Damage', witch='48 Spirit', ranger='250 to Accuracy Rating', warrior='22% reduced Slowing Potency of Debuffs on You')[kind]
-    assert any(wish in x for x in card['more'] + card['also']), 'the card says so'
-    assert '9% increased Moon Cheese' in card['unsure'] and not any('Moon' in x for x in card['more']), 'what Path of Building cannot read is named'
-    assert any('(rune)' in x for x in card['mods']) == (kind == 'warrior')
+    wish = dict(sorceress='45% more Spell Damage', witch='48 to Spirit', ranger='250 to Accuracy Rating', warrior='22% reduced Slowing Potency of Debuffs on You')[kind]
+    assert wish in h['text'][0] and '9% increased Moon Cheese' in h['unsure'][0], 'what Path of Building cannot read is named'
+    assert ('(rune)' in h['text'][0]) == (kind == 'warrior')
+
+
+@each
+def test_the_first_look_measures_and_decides_nothing(reports, kind):
+    b = reports[kind]['brief']; name = characters.BUILD[kind]['main_skills'][0]
+    assert f'{name} ' in b and 'WHAT ONE MORE LINE WOULD DO' in b and 'NOW YOU DECIDE' in b and 'CAREFUL' not in b
+    assert re.search(r': [A-Z]?[a-z ]*[A-Za-z ]+ [\d,]+ to [\d,]+', b), 'in the numbers of the character, before and after'
 
 
 @each
@@ -109,12 +112,6 @@ def test_what_counts_on_a_weapon(reports, kind):
     plain = [much for n, crit, much in a['ways'] if crit == a['crit'][0]]
     assert len(plain) > 1 and plain == sorted(plain, reverse=True) and plain[-1] < plain[0], 'with more levels less damage a second is enough'
     if kind == 'warrior': assert a['kind'] == 'physical dps'
-
-
-@each
-def test_nothing_for_sale_is_said_with_what_was_asked(reports, kind):
-    h = reports[kind]['nothing']
-    assert not h['cards'] and h['note'].startswith('No ') and h['asked'] in h['note'] and h['asked']
 
 
 @each
@@ -173,3 +170,8 @@ def test_quality_that_makes_a_buff_cheaper_counts_in_its_spirit(data):
     def g(name, q): x = characters.gem(name, 1, 18, ('Warm Blooded',), 2, spirit=30, support_spirit=15); x['properties'].append(dict(name='Quality', values=[[f'+{q}%', 1]])); return x
     assert [totals.reserved(g('Ghost Dance', q)) for q in (0, 10, 15, 20)] == [45, 41, 39, 38]
     assert totals.reserved(g('Wind Dancer', 20)) == 45
+
+
+@each
+def test_nothing_for_sale_is_said_with_what_was_asked(reports, kind):
+    h = reports[kind]['nothing']; assert not h['names'] and not h['total'] and h['asked']

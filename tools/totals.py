@@ -11,6 +11,7 @@ ELEMENTS = ('Fire', 'Cold', 'Lightning', 'Chaos')
 SHORT = {'Str': 'Strength', 'Dex': 'Dexterity', 'Int': 'Intelligence'}
 CAP = 75
 SETS = {1: ('Weapon', 'Offhand'), 2: ('Weapon2', 'Offhand2')}
+TATTOOS = ('Helmet', 'Body Armour', 'Body Armour', 'Glove', 'Boot')  # the places on the skin, in the order of the import and of Path of Building
 XP = os.path.join(core.ROOT, 'display', 'xp_table.json')
 
 
@@ -26,10 +27,18 @@ def by_level(line, level):
     return f'{m[1]}{int(m[2]) * (level // int(m[4] or 1))} to {m[3]}' if m else line
 
 
+def tattooed(it):
+    """What a rune on the skin of a Martial Artist gives. The import keeps all it could do, "Armour: +18% to Cold Resistance" next to what it does in a
+    weapon. Until Dec 29, 2026 those lines were passed over here, so a character with 90% Cold counted as 3% short, and the hunts looked for Cold."""
+    kinds = ('Armour', TATTOOS[it['x']]) if it.get('x', 9) < len(TATTOOS) else ('Armour',)
+    return [text for where, _, text in (x.partition(': ') for x in lines_of(it)) if text and where.removesuffix('s') in kinds]
+
+
 def mod_lines(c, cls, weapon_set=1):
     """Every stat line that counts on that weapon set: gear, jewels, passives."""
     out, shaman = [], character.bonded(c)
     for it in worn_items(c, weapon_set):
+        if it.get('inventoryId') == 'Chakra': out += tattooed(it); continue
         for line in lines_of(it):
             if not line.startswith('Bonded'): out.append(line)
             elif shaman: out.append(line.partition(':')[2].strip())

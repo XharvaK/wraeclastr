@@ -51,7 +51,6 @@ class Mine(os.PathLike):
 PROFILE = Mine('build.toml')
 HANDOFF = Mine('HANDOFF.md')
 PLAN = Mine('plan.json')
-HUNT = Mine('hunt.json')
 NOW_MD = Mine('NOW.md')
 IMPORTS = Mine('imports')
 

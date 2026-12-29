@@ -15,7 +15,7 @@ secret in the link. Without it the server answers nothing at all. Buttons on the
 Path of Building, search the market for a line that offers it, write the loot filter, or open a market link. Nothing reaches the game.
 It ends a few minutes after the page was closed.
 """
-import argparse, contextlib, glob, hashlib, hmac, http.client, json, os, re, socket, subprocess, sys, threading, time, urllib.error, urllib.request
+import argparse, glob, hashlib, hmac, http.client, json, os, re, socket, subprocess, sys, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
@@ -101,23 +101,12 @@ def tell(text, busy=False, **more): core.write_json(now.HUNTING, dict(dict(at=ti
 
 
 def search_market(key):
-    """The search behind a "Find one" button. One at a time, within the limits hunt.py keeps."""
+    """The button "Find one": the coach looks, not this page. A search without somebody who knows the player found the wrong things (Dec 29, 2026)."""
     if not core.market_on(): return
-    s = now.build()
-    line = next((x for x in s['heads'] + s['jobs'] if x['key'] == key and x.get('hunt')), None)
-    if not line or (s['hunting'] or {}).get('busy'): return
-
-    def go():
-        try:
-            found = hunt.hunt(line['hunt'])
-            if found['cards']:
-                hunt.show(found)
-                with contextlib.suppress(OSError): os.remove(now.HUNTING)
-            else: tell(found['note'])
-        except hunt.Stop as e: tell(str(e))
-        except Exception as e: log(f'market: {type(e).__name__}: {e}'); tell('The market search failed. Try again in a few minutes.')
-    tell(f"Looking for a better {line['hunt']['slot']}, that takes a moment", True)
-    threading.Thread(target=go, daemon=True).start()
+    s = now.build(); line = next((x for x in s['heads'] + s['jobs'] if x['key'] == key and x.get('hunt')), None)
+    if not line: return
+    slot = line['hunt']['slot']; core.write_json(now.WISH, dict(slot=slot, at=time.time(), told=False))
+    tell(f"Your coach is looking at your {slot}" if now.watching() else f'Tell your coach: "find me better {slot}"' if slot.endswith('s') else f'Tell your coach: "find me a better {slot}"')
 
 
 def log_in():

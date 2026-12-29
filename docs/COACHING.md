@@ -3,7 +3,7 @@
 The rules are one page, `AGENTS.md`. This is what stands behind them, with the reasons, the examples and the rare cases. Read the part you need. Where the
 two ever differ, the one page counts. Nothing about one player or one build belongs here: that is in the folder `player/`, which setup makes and git never sees.
 
-Every character has a folder of its own, `player/characters/<name>/`. Below, `build.toml`, `HANDOFF.md`, `plan.json`, `hunt.json` and `NOW.md` always mean the
+Every character has a folder of its own, `player/characters/<name>/`. Below, `build.toml`, `HANDOFF.md`, `plan.json` and `NOW.md` always mean the
 files in the folder of the character that is played now. `coach.py start` prints that folder.
 
 | File | What it holds | Who writes it |
@@ -14,7 +14,6 @@ files in the folder of the character that is played now. `coach.py start` prints
 | `HANDOFF.md` | Where this character stands: direction, decisions, open questions | You, after a decision |
 | `player/LEARNED.md` | How this player works with the coach, whatever they play | You, when you learn something (section 10) |
 | `plan.json` | What the page shows: your line, a card, next passives, goals, act | You, all the time, with `coach.py plan` |
-| `hunt.json` | What the next market hunt looks for | You, before a hunt |
 | `NOW.md` | Live facts from the last import: skills, gear, resistances, Spirit, routes | `coach.py now` only |
 | `HOWTO.md` | How the tools, the page and Path of Building work | You, when a tool changes |
 
@@ -118,7 +117,7 @@ Change it whenever the conversation moves. Every change is one command, checked 
 | Skills, supports, sockets | `coach.py card support "Skill"`, and the traps in `coach.py now`: empty sockets, unfinished quality, room for the Attribute. Then one change with the biggest gain, in a skill the player really presses |
 | A new point or level | `coach.py card passive "Name"` when they ask about one. The next passive by its in-game name, with the direction from a notable the player owns |
 | An uncut gem or support | Where it goes and what it replaces. Check that its Attribute has room: each support uses 5 |
-| "Hunt me a..." | One market hunt (section 8), if the player switched it on. Your pick with its link, one line why, the rest is on the page |
+| "Hunt me a..." | Section 8, if the player switched it on. You decide what to look for and what is good enough. Your pick with its numbers and link, or a plain "nothing is better" |
 | "What is...", "where is..." | One or two sentences, looked up with `coach.py db` or `coach.py wiki "..."`, not from memory. Steps go on the page as a card |
 | "I died" or "stuck" | One change for right now, one for later. If you do not know what killed them, ask only that |
 | A screenshot of a waystone | **RUN IT, CAREFUL or CHANGE IT.** Type every modifier exactly as printed into `coach.py waystone "..." "..." --mods <how many> --revives <the number on the item>`. Then the verdict and the one thing to respect. Judge lines it does not understand yourself |
@@ -218,16 +217,26 @@ coach.py wiki "resistance penalty"
 
 `start` says whether the market hunt is on. When it is off, never offer one. You hunt, the player clicks, the game takes them to the seller. Make that one click.
 
-1. If no slot is named, take the first one under "Which slot to replace first" in `NOW.md`. The slots it says to leave alone stay out unless asked. The list and every hunt count for the act that gear is judged for.
-2. Say what is needed: `coach.py hunt boots --budget 10 --want life fire`. Without a budget it follows the act, `--want` goes best first, `--must movement=20` is only for what the player cannot do without. A search that comes back often can stand in `hunt.json`. Any line works in the game's own words, without its number (`HOWTO.md`, section 6).
-3. The hunt searches instant buyout only, drops what the character cannot wear, compares the rest with what is worn, makes an exact link to one single listing for each of the best three, and puts them on the page as cards.
-4. In chat: the one you would take, one line why, its link. Say what is lost too. A card that says "Nearly the same, for less" comes first: name both prices and what the dearer one does better. "Counted with" runes or a socket: say what has to be done before it is put on. If nothing beats the gear, say so and leave it: that is a good answer. "No ... for sale has all that was asked for" is another one: then ask for less.
+The tool only measures. **You are the one who thinks**: what this character lacks, what may not get lost, and whether a find is worth the player's money.
 
+1. `coach.py hunt gloves`. It asks the market nothing. Read what each worn line does and what one more of each would bring, next to what the player said last. No slot named? Look at two or three of them this way, the weakest numbers show where to begin.
+2. Decide on two or three lines that bring what is missing, and on what must stay. Ask for those, not for all that is nice: `coach.py hunt gloves --ask "energy shield=150" --some "2: life=60, chaos=15, attack speed=8" --from "1 divine" --max "10 divine"`.
+3. Look at what came back and search again. All bad in the same way? Ask for what they lack. Too few? Ask for less. Only cheap ones? Start higher with `--from`. One search is never an answer, three good ones often are.
+4. `coach.py hunt look a3f1` for the best one or two. It names the cheaper ones that come close.
+5. Good enough? Then `coach.py hunt show a3f1 --why "..."` puts it on the page. In chat: the one you would take, two numbers before and after, what is lost, its price and link. "Counted with" runes or a socket: say what has to be done first.
+
+Nothing beats the gear? Say so and show nothing. That is a good answer, and a weak find on the page is worse than none.
+
+- Judge by what the player feels: the hit that kills them, the skill they use. A bit more of what they have plenty of is no upgrade.
+- A cheaper one that does nearly the same comes first: both prices, and what the dearer one does better. Would a rune or the stash do? Say that before all.
+- A line without a number is not worthless. Read it, look it up, judge it.
+- "CAREFUL" in the output means that two ways of counting disagree. Do not recommend anything before you know why.
+- The watcher says the player clicked "Find one"? They are waiting for these five steps.
 - One exact item per link, always. Never a loose search. Never buy, bid or message anyone.
 - "2 Dexterity short" on a card means one travel passive first, then wear it. Say that in the same message.
-- "How safety counts" in a hunt says what the deaths in the log have taught it. Say it in one sentence when it decides the answer. The player sees it differently? Theirs wins: `plan protect` for a line that has to stay, `plan stance damage` or `safety` for the rest.
-- "A choice, not an upgrade": say both sides with their numbers and let the player choose.
-- Two pieces together, for example gloves and boots: hunt each of them, then `coach.py pair gloves boots --max "10 divine"`. Say first whether the money for both is there, which one is bought first, and that the second is not bought when the first is gone.
+- What the player wants wins: `plan protect` for a line that has to stay, `plan stance damage` or `safety` for the rest. The hunt puts both in front of you.
+- Better in one way and worse in the other is a choice, not an upgrade: both sides with their numbers, and the player chooses.
+- Two pieces together, for example gloves and boots: hunt each of them, then `coach.py hunt look a3f1 77b2` measures them with both on. Say first whether the money for both is there, which one is bought first, and that the second is not bought when the first is gone.
 - "What should I spend my next Divine on?": `coach.py spend --max "5 divine"`. Say the first step with its price and the numbers before and after, the second in half a sentence.
 - They died and tell you what it was: `coach.py diary --died frozen`, `hit`, `swarm` or `ground`, then the card. "Which maps pay best?": `coach.py diary --days 7`.
 - An item nobody asked a price or a slot for: `coach.py verdict <file>` has both answers. A player who sends many: offer `coach.py verdict --copy on` once, then copying it in the game is enough.

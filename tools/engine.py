@@ -103,14 +103,18 @@ def try_on(source, act, items, every=False):
     every: a piece of gear is there for the whole fight. So damage is that of all main skills, each counting the same, less what the Mana does not
     allow. hits is the same without a look at the Mana, skills says it for each of them, and more has the words for all that (facts.whole)."""
     if not items: return []
-    r = measure(source, act, [[str(n), 'wear', plain_runes(i), *([True] if every else [])] for n, i in enumerate(items)])
+    return answers(measure(source, act, [[str(n), 'wear', plain_runes(i), *([True] if every else [])] for n, i in enumerate(items)]), map(str, range(len(items))))
+
+
+def answers(r, names):
+    """What measure() found out about each item that was put on, by the names of the tests."""
     out = []
-    for n in range(len(items)):
-        v = r['gains'].get(str(n))
-        one = dict(zip(TRIED, percent(v[:-3]))) if v else {}; mine = (r['seen'].get(str(n)) or {}).get('skills') or []
+    for n in names:
+        v = r['gains'].get(n)
+        one = dict(zip(TRIED, percent(v[:-3]))) if v else {}; mine = (r['seen'].get(n) or {}).get('skills') or []
         by = {s['name']: 100 * s['gain'] for s in mine}
         if by: one['hits'] = sum(by.values()) / len(by); one['damage'], one['more'] = facts.whole(one['hits'], by, facts.flow([s['was'] for s in mine]), facts.flow([s['now'] for s in mine]))
-        out.append(dict(one, skills=by, more=one.get('more', []), hits=one.get('hits', one.get('damage')), life=int(v[-3]), es=int(v[-2]), dressed=bool(v[-1]), unread=r['left'].get(str(n), []), seen=r['seen'].get(str(n)), now=r['now']) if v else None)
+        out.append(dict(one, skills=by, more=one.get('more', []), hits=one.get('hits', one.get('damage')), life=int(v[-3]), es=int(v[-2]), dressed=bool(v[-1]), unread=r['left'].get(n, []), seen=r['seen'].get(n), now=r['now']) if v else None)
     return out
 
 

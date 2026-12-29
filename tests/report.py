@@ -16,7 +16,7 @@ def no_network(*a, **k): raise AssertionError('a tool wanted to go online during
 
 
 socket.create_connection = no_network
-import character, characters, core, draft, engine, gear, hunt, imports, loot_filter, now, play, prices, share, slots, stall, totals, tree_scan, waystone, weapons, worth  # noqa: E402
+import character, characters, core, draft, engine, gear, hunt, imports, loot_filter, now, play, prices, scout, share, slots, stall, totals, tree_scan, waystone, weapons, worth  # noqa: E402
 
 out, times = {}, {}
 
@@ -39,7 +39,7 @@ def said(tool, *args):
 
 
 WISH = dict(  # a line for each kind of player, in the slot where they would look for it: (slot, wishes, what it has to have, category, slot in an import, the good lines, runes)
-    sorceress=('weapon', ['spell damage', 'cast speed'], {}, 'weapon.wand', 'Weapon', ('45% more Spell Damage', '12% increased Cast Speed'), ()),
+    sorceress=('weapon', ['spell damage', 'cast speed'], {}, 'weapon.wand', 'Weapon', (('45% more Spell Damage', 'explicit.stat_586295982'), '12% increased Cast Speed'), ()),
     witch=('body armour', ['spirit', 'life'], {'spirit': 30}, 'armour.chest', 'BodyArmour', ('+48 to Spirit', '+88 to maximum Life', '+20% to Fire Resistance', '+22% to Cold Resistance'), ()),
     ranger=('offhand', ['to accuracy rating'], {}, 'armour.quiver', 'Offhand', ('+250 to Accuracy Rating', 'Adds 12 to 20 Physical Damage to Attacks', '+60 to maximum Life'), ()),
     warrior=('boots', ['reduced slowing potency of debuffs on you'], {'reduced slowing potency of debuffs on you': 15}, 'armour.boots', 'Boots', ('22% reduced Slowing Potency of Debuffs on You', '35% increased Movement Speed', '+140 to maximum Life', '+40% to Lightning Resistance', '+40% to Fire Resistance'), ('+15% to Lightning Resistance',)))
@@ -80,12 +80,14 @@ with part('aim'):
 with part('hunt'):
     prices.FILE = os.path.join(where, 'prices.json')
     core.write_json(prices.FILE, dict(at=9e12, league=prices.league(), divine=250, stack={}, uniques=[], missing=[]))
-    told = lambda f, s: dict(cards=f['cards'], note=f['note'], asked=f['asked'], broke=f['broke'], want=f['spec']['want'], calls=s.calls)
-    hunt.call = s = ring_market(); out['hunt'] = told(hunt.hunt(dict(slot='ring')), s)
-    slot, want, must, *_ = WISH[kind]
-    hunt.call = s = wish_market(); out['wish'] = told(hunt.hunt(dict(slot=slot, want=want, must=must)), s)
-    hunt.write_json(hunt.SEEN, {})  # nor anything that was read before
-    hunt.call = s = stall.Stall(); out['nothing'] = told(hunt.hunt(dict(slot=slot, want=want, must=must)), s)
+    me = scout.Me()
+    def told(stall_, *words):
+        hunt.write_json(hunt.SEEN, {}); hunt.call = s = stall_; f = scout.search(me, scout.arguments([*words, '--max', '20 exalted'])); front = f['front']
+        return dict(names=[x['r']['item']['name'] for x in front], text=[scout.tell(me, x) for x in front], numbers=[x['n'] for x in front], unsure=[x['j']['unsure'] for x in front], broke=f['broke'], total=f['total'], asked=scout.told(f['spec'], f['least']), calls=s.calls)
+    out['hunt'] = told(ring_market(), 'ring', '--sort', 'dearest'); slot, want, must, *_ = WISH[kind]
+    out['wish'] = told(wish_market(), slot, '--ask', *[f'{w}={must.get(w, 1)}' for w in dict.fromkeys([*want, *must])])
+    out['brief'] = scout.brief(me, slot); out['doubts'] = scout.doubts(me)
+    out['nothing'] = told(stall.Stall(), slot, '--ask', *want)
 with part('waystone'): out['waystone'] = said(waystone, 'Monsters deal 25% of Damage as Extra Lightning', 'Players have 20% less Recovery Rate of Life and Energy Shield', 'Something nobody has ever read', '--mods', '6', '--revives', '1')
 with part('tree'): out['tree'] = said(tree_scan, '--points', '4')
 with part('lines'): out['lines'] = said(tree_scan, '--lines', *[n.strip() for n in __import__('re').findall(r'^- ([^,\n]+), \d point', out['tree'], 8)[:2]])

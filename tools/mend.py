@@ -7,7 +7,7 @@ that one did.
 
 Only resistances. A gap in an Attribute is closed by a travel passive, and hunt.py knows that already.
 """
-import copy, os, re, sys
+import os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -118,16 +118,9 @@ def close(c, slot, before, after, most):
     return None if None in changed.values() else dict(changed=changed, cost=cost, runes=[(name, at) for name, at, _ in out])
 
 
-def reach(c, slot, most):
-    """{element: percent} that runes could bring for a new item in that slot, so that the search may ask for that much less. Counted with two places at
-    most, and one of them is the new item's own."""
-    here = next((x for x in c.get('equipment') or [] if x.get('inventoryId') == slot), None)
-    own = bool((gear.base_of(here) or {}).get('armour')); n = min(own + sum(at != slot for at, *_ in places(c, slot)), 2)
-    return {e: n * max((percent for _, percent, p in x if n * p <= most), default=0) for e, x in runes(c.get('level') or 1).items()}
-
-
 def said(found):
-    """"Greater Storm Rune in the gloves and the boots" """
+    """"2 Greater Storm Runes in the gloves and the boots", "2 Greater Storm Runes in the body armour": how many decides what the player buys and what makes room"""
     word = {v[0]: w for w, v in gear.SLOTS.items()}; by = {}
     for name, at in found['runes']: by.setdefault(name, []).append('the ' + word.get(at, at.lower()))
-    return ', '.join(f"{name} in {' and '.join(dict.fromkeys(xs))}" for name, xs in by.items())
+    many = lambda name, n: name if n == 1 else f'{n} {name}s'
+    return ', '.join(f"{many(name, len(xs))} in {' and '.join(dict.fromkeys(xs))}" for name, xs in by.items())

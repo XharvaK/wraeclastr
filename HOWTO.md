@@ -3,7 +3,7 @@
 Read the part you need, when you need it. The rules for a coach are in `AGENTS.md`, the long version is `docs/COACHING.md`. Every command is `py -3 coach.py ...` in Windows and
 `python3 coach.py ...` in Linux, and every one knows `--help`.
 
-`player/` holds the player, `player/characters/<name>/` one character. Where a file is named without a folder (`plan.json`, `hunt.json`, `build.toml`), the one of the character that is played now is meant.
+`player/` holds the player, `player/characters/<name>/` one character. Where a file is named without a folder (`plan.json`, `build.toml`), the one of the character that is played now is meant.
 
 ## 1. What is allowed
 
@@ -134,35 +134,35 @@ Areas far above the character's level belong to another character and do not cou
 
 ## 6. The market hunt
 
-`coach.py hunt boots --budget 5 --want movement life fire --must movement=20`. Everything but the slot may be left out. The same in `hunt.json`, for a hunt that comes back, `coach.py hunt` without words runs it:
+The tool measures, the coach decides: what to look for, what counts for this player, and whether anything is good enough to be shown. Four steps:
 
-```json
-{"slot": "boots", "budget": 5, "want": ["movement", "life", "fire"], "must": {"movement": 20}}
-```
+1. `coach.py hunt gloves` asks the market nothing. It shows the character in numbers, what every line of the worn piece does (each is taken off once), what is missing without it, what one more line of each kind would bring, what the player said before, and how many calls are free.
+2. `coach.py hunt gloves --ask "energy shield=150" --some "2: life=60, chaos=15, attack speed=8" --from "1 divine" --max "10 divine"` searches, and measures all it reads on the whole character.
+3. `coach.py hunt look a3f1` tells all about one find and which cheaper ones come close. Two of them for different places are measured with both on. `--runes "Greater Storm Rune"` puts those in.
+4. `coach.py hunt show a3f1 --why "Bigger hits survived"` puts it on the page, with a link to that one listing. Nothing else does, and without a reason it does not either.
 
-- Slots: weapon, offhand, helmet, body armour, gloves, boots, amulet, ring, second ring, belt, jewel. `coach.py hunt --help` says more.
-- Words for `want` and `must`: life, mana, fire, cold, lightning, chaos, elemental, movement, rarity, energy shield, evasion, armour, runic ward, block, spirit, dps, physical dps, elemental dps, strength, dexterity,
-  intelligence, attributes, sockets. And any other line as the game writes it, without its number: `"must": {"increased Mana Regeneration Rate": 30}`. A part of an ordinary modifier will do ("cast speed").
+- Slots: weapon, offhand, helmet, body armour, gloves, boots, amulet, ring, second ring, belt, jewel. `coach.py hunt --help` has every option.
+- Words: life, mana, fire, cold, lightning, chaos, elemental, movement, rarity, energy shield, evasion, armour, runic ward, block, spirit, dps, physical dps, elemental dps, strength, dexterity,
+  intelligence, attributes, sockets. And any other line as the game writes it, without its number: `"increased Mana Regeneration Rate=30"`. A part of an ordinary modifier will do ("cast speed").
+- `--ask` is what it has to have, `"word=least"`. `--some "2: a=1, b=2, c=3"` is any two of those.
 - A word the market does not know stops the hunt and names the closest lines. So does one that kind of item cannot have, like block on a ring.
-- **A resistance that a find takes away** does not rule it out when runes can bring it back, in the find or in any other piece of armour (`tools/mend.py`). The engine measures the find together with them, and their price is part of its price.
-- **A find gets a socket** when the worn piece has one and an Artificer's Orb can add it. That orb and the runes are in the price too.
-- **What holds the build up is measured**: every line of the worn piece is taken off once, and one that costs 10% or more has to be on the new piece, like the Mana Leech without which a build runs dry.
-- **What a line is worth** comes from `coach.py worth`, and is measured again when a resistance falls short or gets full, or a kind of defence doubles or halves. A resistance counts only as far as it is missing.
-- **What the player wants kept**: `coach.py plan protect "Freeze Duration"` for somebody who dies when frozen. No hunt gives that away any more. `unprotect` takes it back.
-- **"Nearly the same, for less"** on a card: it costs 65% or less of a dearer find and is hardly behind, in damage, in survival and in sum. The note says which one it stands for.
+- **Where to read:** the cheapest hundred are what nobody wanted. `--from "2 divine"` starts higher, `--sort dearest` or `--sort life` turns the order around, `--read 40` reads more, `--skip 20` goes on after those.
+- **What is left out:** what cannot be worn (`--short` says how many Attribute points may be missing), what Path of Building cannot read, and a find that another one beats in every number for the same money or less. A line that no number has keeps a find in. Nothing is left out because the tool thinks it matters less.
+- **Before and after**, never a mark: damage a second of each main skill, the biggest hit survived of each kind, Energy Shield, Life, evade, block, deflect, Mana and what else changes. A resistance that a find takes away is told, and runes that bring it back are counted in with their price (`tools/mend.py`).
+- **A find is measured as it would be worn**: with the quality of the old piece, a socket when the worn piece has one and an Artificer's Orb can add it, and its runes. All of that is in the price.
+- The quick sums and Path of Building are held against each other every time. CAREFUL in the output means that they disagree: find out why before you believe either.
+- `coach.py plan protect "Freeze Duration"` keeps what the player wants kept in front of the coach, `unprotect` takes it back.
+- "Find one" on the page searches nothing. It wakes the coach's watcher, and the coach does the four steps.
 - **How much safety counts is learned.** `coach.py adapt` keeps the survival of every version of the character next to the hours fought and the deaths in the game's log. Who dies less often than before gets damage weighed higher, and a find may then cost a bit of survival; who dies more often gets safety. Only fights near the highest area level count and no arena of a boss, one death alone turns nothing around, and without history it is 1 to 1. The log never says what killed somebody, so what may never go is said with `plan protect`. `coach.py adapt --history` measures the saved imports once, `adapt = false` under `[fight]` in `build.toml` switches it off. The player knows better? `coach.py plan stance damage` or `safety` goes over it, `auto` learns again.
-- When nothing is clearly better, the hunt still shows what is better in one way and worse in the other, on the page too: a choice for the player, not an upgrade.
-- **Two pieces at once**: `coach.py pair gloves boots --max "10 divine"` puts together what the last hunts for both have read, so one may bring back what the other takes away. A pair has to beat its best single piece by what it costs more. The one that is harder to replace is bought first, and the money for both has to be there before that.
-- **Where the next Divine goes:** `coach.py spend --max "5 divine"` puts runes, the anoint, gem levels and what the last hunts have read into one list, the best for its price first, with the numbers of the character before and after. It tries every rune in every socket
+- **Where the next Divine goes:** `coach.py spend --max "5 divine"` puts runes, the anoint and gem levels into one list, the best for its price first, with the numbers of the character before and after. It tries every rune in every socket
   and the notables that can be anointed for the money. A step that takes away what somebody would miss is left out. Culling Strike counts as it does against a rare enemy (10%), not as against a normal one (35%), which is dead anyway. About a minute, no question to the market.
-- Listings stay in `market_seen.json` for two hours, and the next hunt for that kind of item tries them again without asking the market.
+- Listings stay in `market_seen.json` for two hours. `coach.py hunt gloves --known` measures all of them again without asking the market.
 - When nothing at all is for sale, the hunt says what it asked for. Read that before you believe that nobody sells it, and ask for less.
-- A jewel goes into a Jewel Socket that is still empty, otherwise in the place of the one that does least. The hunt and `coach.py card item jewel "line" "line"` both say which.
+- A jewel goes into a Jewel Socket that is still empty, otherwise in the place of the one that does least, or of the one named with `--over`. The hunt and `coach.py card item jewel "line" "line"` both say which.
 - An amulet for sale has no anoint. When the worn one has, the hunt puts the same notable on each it tries, and counts what the three Liquid Emotions for it cost today as part of the price. A corrupted amulet takes none, and one with its own keeps that.
-- A unique only needs its name: `coach.py hunt jewel --unique "Prism of Belief" --want "level of all flicker strike skills"`. `--unique` without a name lists the uniques for that slot with their prices.
-- Without a budget it follows the act: 1 Exalted Orb in Act 1, 10 in maps.
-- It finds what costs up to the budget and shows something dearer only when it is much better, never above three times the budget (in maps 1 Divine Orb).
-- What Path of Building cannot read on a find is not in its numbers. The hunt names those lines (NOBODY HAS WEIGHED THIS), after a patch there can be more of them.
+- A unique only needs its name: `coach.py hunt jewel --unique "Prism of Belief" --ask "level of all flicker strike skills"`. `--unique` without a name lists the uniques for that slot with their prices.
+- Without `--max` it looks as far as the act allows: from 1 Exalted Orb in Act 1 to 10 in maps. In maps, always say it.
+- What Path of Building cannot read on a find is not in its numbers. The hunt names those lines, after a patch there can be more of them. The coach judges them.
 - It keeps count of its own searches in `player/auto` and waits by itself before the site would complain. When it says how long, wait that long.
 
 **Where a stat sits.** For whoever works on the tools. The market keeps the same stat in different places, and a search in the wrong one finds nothing, without an error. `tools/market.py` is the only place that decides:
@@ -176,9 +176,9 @@ Areas far above the character's level belong to another character and do not cou
 - Some lines have a twin with the same words on other items ("increased Attack Speed" of a weapon and of gloves). Sorting only works by the one that is really there. Path of Building's modifiers say which one rolls where.
 - The search only asks for what the character can wear: level and Attributes (`req_filters`), one travel passive included. Rings, amulets, belts, quivers and jewels ask for no Attributes, and a search with a limit on them hides every item like that. So those go without it, and so does the starter gear of a low character.
 - What a jewel can have comes from Path of Building's `ModJewel.lua`. No jewel has flat Life, Mana or Energy Shield: the hunt says so, or takes the line that jewels do have ("increased maximum Energy Shield").
-- A weapon that hits is not searched by damage a second alone, that finds bases that cannot crit and nothing with skill levels. The engine first weighs what a level, a percent of Critical Hit Chance, and physical and elemental damage bring on the weapon that is worn (`tools/weapons.py`). Then there are up to five searches, each for a damage a second that is enough together with its levels and its critical hits, and the cheapest of each are tried on. `--want "physical dps"` skips that and searches the plain number.
-- What is found is put on the whole character: passives, supports, charges, all other gear. Damage is that of all `main_skills` together, each counting the same, because attack speed or crit can help one of them and nothing else. When the gains lie far apart the card names the best and the worst skill. Mana that holds in a fight has to go on holding (`facts.whole`): what a hunt or `coach.py card item` finds loses damage when it does not. That part is an estimate, it takes three quarters of a fight as time spent attacking.
-- When a piece holds up several Attributes at once, the search asks how many of them it has to carry. Otherwise most of what is read cannot be worn.
+- A weapon that hits should not be searched by damage a second alone, that finds bases that cannot crit and nothing with skill levels. The first step weighs what a level, a percent of Critical Hit Chance, and physical and elemental damage bring on the worn weapon (`tools/weapons.py`) and says which weapons are as good as it. Search for one of those, with `--crit 10` for the base.
+- What is found is put on the whole character: passives, supports, charges, all other gear. Every main skill has its own number. Mana that holds in a fight has to go on holding (`facts.whole`): what loses there loses damage. That part is an estimate, it takes three quarters of a fight as time spent attacking.
+- When a piece holds up several Attributes at once, ask for some of them: `--some "2: strength=15, dexterity=20, intelligence=20"`. Otherwise most of what is read cannot be worn.
 - The list of lines comes from Path of Building. Only when a word is not in there the market is asked for its own, once a day at most.
 - `lines()` in `tools/character.py` is the only place that reads the lines of an item, whatever the game calls their kind.
 - `tests/stall.py` is a pretend market that judges a search the same way.

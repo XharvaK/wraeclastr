@@ -5,7 +5,7 @@
   coach.py play "Name"        coach that one from now on. An open page follows by itself within seconds
 
 A new character comes in with setup:  coach.py setup character
-In the folder: build.toml, HANDOFF.md, plan.json, hunt.json, NOW.md, imports/ and auto/ (deaths, levels, measured numbers).
+In the folder: build.toml, HANDOFF.md, plan.json, NOW.md, imports/ and auto/ (deaths, levels, measured numbers).
 Next to them stays what belongs to the person and the PC: settings.toml, LEARNED.md, stash.json and auto/.
 """
 import argparse, filecmp, os, re, shutil, sys, time

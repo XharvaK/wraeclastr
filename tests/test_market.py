@@ -9,9 +9,9 @@ C = dict(level=60, equipment=[])
 @pytest.fixture(scope='module')
 def m(data):
     """The tools and the pretend market, once the tables are there."""
-    import characters, gear, hunt, market, stall, totals
+    import characters, gear, hunt, market, scout, stall, totals
     class M: pass
-    M.characters, M.gear, M.hunt, M.market, M.stall, M.totals = characters, gear, hunt, market, stall, totals
+    M.characters, M.gear, M.hunt, M.market, M.scout, M.stall, M.totals = characters, gear, hunt, market, scout, stall, totals
     characters.made('witch')
     M.chest = gear.best_base('Body Armour', 60, dict(Str=20, Dex=20, Int=150), 'Energy Shield')['name']
     M.gloves = gear.best_base('Gloves', 60, dict(Str=20, Dex=150, Int=20), 'Evasion')['name']
@@ -20,12 +20,12 @@ def m(data):
 
 @pytest.fixture
 def at(m, monkeypatch, tmp_path):
-    """at(stock, slot, category, ...) is what a hunt reads from a market with that stock: (names in the order they came, the first search, the stall)."""
+    """at(stock, category, words, least) is what one search reads from a market with that stock: (names in the order they came, the search, the stall)."""
     monkeypatch.setattr(m.market, 'FILE', str(tmp_path / 'lines.json')); monkeypatch.setattr(m.market, '_book', {})
-    def go(stock, category, want=(), must=None, worn=None, lines=()):
-        s = m.stall.Stall(*stock, lines=lines); monkeypatch.setattr(m.hunt, 'call', s)
-        spec = dict(category=category, ask=100, want=[m.hunt.understood(w, category) for w in want])
-        found, *_ = m.hunt.gather(spec, C, {m.hunt.understood(k, category): v for k, v in (must or {}).items()}, worn)
+    monkeypatch.setattr(m.hunt, 'SEEN', str(tmp_path / 'seen.json'))
+    def go(stock, category, want=(), must=None, lines=(), sort=None):
+        s = m.stall.Stall(*stock, lines=lines); monkeypatch.setattr(m.hunt, 'call', s); spec = dict(category=category, ask=100)
+        found, _ = m.scout.read(spec, C, m.scout.wanted(spec, [f'{k}={(must or {}).get(k, 1)}' for k in dict.fromkeys([*want, *(must or {})])]), sort)
         return [r['item']['name'] for r, _ in found], (s.searches() or [None])[0], s
     return go
 
@@ -55,7 +55,7 @@ def test_spirit_on_a_body_armour_is_found(m, at):
 def test_a_sceptre_and_a_shield(m, at):
     """A Witch with minions: Spirit from the head of a sceptre, Block and Energy Shield from the head of a shield."""
     stock = [m.stall.listing(1, 'weapon.sceptre', 'Rattling Sceptre', 'Weapon', ('+1 to Level of all Minion Skills',)), m.stall.listing(2, 'weapon.wand', 'Bone Wand', 'Weapon')]
-    names, first, _ = at(stock, 'weapon.sceptre', ['spirit', 'level of all minion skills'], {'spirit': 100})
+    names, first, _ = at(stock, 'weapon.sceptre', ['spirit', 'level of all minion skills'], {'spirit': 100, 'level of all minion skills': 1})
     assert names == ['Find 1'] and first['query']['filters']['equipment_filters']['filters']['spirit']['min'] >= 100
     names, first, _ = at([m.stall.listing(3, 'armour.shield', m.characters.SHIELD, 'Offhand', ('+20% to Fire Resistance',))], 'armour.shield', ['fire'], {'block': 20})
     assert names == ['Find 3'] and first['query']['filters']['equipment_filters']['filters'] == {'block': {'min': 20}}
@@ -75,11 +75,11 @@ def test_a_line_the_other_way_around(m, at):
     """ "20% reduced" of something is "-20% increased" to the market: a most, on a number below zero, smallest first."""
     line = 'reduced Slowing Potency of Debuffs on You'; boots = m.gear.best_base('Boots', 60, dict(Str=20, Dex=20, Int=150), 'Energy Shield')['name']
     stock = [m.stall.listing(n, 'armour.boots', boots, 'Boots', (f'{k}% {line}',)) for n, k in ((1, 12), (2, 31), (3, 22))]
-    names, first, s = at(stock, 'armour.boots', [line], {line: 20})
-    assert set(names) == {'Find 2', 'Find 3'}
+    names, first, s = at(stock, 'armour.boots', [line], {line: 20}, sort=line)
+    assert names == ['Find 2', 'Find 3'], 'the most of it first'
     asked = [x for g in first['query']['stats'] for x in g['filters']]
     assert asked and all(x['value'] == {'max': -20} for x in asked)
-    assert s.searches()[1]['sort'] == {'stat.explicit.stat_924253255': 'asc'} and s('POST', '/x', s.searches()[1])['result'][0] == 'id2', 'the most of it first'
+    assert first['sort'] == {'stat.explicit.stat_924253255': 'asc'}
     assert m.market.has(stock[1]['item'], line, 'armour.boots') == 31 and m.market.amount(stock[1]['item'], line.replace('reduced', 'increased')) == -31
 
 
@@ -98,8 +98,8 @@ def test_twins(m, line, category, right, wrong):
 def test_the_fastest_gloves_come_first(m, at):
     plain, own = 'explicit.stat_681332047', 'explicit.stat_210067635'
     stock = [m.stall.listing(n, 'armour.gloves', m.gloves, 'Gloves', [(f'{k}% increased Attack Speed', plain)], price=n) for n, k in ((1, 5), (2, 14), (3, 9))]
-    _, _, s = at(stock, 'armour.gloves', ['increased Attack Speed'])
-    assert s('POST', '/x', s.searches()[1])['result'] == ['id2', 'id3', 'id1'] and own not in json.dumps(s.searches())
+    names, _, s = at(stock, 'armour.gloves', ['increased Attack Speed'], sort='increased Attack Speed')
+    assert names == ['Find 2', 'Find 3', 'Find 1'] and own not in json.dumps(s.searches())
 
 
 # ---------- words ----------
@@ -168,15 +168,15 @@ def test_a_unique_jewel_by_its_name(m, monkeypatch):
     with pytest.raises(m.hunt.Stop, match='^Uniques for that slot: Prism of Belief, Diamond, from 1 Exalted; Grand Spectrum') as e: m.hunt.unique('?', None, 'jewel')
     assert 'Headhunter' not in str(e.value)
     with pytest.raises(m.hunt.Stop, match='No jewel called "Prism of Relief"'): m.hunt.unique('Prism of Relief', None, 'jewel')
-    assert m.hunt.asked(['jewel', '--unique'])['unique'] == '?'
+    assert m.scout.arguments(['jewel', '--unique']).unique == '?' and m.scout.arguments(['jewel', '--unique']).what == 'search'
 
 
 def test_a_line_of_a_unique_is_found_and_ten_of_the_same_are_one(m, monkeypatch, tmp_path):
     monkeypatch.setattr(m.market, 'FILE', str(tmp_path / 'lines.json')); monkeypatch.setattr(m.market, '_book', {})
     line = '+{} to Level of all Flicker Strike Skills'; stock = [jewel(m, n, line.format(k), name='Prism of Belief', base='Diamond', price=p) for n, k, p in ((1, 1, 1), (2, 2, 12), (3, 2, 12), (4, 2, 14), (5, 3, 900))]
     s = m.stall.Stall(*stock); monkeypatch.setattr(m.hunt, 'call', s)
-    spec = dict(category='jewel', ask=100, want=[m.hunt.understood('level of all flicker strike skills', 'jewel', 'Prism of Belief')], unique='Prism of Belief', base='Diamond')
-    found, *_ = m.hunt.gather(spec, C, {}, None); assert {r['id'] for r, _ in found} == {'id1', 'id2', 'id3', 'id4'}
+    spec = dict(category='jewel', ask=100, unique='Prism of Belief', base='Diamond'); monkeypatch.setattr(m.hunt, 'SEEN', str(tmp_path / 'seen.json'))
+    found, _ = m.scout.read(spec, C, m.scout.wanted(spec, ['level of all flicker strike skills'])); assert {r['id'] for r, _ in found} == {'id1', 'id2', 'id3', 'id4'}
     link, hits = m.hunt.exact_link(found[1][0]); assert hits == 1 and s.searches()[-1]['query']['stats'][0]['filters'] == [{'id': 'explicit.stat_448592698|13', 'value': {'min': 2, 'max': 2}}]
     ring = [m.stall.listing(n, 'accessory.ring', 'Iron Ring', 'Ring', ('+30 to Strength',)) for n in (6, 7)]; monkeypatch.setattr(m.hunt, 'call', m.stall.Stall(*ring))
     assert m.hunt.exact_link(ring[0])[1] == 2, 'two rings with the same line may still differ'
@@ -206,17 +206,14 @@ def needy(m):
     return c, piece['Ring']
 
 
-def test_several_attributes_at_once(m, at, monkeypatch):
-    """A ring that carries only one of the three cannot be worn. So the search asks how many of them it has to have, and nothing useless is read."""
+def test_several_attributes_at_once(m):
+    """A ring that carries only one of the three cannot be worn. So a search can ask how many of them it has to have."""
     c, ring = needy(m); before = m.totals.numbers(c, 'Witch', 3)
-    least = m.hunt.floors(c, 'Witch', 3, before, ring, 'Ring', 'accessory.ring')
-    several = next(k for k in least if isinstance(k, tuple))
-    assert set(several) == {'strength', 'dexterity', 'intelligence'} and least[several] == 3
+    spec = dict(category='accessory.ring', ask=100); least = m.scout.wanted(spec, (), ['3: strength, dexterity, intelligence'])
     make = lambda n, *lines: m.stall.listing(n, 'accessory.ring', 'Iron Ring', 'Ring', lines)
     stock = [make(1, '+30 to Strength'), make(2, '+30 to Dexterity', '+30 to Intelligence'), make(3, '+12 to Strength', '+12 to Dexterity', '+12 to Intelligence'), make(4, '+14 to all Attributes')]
-    s = m.stall.Stall(*stock); body = m.hunt.query(dict(category='accessory.ring', ask=100), C, {several: least[several]})
-    assert s('POST', '/x', body)['result'] == ['id3', 'id4']
-    assert s('POST', '/x', m.hunt.query(dict(category='accessory.ring', ask=100), C, least))['result'] == ['id3', 'id4']
+    assert m.stall.Stall(*stock)('POST', '/x', m.hunt.query(spec, C, least))['result'] == ['id3', 'id4']
+    off = m.totals.numbers({**c, 'equipment': [x for x in c['equipment'] if x is not ring]}, 'Witch', 3); assert len(m.totals.shortages(off)) > len(m.totals.shortages(before))
 
 
 def test_only_what_can_be_worn_is_asked_for(m):
@@ -259,23 +256,6 @@ def test_has_counts_where_the_search_asks(m):
             assert m.market.has(x['item'], word, category) == pytest.approx(there or 0, abs=.1), (word, category)
 
 
-def test_a_weapon_is_not_searched_by_damage_a_second_alone(m, monkeypatch):
-    """On Dec 24, 2026 the 40 quarterstaves with the most damage a second for the money were on a base that cannot crit, for a crit build. All of them were worse."""
-    cat, asks, top = 'weapon.warstaff', {0: 1, 3: 1.4, 4: 1.5}, dict(C, level=90); make = lambda n, base, lines=(), price=1: m.stall.listing(n, cat, base, 'Weapon', lines, price)
-    crowd = [make(n, 'Dreaming Quarterstaff') for n in range(1, 40)]  # 160 damage a second, 0% Critical Hit Chance
-    good, bad = make(50, 'Sinister Quarterstaff', ('+3 to Level of all Melee Skills',), 30), make(51, 'Sinister Quarterstaff', price=2)
-    s = m.stall.Stall(*crowd, good, bad); monkeypatch.setattr(m.hunt, 'call', s)
-    w = dict(kind='physical dps', has=3, levels=asks, crit=(10, 13), lines=['+# to Level of all Melee Skills', '+# to Level of all Attack Skills'], need=lambda n, x: 125 / asks[n] / (1.1 if x > 10 else 1))
-    found, total, every, asked = m.hunt.aimed(dict(category=cat, ask=100, want=['dps']), top, {}, w)
-    assert [r['id'] for r, _ in found] == ['id50'] and every and len(s.calls) <= 9 and len(asked['ways']) == 5
-    assert all(b['query']['filters']['equipment_filters']['filters']['crit']['min'] >= 10 and b['sort'] == {'price': 'asc'} for b in s.searches())
-    assert '89 physical DPS with 3 skill levels and 10% Critical Hit Chance' in m.hunt.weapons.said(asked['ways'], w['kind'])
-    s = m.stall.Stall(*crowd); monkeypatch.setattr(m.hunt, 'call', s)
-    assert m.hunt.aimed(dict(category=cat, ask=100, want=['dps']), top, {}, w)[:3] == ([], 0, True)
-    found, *_ = m.hunt.aimed(dict(category=cat, ask=100, want=['dps']), top, {}, dict(w, crit=(0,)))
-    assert len(found) == 39, 'a build that does not live from critical hits still gets them'
-
-
 def test_every_weapon_in_the_game_has_a_name_here(m):
     """An update of Path of Building called quarterstaves Quarterstaff, no longer Staff with the subtype Warstaff. The hunt then said that none can have damage (Dec 26, 2026)."""
     known = {b['name']: m.gear.weapon_type(b) for b in m.gear.bases().values() if b.get('weapon') and not b['hidden'] and b['type'] != 'Fishing Rod'}
@@ -287,18 +267,6 @@ def test_an_ordinary_roll_is_never_the_best_there_is(m):
     """At level 85 every line had its top tier, and "an ordinary good one" was a staff for 15 Divine."""
     base = m.gear.bases()['Sinister Quarterstaff']; rolls = {t: r for t, _, _, r in m.gear.rolls(base, 90)}
     assert rolls['+# to Level of all Melee Skills'] == 4 and {t: r for t, _, _, r in m.gear.rolls(base, 60)}['+# to Level of all Melee Skills'] == 4
-
-
-def test_the_weapon_that_hits_hardest_is_among_the_cards(m, monkeypatch):
-    """Four staves that block more hid the one that hit harder for the same money, on a hunt for damage (Dec 24, 2026)."""
-    monkeypatch.setattr(m.hunt, 'exact_link', lambda r: ('link', 1)); monkeypatch.setattr(m.hunt.worth, 'comfort', lambda it: 0)
-    def one(n, damage, survival, cost):
-        r = m.stall.listing(n, 'weapon.warstaff', 'Sinister Quarterstaff', 'Weapon', (), cost); tried = dict.fromkeys(m.hunt.engine.TRIED, 0) | dict(damage=damage, survival=survival)
-        return r, dict(tried=tried, facts=[], gap=0, liked=0, **{k: [] for k in ('warn', 'after', 'more', 'less', 'also', 'unsure')}, score=0), 'q', cost
-    finds = [one(1, 5.6, 13.6, 290), one(2, 4.6, 17.7, 300), one(3, 3, 20, 310), one(4, 4, 21, 320), one(5, 9.5, 0, 290), one(6, 9, 0, 300)]
-    names = lambda want: {k['name']: k['why'] for k in m.hunt.settle(dict(slot='weapon', want=want, max=874, top='3 Divine', budget=10), None, None, finds)['cards']}
-    assert names(['dps']).get('Find 5') == 'Most damage' and len(names(['dps'])) == 3 and 'Find 6' not in names(['dps']), 'the sixth costs more and does less'
-    assert 'Find 5' not in names(['block']), 'whoever looks for something else gets the best of all together'
 
 
 def test_market_gear_and_price_regressions(m, monkeypatch):
@@ -318,7 +286,7 @@ def test_market_gear_and_price_regressions(m, monkeypatch):
     assert prices.league() == 'Test League' and prices.solo()
     spec = m.hunt.read_spec(dict(slot='boots', budget=10, max='50 chaos'), C, 7)
     assert spec['max'] == 500 and spec['top'] == '50 Chaos'
-    with pytest.raises(m.hunt.Stop, match='not a valid max budget'): m.hunt.read_spec(dict(slot='boots', budget=10, max='abc'), C, 7)
+    with pytest.raises(m.hunt.Stop, match='is no price'): m.hunt.read_spec(dict(slot='boots', budget=10, max='abc'), C, 7)
     ring = m.stall.listing(9, 'accessory.ring', 'Iron Ring', 'Ring', ('+10 to Strength',))
     ring['item']['corrupted'] = True
     s = m.stall.Stall(ring); monkeypatch.setattr(m.hunt, 'call', s)

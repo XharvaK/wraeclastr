@@ -157,12 +157,3 @@ def test_the_plan_by_command(data, monkeypatch):
 def test_a_plan_that_would_not_fit_is_refused(what, words):
     import plan
     with pytest.raises(SystemExit): plan.change({}, what, words)
-
-
-def test_a_hunt_by_command():
-    import hunt
-    assert hunt.asked([]) is None, 'then hunt.json counts'
-    assert hunt.asked(['body', 'armour', '--budget', '10', '--want', 'life', 'cast speed', '--must', 'movement=20', 'cast speed=7.5']) == dict(slot='body armour', budget=10, want=['life', 'cast speed'], must={'movement': 20, 'cast speed': 7.5})
-    assert hunt.asked(['belt', '--unique', 'Headhunter', '--base', 'Heavy Belt']) == dict(slot='belt', unique='Headhunter', base='Heavy Belt')
-    for wrong in ('movement', 'movement=fast', '=20'):
-        with pytest.raises(hunt.Stop): hunt.asked(['boots', '--must', wrong])

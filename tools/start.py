@@ -73,7 +73,7 @@ def main(argv=None):
     else: print(f'GAME: not running, so the page was left alone. Is {core.name()} about to play? Run this again with --open.')
     print(f"PLAYER: {core.name()}, plays with {dict(gamepad='a gamepad', keyboard='mouse and keyboard').get(s['you']['input'], 'nobody asked yet what: a gamepad, or mouse and keyboard?')}. Times are {core.zone_name() or 'the time of this PC'}: it is {core.clock(time.time())}. Market hunt: {'on' if core.market_on() else 'switched off by the player, never offer one'}.")
     others = [n for n in roster.everybody() if n != core.character()]
-    print(f"CHARACTER: {core.character()}. Folder: {core.shown(core.hero())}/ with HANDOFF.md, plan.json, hunt.json, build.toml and NOW.md." + (f" Also there: {', '.join(others)}. {core.CMD} play \"Name\"  switches, only when the player says so." if others else ''))
+    print(f"CHARACTER: {core.character()}. Folder: {core.shown(core.hero())}/ with HANDOFF.md, plan.json, build.toml and NOW.md." + (f" Also there: {', '.join(others)}. {core.CMD} play \"Name\"  switches, only when the player says so." if others else ''))
     try: news = patch.at_start(runs)
     except (Exception, SystemExit) as e: news = f'The look for a new patch failed: {type(e).__name__}: {e}'
     if news: print('\n' + news)

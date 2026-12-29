@@ -225,7 +225,7 @@ def test_the_first_look_comes_only_once(seen): assert seen['calm']['cards'] == 0
 @pytest.mark.parametrize('view', ['market', 'marketwindow', 'marketphone'])
 def test_a_find_is_never_cut_off(seen, view):
     """What a card says last is what keeps the player from buying the wrong thing."""
-    x = seen[view]; assert x['finds'] == 4 and not x['cutoff'] and not x['on_top'], x
+    x = seen[view]; assert x['finds'] == 3 and not x['cutoff'] and not x['on_top'], x
     assert len(x['watch']) == 3 and all('2 Dexterity short' in w for w in x['watch']), x
 
 
