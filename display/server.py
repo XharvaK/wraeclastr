@@ -177,7 +177,7 @@ def keep_the_copies():
             wait = staticmethod(stop.wait)
         def look(text):
             try: verdict.look(text)
-            except (Exception, SystemExit) as e: log(f'a copied item: {type(e).__name__}: {e}'); verdict.show('That did not work', ['This item could not be read. Tell your coach.'])
+            except (Exception, SystemExit) as e: log(f'a copied item: {type(e).__name__}: {e}'); verdict.show(dict(name='That did not work', word='Not read', tone='junk', note='Tell your coach'))
         try: pc.copied(Until, look)
         except Exception as e: log(f'copied items: {type(e).__name__}: {e}'); stop.wait(60)
 

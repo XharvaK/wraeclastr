@@ -67,6 +67,10 @@ def views(warrior, witch):
     shop = dict(calm, board=dict(kind='market', id='m', title='a ring', note='', before=before, wears=dict(name='Dull Loop', icon=None, rarity='Magic', has=['+8% to Cold Resistance', '+21 to maximum Life']), cards=[ring(), ring(name='Storm Band', price='5 Exalted', cost=0), ring(name='Plain Hoop')]))
     both = dict(calm, board=dict(shop['board'], title='gloves and boots together', note='Both together, for 420 Exalted with 12 of it for runes and sockets', wears=None, cards=[ring(why='Buy this one first', after=None, also=['No others like it if it is gone']), ring(name='Storm Band', why='Then this one', after=None)],
                 pair=dict(price='1.1 Divine', facts=['+19% damage', '+12% bigger physical hits survived'], after={**before, 'Cold': [60, 75]}, warn=['counted with Greater Storm Rune in the gloves and the boots'])))
+    copied = lambda **more: dict(calm, board=dict(dict(kind='item', quiet=True, id='i', at=now, name='Pandemonium Sanctuary', base='Grand Regalia of the Order', rarity='Rare', icon='ab12.webp', corrupted=True, word='Your choice', tone='keep', why='Better in sum, but the biggest physical hit survived goes from 8,829 to 6,810',
+        price='12.5 Divine', more=True, note='7 for sale', coin='ab12.webp', facts=['Flicker Strike 329K to 365K', 'evade 42% to 51%', 'Life 1,592 to 1,685', 'physical hit 8,829 to 6,810', 'Energy Shield 7,176 to 5,208'], before=before, after={**before, 'Fire': [12, 75], 'Lightning': [2, 75]},
+        watch=['Old Hold is a unique, worn for what it does', 'Hardly anybody plays Plant Skills and Quarterstaves together']), **more))
+    orb = copied(name='12 x Divine Orb', base='', rarity='', corrupted=False, word='', why='', price='4,315 Exalted', more=False, note='360 Exalted each', facts=[], after=None, before=None, watch=[])
     step = dict(calm, spirit=spirit(-30), board=dict(kind='step', id='s', title='Two resistances', n=1, of=3, do='Buy a ring with Fire and Cold', how='The vendor in town, the third tab'))
     two = [dict(target=n, points=2, ids=[1, 2], goal=2, mark=None, gain='+9% damage', gains=['+9% damage'], where='up from here', landmark='', why='', level=1, suggested=True) for n in ('First Try', 'Second Try')]
     full = [dict(two[0], target=n, points=4, suggested=False, gain='+6% damage', gains=g, where=w) for n, g, w in (('Agile Succession', ['+6% damage', 'evade 42% to 45%'], 'down and to the left from Blinding Strike'), ('Subterfuge Mask', ['evade 42% to 51%'], 'straight right from Agile Succession'))]
@@ -83,6 +87,7 @@ def views(warrior, witch):
     goals = [dict(key=f'goal:{n}', kind='goal', a=n, b='A few words', icon=None) for n in ('Six Atlas points', 'Ten Ritual maps', 'After Doryani')]
     return dict(daily=(dict(calm, rates=daily(0)), 1280, 720), bandgoals=(dict(calm, routes=two, jobs=goals, rates=rates(600)), 1280, 720), bandsaid=(dict(calm, routes=two, jobs=goals, said=says, rates=rates(600)), 946, 503), baggoals=(dict(bag(rich[:4]), jobs=goals), 1280, 720), signs=(dict(calm, rates=rates(0), signals=signs), 1280, 720), signswindow=(dict(calm, rates=rates(0), signals=signs), 946, 503), bag=(bag(rich + poor, 14), 1280, 720), bagwindow=(bag(rich + poor, 14), 946, 503), bagphone=(bag(rich + poor, 14), 390, 844), bagtwo=(bag(rich[1:3] + poor[:1]), 1280, 720), bagpoor=(bag(poor, 1), 1280, 720),
                 pair=(both, 1280, 720), pairwindow=(both, 946, 503), pairphone=(both, 390, 844), nohourly=(dict(calm, rates=rates(0), hourly=False), 1280, 720),
+                item=(copied(), 1280, 720), itemwindow=(copied(), 946, 503), itemphone=(copied(), 390, 844), itemorb=(orb, 946, 503),
                 market=(shop, 1280, 720), marketwindow=(shop, 946, 503), marketphone=(shop, 390, 844), step=(step, 1280, 720), stepwindow=(step, 946, 503), broken=(dict(calm, spirit=spirit(-30), jobs=broken + calm['jobs']), 1280, 720),
                 headsup=(dict(calm, routes=two, heads=[dict(key='head:x', a='Act 6 takes 10% off every element', b='Then this', hunt=None)]), 1280, 720), picks=(dict(calm, routes=two), 1280, 720), road=(dict(calm, routes=full, rates=rates(600)), 1280, 720), roadwindow=(dict(calm, routes=full, rates=rates(600)), 946, 503), nolog=(dict(act, session=None, log=False), 1280, 720), closed=(dict(act, session=None, log=True, game=False), 1280, 720), coach=(dict(calm, said=says), 1280, 720), calm=(calm, 1280, 720), big=(dict(calm, jobs=[dict(key='points', kind='fix', a='2 points to spend', b='', icon=None, where='look'), *calm['jobs']]), 1280, 720),
                 act=(act, 1280, 720), actcoach=(dict(act, said=says), 1280, 720), spirit=(dict(calm, said=says, spirit=dict(total=142, reserved=100, spare=42)), 1280, 720), unknown=(dict(calm, lights=[]), 1280, 720), phone=(calm, 390, 844),
@@ -220,6 +225,12 @@ def test_a_list_is_cut_again_when_the_bag_takes_its_room(seen):
 
 
 def test_the_first_look_comes_only_once(seen): assert seen['calm']['cards'] == 0
+
+
+@pytest.mark.parametrize('view', ['item', 'itemwindow', 'itemphone', 'itemorb'])
+def test_a_copied_item_fits_with_everything_on_it(seen, view):
+    x = seen[view]; assert x['finds'] == 1 and x['page'].startswith('shop') and not x['cutoff'] and not x['on_top'], x
+    assert view == 'itemorb' or 'Plant Skills' in x['watch'][0], 'the catch stays, whatever has to go'
 
 
 @pytest.mark.parametrize('view', ['market', 'marketwindow', 'marketphone'])

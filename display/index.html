@@ -185,6 +185,17 @@ button.find:hover,button.find:focus-visible{border-color:var(--gold-hi)}
 .worth span{display:flex;align-items:center;gap:.5rem;text-align:left;font-size:1.4rem;line-height:1.1;color:var(--bone)}.worth i{font-style:normal;text-align:right;font-family:var(--big);font-size:1.5rem;color:var(--ash)}.worth b{text-align:right;font-family:var(--big);font-size:2.3rem;font-weight:400;line-height:1.05;white-space:nowrap}
 .worth .up b,.find .up{color:var(--gem)}.worth .down b,.find .down{color:var(--warn)}.find .also{color:var(--gold)}.find p{text-wrap:balance}
 .find .watch{flex:none;margin-top:.5rem;padding-top:.55rem;align-self:stretch;border-top:1px solid var(--line);color:var(--warn);font-size:1.25rem;line-height:1.2;text-wrap:balance}
+/* an item the player copied: one glance is enough */
+.look{--m:2.4rem;flex:1;position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:0 2.5rem;padding:1.4rem 3rem 1.6rem;--t:var(--gold)}.look.coins{grid-template-columns:minmax(0,1fr)}
+.look.up{--t:var(--gem)}.look.junk,.look.wait{--t:var(--ash)}.look.sell{--t:var(--gold-hi)}
+.look .what,.look .say{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3rem;min-width:0}.look .say{border-left:1px solid var(--line);padding-left:2.5rem}
+.look .pic{height:11rem;margin-bottom:.5rem}.look .pic img{height:11rem;max-height:11rem;max-width:16rem;object-fit:contain}
+.look .what>b{font-family:var(--big);font-size:2.5rem;line-height:1.05;color:var(--c);text-wrap:balance}.look .what>small{font-size:1.35rem;color:var(--ash)}
+.look .price{display:flex;align-items:center;justify-content:center;gap:.7rem;margin-top:.7rem;font-size:3.6rem}.look .price img{width:3.6rem;height:3.6rem}.look .price small{font-size:2rem;color:var(--ash)}.look.junk .price{font-size:2.4rem;color:var(--ash)}.look.junk .price img{width:2.4rem;height:2.4rem}.look.junk .price small{font-size:1.6rem}
+.look .note{font-size:1.4rem;color:var(--ash);text-wrap:balance}.look .word{font-family:var(--big);font-weight:400;font-size:5.4rem;line-height:1;color:var(--t)}.look .why{font-size:1.7rem}.look .worth{margin:1rem 0 .7rem}
+.look .shut{position:absolute;top:.6rem;right:.6rem;width:2.8rem;height:2.8rem;border-radius:50%;color:var(--ash);font-family:var(--big);font-size:2rem;line-height:1}.look .shut:hover,.look .shut:focus-visible{color:var(--gold-hi)}
+.look .time{position:absolute;left:0;right:0;bottom:0;height:.22rem;background:var(--gold);transform-origin:left;animation:drain 60s linear forwards}
+@media (orientation:portrait){.look{grid-template-columns:minmax(0,1fr);align-content:center;gap:1rem;padding:1.4rem 1.2rem}.look .say{border-left:0;padding-left:0}.look .pic,.look .pic img{height:7rem}.look .word{font-size:4rem}}
 /* the bag, over the whole screen like the rates: what all of it is worth on the left, the best things large beside it, the rest below them.
    The line at the bottom runs out with the minute it stays */
 #haul{position:fixed;inset:4.65rem 1.5rem 3.35rem;z-index:6;display:none;grid-template-columns:21rem minmax(0,1fr);gap:.75rem;background:var(--pit)}#haul.on{display:grid}
@@ -383,7 +394,7 @@ const stage=l=>`<section class="stage" ${TO(-1)}><div class="top"><div class="eq
 const signs=g=>'<div class="signs">'+[['sell','Sell, it falls'],['keep','Keep, it rises'],['buy','Buy, it rises']].map(([k,t])=>{const[a,n]=g.right[k==='sell'?'sell':'buy'];
   return`<div class="sign"><h2>${t}${n>=20?`<span>right ${Math.round(100*a/n)}%</span>`:''}</h2><ul>${g[k].map(x=>`<li>${x.icon?orb(x.icon,''):'<i></i>'}<span>${x.n?x.n+' ':''}${esc(x.name)}</span>${k==='buy'?`<span>${esc(x.price)}</span>`:moved(x.week)}</li>`).join('')||'<li><i></i><span>Nothing now</span></li>'}</ul></div>`}).join('')+'</div>';
 function hourly(){
-  const r=S?.rates,e=$('hourly'),on=!!r&&wideRates()&&!wantsTour()&&(Date.now()<openRates||S.hourly!==false&&Date.now()/1000-r.at<MINUTE&&seenRates!==r.at&&Math.abs(r.at-opened)>2*MINUTE&&!['market','bag'].includes(S.board?.kind));
+  const r=S?.rates,e=$('hourly'),on=!!r&&wideRates()&&!wantsTour()&&(Date.now()<openRates||S.hourly!==false&&Date.now()/1000-r.at<MINUTE&&seenRates!==r.at&&Math.abs(r.at-opened)>2*MINUTE&&!['market','bag','item'].includes(S.board?.kind));
   if(!on)pair=-1;
   const g=S?.signals,one=on&&r.lines[pair],more=!!g&&['sell','keep','buy'].some(k=>g[k].length);e.classList.toggle('more',more);e.classList.toggle('one',!!one);e.classList.toggle('on',on);
   if(on){put('hourly',`<header>${logo()}${until()}<button class="shut" data-shut aria-label="Close" title="Close">&times;</button></header>`+(one?stage(one):all())+(more?signs(g):''));plots()}
@@ -433,25 +444,37 @@ function haul(b){
   if(e._html!==html||e._id!==b.id){e._html=html;e._id=b.id;e.innerHTML=html;e.querySelector('.time').style.animationDelay=Math.min(0,(b.at||Date.now()/1000)-Date.now()/1000)+'s'}
 }
 
+const cap=x=>x?x[0].toUpperCase()+x.slice(1):'';
+/* now and then, for what moves: the numbers of the character, then each resistance that is another one with it on */
+const row=([n,w,up],pic='')=>{const[a,z]=n.split(' to ');return`<div class="${up?'up':'down'}"><span>${pic}${esc(cap(w))}</span><i>${z?esc(a):''}</i><b>${esc(z||a)}</b></div>`};
+const moves=(x,v,was)=>{const r=(x||[]).filter(f=>!/^(Fire|Cold|Lightning|Chaos) -?\d/.test(f)).slice(0,5).map(f=>row(fact(f))).concat(Object.entries(v&&was?v:{}).filter(([e,[n]])=>n!==was[e][0]).map(([e,[n]])=>row([`${was[e][0]}% to ${n}%`,e,n>was[e][0]],paint_(e)))).sort((a,z)=>z.startsWith('<div class="up')-a.startsWith('<div class="up'));return r.length?`<div class="worth">${r.join('')}</div>`:''};
+/* one item the player copied in the game: what it is on the left, one word and its reasons on the right. The line at the bottom runs out with its minute */
+function copied(b){
+  const file=u=>/^[0-9a-f]+\.webp$/.test(u||'')?`<img src="bag/${u}" alt="" onerror="this.remove()">`:img(u),m=/^(.+?) (\w+)$/.exec(b.price||''),table=moves(b.facts,b.after,b.before),few=!b.word&&!table;
+  panel('board',`<div class="find look ${esc(b.tone||'')}${few?' coins':''}" style="--c:var(${RARITY[b.rarity]||'--bone'})">
+    <div class="what"><span class="pic">${file(b.icon)}</span><b>${esc(b.name)}</b>${b.base?`<small>${esc(b.base)}${b.corrupted?', <span class="down">corrupted</span>':''}</small>`:''}
+      ${b.price?`<span class="price">${file(b.coin)}${m&&/^\d/.test(m[1])?`${esc(m[1])}${b.more?'+':''} <small>${esc(m[2])}</small>`:esc(b.price)}</span>`:''}${b.note?`<span class="note">${esc(cap(b.note))}</span>`:''}</div>
+    ${few?'':`<div class="say">${b.word?`<b class="word">${esc(b.word)}</b>`:''}${b.why?`<span class="why">${esc(b.why)}</span>`:''}${table}${(b.watch||[]).length?`<span class="watch">${b.watch.map(esc).join('<br>')}</span>`:''}</div>`}
+    <button class="shut" data-post="/close" aria-label="Close" title="Close">&times;</button><i class="time"></i></div>`);
+  const t=$('board').querySelector('.time');if(t&&!t.style.animationDelay)t.style.animationDelay=Math.min(0,b.at-Date.now()/1000)+'s';
+}
+
 function board(){
   const b=S.board;$('left').className=b&&!isBag()?'board':'';if(!isBag())haul(null);if(!b)return;
   const bar=(title,note)=>`<div class="bar"><h2>${esc(title)}</h2><p>${esc(note)}</p><button data-post="/close">Close</button></div>`;
   if(b.kind==='focus'){panel('board',bar(b.title,'')+`<div id="steps"><ol id="lines" style="--n:${b.lines.reduce((n,l)=>n+Math.ceil(l.length/62),0)}">${b.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ol></div>`);return}
+  if(b.kind==='item')return copied(b);
   if(b.kind==='bag')return haul(b); /* over the whole screen, the tree stays where it is */
   if(b.kind==='step'){panel('board',bar(b.title,`Step ${b.n} of ${b.of}`)+`<div id="one"><div><b>${esc(b.do)}</b>${b.how?`<p>${esc(b.how)}</p>`:''}</div><nav><button class="act" data-post="/step/${b.n}">Done</button>${b.n>1?`<button data-post="/step/${b.n-2}">Back</button>`:''}</nav></div>`);return}
-  const cap=x=>x[0].toUpperCase()+x.slice(1);
   const open=b.cards.map((k,n)=>({...k,n:n+1})).filter(k=>k.state==='open'),sold=b.cards.filter(k=>k.state==='sold').length,duo=b.pair; /* two pieces for one price: what counts is what both do together */
-  /* now and then, for what moves: the numbers of the character, then each resistance that is another one with it on */
-  const row=([n,w,up],pic='')=>{const[a,z]=n.split(' to ');return`<div class="${up?'up':'down'}"><span>${pic}${esc(cap(w))}</span><i>${z?esc(a):''}</i><b>${esc(z||a)}</b></div>`};
-  const moves=(x,v)=>{const r=(x||[]).filter(f=>!/^(Fire|Cold|Lightning|Chaos) -?\d/.test(f)).slice(0,5).map(f=>row(fact(f))).concat(Object.entries(v&&b.before?v:{}).filter(([e,[n]])=>n!==b.before[e][0]).map(([e,[n]])=>row([`${b.before[e][0]}% to ${n}%`,e,n>b.before[e][0]],paint_(e)))).sort((a,z)=>z.startsWith('<div class="up')-a.startsWith('<div class="up'));return r.length?`<div class="worth">${r.join('')}</div>`:''};
   const counted=/Evasion|Energy Shield$|Armour$|Runic Ward|Movement Speed|maximum (Life|Mana)|^\d+ (Life|Mana)|Resistance|^\d+% (Fire|Cold|Lightning|Chaos)$|^\d+% damage|socket/; /* these stand in the numbers already */
   const list=x=>esc(x.map(y=>y.replaceAll(' ','\u00a0')).join(', '));
   const top=k=>`<span class="pic">${img(k.icon)}</span><b>${k.n&&open.length>1?k.n+'. ':''}${esc(k.name)}</b>`,w=b.wears;
   const say=(b.note||(PHONE?'Tap one to open it':'Click one to open it in your browser'))+(duo||!b.before?'':w?`. You wear ${w.name}`:'. Nothing there now')+(sold?`. ${sold} already sold`:'');
   panel('board',bar(cap(b.title),say)+`<div id="finds" class="${open.length+!!duo<3?'few':''}" style="--n:${open.length+!!duo}">
-    ${duo?`<div class="find" style="--c:var(--gold)"><b>Both together</b><span class="price">${esc(duo.price)}</span>${moves(duo.facts,duo.after)}${duo.warn.length?`<span class="watch">${esc(cap(duo.warn.join(', ')))}</span>`:''}</div>`:''}
+    ${duo?`<div class="find" style="--c:var(--gold)"><b>Both together</b><span class="price">${esc(duo.price)}</span>${moves(duo.facts,duo.after,b.before)}${duo.warn.length?`<span class="watch">${esc(cap(duo.warn.join(', ')))}</span>`:''}</div>`:''}
     ${open.map(k=>{const watch=k.warn.filter(x=>!/^carries|drops under/.test(x)),lost=(k.less||k.lose||[]).filter(x=>!(k.tried&&counted.test(x)||/Freeze Duration/.test(x)&&(k.also||[]).includes('Cannot be Frozen'))),also=(k.also||[]).filter(x=>!(k.why||'').toLowerCase().includes(x.toLowerCase()));if(k.corrupted)watch.push('corrupted');
-      return`<button class="find" data-post="/open/${k.n}" style="--c:var(${RARITY[k.rarity]||'--bone'})">${top(k)}<span class="price">${esc(k.price)}</span>${k.why?`<span class="why">${esc(k.why)}</span>`:''}${duo&&k.facts?.length?'<small>On its own</small>':''}${moves(k.facts,k.after)}
+      return`<button class="find" data-post="/open/${k.n}" style="--c:var(${RARITY[k.rarity]||'--bone'})">${top(k)}<span class="price">${esc(k.price)}</span>${k.why?`<span class="why">${esc(k.why)}</span>`:''}${duo&&k.facts?.length?'<small>On its own</small>':''}${moves(k.facts,k.after,b.before)}
       ${!k.tried&&(k.more||k.gain||[]).length?`<p class="up">Gain ${list(k.more||k.gain)}</p>`:''}${also.length?`<p class="also">${list(also)}</p>`:''}${lost.length?`<p class="down">Lose ${list(lost)}</p>`:''}
       ${watch.length?`<span class="watch">${esc(cap(watch.join(', ')))}</span>`:''}</button>`}).join('')}</div>`);
 }
@@ -555,7 +578,7 @@ let mode='',big=false,look=0,seenStep=false;
 const fresh_level=()=>Date.now()/1000-(S.session?.leveled||0)<180&&S.routes.length>0; /* the point waits, and the server that would say so runs minutes behind */
 function draw_if(){const on=step>0||Date.now()<look||fresh_level();if(on!==seenStep){seenStep=on;draw()}}
 function draw(){
-  const want=S.board?.kind==='market'?'shop':S.board&&!isBag()||step>0||Date.now()<look||fresh_level()||S.jobs.some(j=>j.key==='points')?'big':'calm';
+  const want=['market','item'].includes(S.board?.kind)?'shop':S.board&&!isBag()||step>0||Date.now()<look||fresh_level()||S.jobs.some(j=>j.key==='points')?'big':'calm';
   if(want!==mode){mode=want;big=mode!=='calm';$('page').className=mode==='calm'?'':mode;drawn=''}
   paint();
 }

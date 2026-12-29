@@ -151,3 +151,40 @@ def test_what_is_dear_is_held_against_those_every_bit_as_good(asked):
     assert x['found'] == dict(ex=6000, sure=True) and card[1].startswith(f'VERDICT: ASK {appraise.money(6000)}') and 'as good in everything' in card[2] and any('a tenth weaker' in l for l in card)
     x = item(); asked['answers'] = [weak, (0, [])]; assert 'OR MORE' in appraise.judge(x)[1] and not x['found']['sure']
     x = item(); asked['answers'] = [weak, (9, [(950, 0)] * 4)]; appraise.judge(x); assert x['found'] == dict(ex=900, sure=True)
+
+
+JEWEL = '''Item Class: Jewels
+Rarity: Rare
+Viper Scar
+Emerald
+--------
+Item Level: 54
+--------
+{ Prefix Modifier "Overgrown" (Tier: 1) — Damage }
+7(5-15)% increased Damage with Plant Skills
+{ Prefix Modifier "Monk's" (Tier: 1) — Damage, Attack }
+9(9-12)% increased Damage with Quarterstaves
+{ Suffix Modifier "of Alacrity" (Tier: 1) — Attack, Speed }
+3(2-4)% increased Attack Speed
+{ Suffix Modifier "of Thirsting" (Tier: 1) — Mana }
+9(8-12)% increased amount of Mana Leeched
+'''
+
+
+def test_a_mix_that_nobody_plays_is_priced_for_each_of_its_buyers(asked):
+    """Six jewels with Plant Skills and Quarterstaves asked 2 Divine, and so should this one. Without the plants 378 asked 1 Exalted (Dec 29, 2026)."""
+    x = appraise.read(JEWEL)[0]; asked['answers'] = [(6, [(200, 0), (600, 0), (600, 0)]), (900, [(1, 0)] * 6), (378, [(2, 0)] * 6)]; card = appraise.judge(x)
+    assert 'NOT WORTH A LISTING' in card[1] and 'Quarterstaves' in card[2] and '378' in card[2] and 'Plant Skills and Quarterstaves' in card[3] and '2 Divine' in card[3] and x['found'] == dict(ex=2, sure=False)
+    assert len(asked['all']) == 3 and [len(q['query']['stats'][0]['filters']) for q in asked['all']] == [4, 3, 3], 'each buyer is asked for without what only the other one uses'
+    asked['answers'] = [(6, [(2, 0)] * 6)]; appraise.judge(appraise.read(JEWEL)[0]); assert not asked['answers'], 'what costs nothing anyway needs no second look'
+
+
+def test_who_can_use_which_lines():
+    kinds = lambda *texts: [(k, len(l)) for k, l in appraise.buyers([(t, t, 1) for t in texts])]; staff, plant, speed = '9% increased Damage with Quarterstaves', '7% increased Damage with Plant Skills', '3% increased Attack Speed'
+    assert not kinds(staff, speed, '12% increased Melee Damage', '15% increased Critical Damage Bonus') and not kinds(plant, '10% increased Spell Damage') and not kinds('5% increased Attack and Cast Speed', staff)
+    assert kinds(plant, staff, speed) == [('Plant Skills', 2), ('Quarterstaves', 2)] and kinds(staff, '10% increased Spell Damage') == [('Quarterstaves', 1), ('Spells', 1)]
+    assert kinds('12% increased Damage with Bows', '12% increased Damage with Crossbows') == [('Bows', 1), ('Crossbows', 1)]
+
+
+def test_a_handful_of_sellers_is_no_price(asked):
+    asked['answers'] = [(6, [(40, 0)] * 6)]; assert any('only 6 for sale' in l for l in appraise.judge(appraise.read(GLOVES)[0]))

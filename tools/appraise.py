@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core, gear, hunt, market, prices, tables, worth  # noqa: E402
 
 ENOUGH = 4        # that many listings make a price
+FEW = 10          # with fewer than that the price is only what a handful of sellers hope for
 STEPS = 3         # searches for one item at most
 SHARE = .9        # of a total or a number in the head the others need as much as that
 TWINS = .25       # of a Divine: from there on it also asks what those that are every bit as good cost
@@ -24,6 +25,11 @@ DULL = re.compile(r'per enemy killed|Light Radius|Stun Threshold|Attribute Requi
 HEAD = ('Armour', 'Evasion Rating', 'Energy Shield', 'Runic Ward', 'Block chance', 'Spirit', 'Physical Damage', 'Fire Damage', 'Cold Damage', 'Lightning Damage', 'Chaos Damage', 'Elemental Damage', 'Critical Hit Chance', 'Attacks per Second', 'Quality')
 CRIT = re.compile(r'^\+?[\d.]+% (?:increased|to) Critical Hit Chance$')  # the line of the weapon itself
 RANGE = re.compile(r'(-?[\d.]+)\((-?[\d.]+)-(-?[\d.]+)\)')
+# What a line is good for, when that is only one kind of character. Two that differ hardly ever meet in one.
+FOR = {k: re.compile(p, re.I) for k, p in {
+    **{w: rf'\b{w}\b' for w in ('Quarterstaves', 'Bows?', 'Crossbows', 'Spears', 'Maces', 'Swords', 'Axes', 'Daggers', 'Flails', 'Claws')}, 'Unarmed Attacks': r'\bUnarmed\b', 'Plant Skills': r'\bPlants?\b', 'Warcries': r'\bWarcr(?:y|ies)\b',
+    'Minions': r'\bMinions?\b|\bOfferings?\b', 'Banners': r'\bBanners?\b', 'Totems': r'\bTotems?\b', 'Grenades': r'\bGrenades?\b', 'Shapeshifting': r'Shapeshift|\b(?:Bear|Wolf|Werewolf|Wyvern) ', 'Traps': r'\bTraps?\b', 'Ballistas': r'\bBallistas?\b',
+    'Spells': r'\bSpells?\b|Cast Speed', 'Attacks': r'\b(?:Melee|Attacks?)\b'}.items()}
 KEYS = ('Djinn Barya', 'Inscribed Ultimatum')  # what opens a trial. On Dec 29, 2026 a Barya of level 60 asked 40 Chaos and one of level 80 asked 1 Exalted
 
 
@@ -99,6 +105,23 @@ def points(x, category, share=SHARE):
     return head, lines
 
 
+def kind_of(text):
+    """The only kind of character a line is good for, None when many can use it. "Attack and Cast Speed" is good for both."""
+    if re.search(r'Attacks? and (?:Cast|Spell)', text, re.I): return None
+    return next((k.rstrip('?') for k, p in FOR.items() if p.search(text)), None)
+
+
+def buyers(lines):
+    """[(what they play, the lines they can use)] when no single character uses all of the lines, else []. On Dec 29, 2026 a jewel with Plant Skills and
+    Quarterstaves on it was to ask 2 Divine, because the six others with both did. Without the plants 378 asked 1 Exalted."""
+    kinds = {w: kind_of(w) for w, _, _ in lines}; found = list(dict.fromkeys(k for k in kinds.values() if k)); named = [k for k in found if k not in ('Attacks', 'Spells')]
+    weapon = lambda k: list(FOR).index(k if k in FOR else k + '?') <= list(FOR).index('Unarmed Attacks')
+    fits = lambda k, other: other in (None, k) or other == 'Attacks' and k != 'Spells' or other == 'Spells' and k != 'Attacks' and not weapon(k)
+    who = named if len(named) > 1 else found if 'Spells' in found and any(k == 'Attacks' or k in named and weapon(k) for k in found) else []
+    out = [(k, [l for l in lines if fits(k, kinds[l[0]])]) for k in who if k != 'Attacks' or not any(map(weapon, named))]
+    return out if len(out) > 1 else []
+
+
 def question(category, head, lines, need, corrupted=False, **more):
     """One search. Something clean is only held against clean ones: corrupted ones cost next to nothing and may have lost the line that counts."""
     f = {} if 'name' in more else dict(type_filters=dict(filters=dict(category=dict(option=category), rarity=dict(option='nonunique'))))
@@ -108,10 +131,14 @@ def question(category, head, lines, need, corrupted=False, **more):
     return dict(query=dict(status=dict(option='securable'), filters=f, stats=stats, **more), sort=dict(price='asc'))
 
 
+PICTURES = {}  # {base: its picture}, from the listings that were read, for the page
+
+
 def listed(q):
     """(how many there are, [(Exalted, days it has waited)] of the ten cheapest)"""
     d = hunt.search(q); ids = (d.get('result') or [])[:10]; out = []
     for r in hunt.fetch(ids, d['id']) if ids else []:
+        if r.get('item', {}).get('icon') and r['item'].get('rarity') != 'Unique': PICTURES[r['item'].get('baseType')] = r['item']['icon']
         ex = hunt.in_exalted(r['listing'].get('price') or {}); at = r['listing'].get('indexed') or ''
         try: days = (time.time() - time.mktime(time.strptime(at[:19], '%Y-%m-%dT%H:%M:%S')) + time.timezone) / 86400
         except ValueError: days = 0
@@ -157,8 +184,11 @@ def judge(x):
         if full is None: full = total
         if total >= ENOUGH: break
     if not cheap: return [title, 'VERDICT: NO PRICE, nobody sells anything like it. Start high and go down', f'FACTS: {looks}']
-    ex, days = cheap[min(2, len(cheap) - 1)]; less = len(lines) - need if total >= ENOUGH or step else 0; x['found'] = dict(ex=ex, sure=not less and total >= ENOUGH)  # for the shop book
+    chaos = (b['stack'].get('Chaos Orb') or [15])[0]; ex, days = cheap[min(2, len(cheap) - 1)]
+    if ex >= chaos and (who := buyers(lines)): return [title, *apart(x, category, head, who, total, ex)]
+    less = len(lines) - need if total >= ENOUGH or step else 0; x['found'] = dict(ex=ex, sure=not less and total >= ENOUGH)  # for the shop book
     out = [title, f'VERDICT: {verdict(ex, bool(less) or total < ENOUGH)}', f"FACTS: {total if total < 10000 else 'more than 10000'} for sale {'with all of that' if not less else f'with all but {less} of that, {full} with all of it'}. The cheapest: {', '.join(money(e) for e, _ in cheap[:6])}", looks]
+    if total < FEW and ex >= chaos: out.append(f'CATCH: only {total} for sale, so that is what sellers hope for, and nobody knows what one went for')
     divine = b['divine'] or 0
     if not less and divine and ex >= TWINS * divine:  # on Dec 29, 2026 a sword sold for 5 Divine that way: a tenth weaker ones asked 3, the ones as good asked 15 and more
         strong, same = points(x, category, 1); many, twins = listed(question(category, strong, same, len(same), x['corrupted']))
@@ -170,6 +200,18 @@ def judge(x):
                 out[2] = f"FACTS: {many} for sale are at least as good in everything. The cheapest: {', '.join(money(e) for e, _ in twins[:6])}"; out[3] = counted(strong); out.append(f'CATCH: up to a tenth weaker ones start at {money(ex)}, so go down slowly when nobody comes, and never below that'); ex = top
     if days >= 2 and ex >= 15: out.append(f'CATCH: the one at {money(ex)} has waited for {days:.0f} days, so less than that sells faster')
     return out
+
+
+def apart(x, category, head, who, total, hope):
+    """What it is worth to somebody who can use only a part of it: the best of those prices. What sellers of the same odd mix ask is a hope."""
+    rows = []
+    for k, lines in who[:3]:
+        if len(lines) + bool(head) < 2: rows.append((0, 0, k)); continue
+        n, cheap = listed(question(category, head, lines, len(lines), x['corrupted'])); rows.append((cheap[min(2, len(cheap) - 1)][0] if cheap else 0, n, k))
+    ex, n, k = max(rows); names = ' and '.join(k for k, _ in who[:3]); x['found'] = dict(ex=ex or 1, sure=False)
+    first = f'VERDICT: {verdict(ex)}' if ex else 'VERDICT: NOT WORTH A LISTING, without the other half it has less than two things that buyers look for. A vendor or a Salvage Bench'
+    return [first, f"FACTS: priced for somebody who plays {k} and has no use for the rest" + (f": {n if n < 10000 else 'more than 10000'} for sale, from {money(ex)}" if n else ''),
+            f'CATCH: hardly anybody plays {names} together. {total} with that mix ask {money(hope)}, that is a hope and no price']
 
 
 def trial(x):

@@ -52,7 +52,7 @@ def fetch():
     with ThreadPoolExecutor(4) as pool: got = list(pool.map(one, [('stack', t) for t in STACKS] + [('unique', t) for t in UNIQUES]))
     rate = next((d['core']['rates'].get('exalted') for k, t, d in got if t == 'Currency' and d and (d.get('core') or {}).get('rates')), None)  # one Divine in Exalted
     if not rate: raise SystemExit(f'poe.ninja has no prices for {league()}. The old list stays.')
-    out = dict(at=int(time.time()), league=league(), divine=rate, stack={}, uniques=[], missing=[t for _, t, d in got if not d]); weeks = dict(stack={}, uniques={})
+    out = dict(at=int(time.time()), league=league(), divine=rate, stack={}, uniques=[], pictures={}, missing=[t for _, t, d in got if not d]); weeks = dict(stack={}, uniques={})
     for kind, t, d in got:
         if not d: continue
         if kind == 'stack':
@@ -65,6 +65,7 @@ def fetch():
             for x in d['lines']:
                 if x.get('primaryValue') and x.get('baseType') and (ex := x['primaryValue'] * rate) > 0:
                     out['uniques'].append([x['name'], x['baseType'], round(ex, 4 if ex < .01 else 2), x.get('listingCount') or 0])
+                    if str(x.get('icon')).startswith('https://web.poecdn.com/'): out['pictures'][f"{x['name']}, {x['baseType']}"] = x['icon']
                     weeks['uniques'][f"{x['name']}, {x['baseType']}"] = (x.get('sparkLine') or {}).get('data')
     core.write_json(FILE, out)
     import trends  # it reads the prices of this file

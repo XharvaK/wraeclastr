@@ -661,7 +661,7 @@ def item(h, slot, lines, base=None, quality=None, level=None, name=None, unique=
         rows.append(dict(slot=s, it=it, took=took, worn=worn, after=totals.numbers(hunt.put_on(h.c, it, gear.SLOTS[s][0]), h.cls, h.ahead)))
     for r, m in zip(rows, engine.try_on(h.source, h.ahead, [r['it'] for r in rows], True)): r['m'] = m; r['feel'] = worth.comfort(r['it']) - worth.comfort(r['worn']); r['total'] = worth.total(m['damage'], m['survival']) + r['feel'] if m else 0
     r = max(rows, key=lambda r: r['total']); it, m, worn, after = r['it'], r['m'], r['worn'], r['after']; title = f"ITEM for {r['slot']} ({h.fits()})"
-    if keep is not None: keep.update(m=m, slot=r['slot'])
+    if keep is not None: keep.update(m=m, slot=r['slot'], after=after)
     if not m: return text(title, verdict='Path of Building cannot count this item, so judge it by its lines.', next='Is the base right? Give it with --base "Name"')
     had, lv = totals.shortages(h.n), h.c.get('level') or 1
     short = {a: n for a, n in totals.shortages(after).items() if n > had.get(a, 0)}; soon = totals.closes(h.n, after, totals.gem_wants(h.c))

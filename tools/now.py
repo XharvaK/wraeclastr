@@ -151,7 +151,7 @@ def board(plan, gear):
         if b.get('things'): return dict(kind='bag', quiet=True, **{k: b.get(k) for k in ('id', 'at', 'total', 'old', 'new', 'things', 'other', 'strange')})
         return dict(kind='focus', id=b['id'], title=b.get('title', ''), lines=b['lines'][:7], quiet=True)  # the player asked for it this moment
     x = read_json(COPIED, {})
-    if isinstance(x, dict) and x.get('lines') and x.get('id') and x['id'] not in closed and time.time() - x.get('at', 0) < 60: return dict(kind='focus', id=x['id'], title=x.get('title', ''), lines=x['lines'][:7], quiet=True)  # so did they for this
+    if isinstance(x, dict) and x.get('word') is not None and x.get('id') and x['id'] not in closed and time.time() - x.get('at', 0) < 60: return dict(x, kind='item', quiet=True)  # so did they for this
     cards, names = m.get('cards') or [], {g['name'] for g in gear}
     # The trade is over once one of the three is worn, or anything else than what they were compared with.
     if m.get('pair'): cards = [dict(k, state='worn') if k['name'] in names else k for k in cards]  # there is still the other one to buy
