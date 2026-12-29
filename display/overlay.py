@@ -26,6 +26,7 @@ STOP = core.Mine('auto', 'overlay.stop')
 HOLD = .3        # seconds after which a press is a hold
 STAYS = 9        # seconds the prices stay: the list under them may be gone by then
 LOW = 330        # how far above the lower edge the list ends, on a screen 1440 high: the globe with the life is below it
+SMALL = .75      # the two corners against the sizes in paint.py
 STICKS = 0x00C0  # both sticks pressed, as Windows numbers the buttons of a gamepad
 
 
@@ -223,9 +224,9 @@ class Overlay:
 
     def glance(self):
         """[(picture, its shadow, left, top)] of what holding the key shows: the rates top left, what is next bottom left. The middle of the screen stays free."""
-        s, u, (l, t, _, b), out = self.state or {}, self.paint.u, self.rect, []; rates = (s.get('rates') or {}).get('lines') or []; jobs = [j for j in s.get('jobs') or [] if j.get('kind') != 'done'][:4]
-        if rates: out.append((*self.paint.rates(rates), l + u(28), t + u(28)))
-        if jobs: pic, m = self.paint.next(jobs); out.append((pic, m, l + u(28), b - u(LOW) - pic.height + 2 * m))
+        s, u, (l, t, _, b), out = self.state or {}, self.paint.u, self.rect, []; p = paint.Paint((b - t) * SMALL); rates = (s.get('rates') or {}).get('lines') or []; jobs = [j for j in s.get('jobs') or [] if j.get('kind') != 'done'][:4]
+        if rates: out.append((*p.rates(rates), l + u(24), t + u(24)))
+        if jobs: pic, m = p.next(jobs); out.append((pic, m, l + u(24), b - u(LOW) - pic.height + 2 * m))
         return out
 
     def hold(self):

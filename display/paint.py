@@ -160,7 +160,7 @@ class Paint:
 
     def rates(self, lines):
         """The orbs against each other, one below the other, for the corner top left: what one is worth, the last two days, and the change in an hour and in a day."""
-        W, row, p = self.u(392), self.u(148), self.u(22); im, m = self.plate(W, row * len(lines) + self.u(8), solid=240); d = ImageDraw.Draw(im); x = m + p
+        W, row, p = self.u(392), self.u(148), self.u(22); im, m = self.plate(W, row * len(lines) + self.u(8), solid=214); d = ImageDraw.Draw(im); x = m + p
         for i, r in enumerate(lines):
             top = m + i * row; y = top + self.u(56); a, b = (icon(f, self.u(40)) for f in r['icons']); num = f"{r['rate']:,.0f}" if r['rate'] >= 100 else f"{r['rate']:.1f}"
             if i: d.line((x, top + self.u(4), m + W - p, top + self.u(4)), fill='#3a352b', width=1)
@@ -176,7 +176,7 @@ class Paint:
         p, gap, room, rows = self.u(22), self.u(28), self.u(600), []
         for j in jobs:
             a = self.cut(j['a'], 25, room, BOLD); w = self.wide(a, 25, BOLD); b = self.cut((j.get('b') or '').partition('. ')[0], 22, room - w - self.u(12)); rows.append((a, b, w + (self.u(12) + self.wide(b, 22) if b else 0)))
-        im, m = self.plate(max(r[2] for r in rows) + gap + 2 * p, self.u(62 + 41 * len(rows)), solid=240); d = ImageDraw.Draw(im); x = m + p; self.write(im, x, m + self.u(42), 'Next', 30, LEAF, BIG)
+        im, m = self.plate(max(r[2] for r in rows) + gap + 2 * p, self.u(62 + 41 * len(rows)), solid=214); d = ImageDraw.Draw(im); x = m + p; self.write(im, x, m + self.u(42), 'Next', 30, LEAF, BIG)
         for i, (a, b, _) in enumerate(rows):
             y = m + self.u(82 + 41 * i); c, k = (x + self.u(7), y - self.u(8)), self.u(6); d.polygon([(c[0], c[1] - k), (c[0] + k, c[1]), (c[0], c[1] + k), (c[0] - k, c[1])], fill=GOLD_LO); e = self.write(im, x + gap, y, a, 25, BONE, BOLD)
             if b: self.write(im, e + self.u(12), y, b, 22, ASH)
