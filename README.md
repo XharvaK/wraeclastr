@@ -97,7 +97,7 @@ The whole story, with everything that leaves your PC: [docs/SAFETY.md](docs/SAFE
 - [NeverSink's filter for PoE 2](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2) (MIT), the base of the loot filter.
 - [rusty-path-of-building](https://github.com/meehl/rusty-path-of-building) (MIT) by meehl, Path of Building in Linux.
 - [The PoE 2 wiki](https://www.poe2wiki.net) and everybody who writes it. Its text is under CC BY-NC-SA 3.0.
-- [poe.ninja](https://poe.ninja) for prices, [maxroll.gg](https://maxroll.gg) for the headlines of the day.
+- [DivView](https://divview.web.app) for the hourly prices of the orbs, [poe.ninja](https://poe.ninja) for all the other prices, [maxroll.gg](https://maxroll.gg) for the headlines of the day.
 
 Path of Exile 2, its names and its art belong to Grinding Gear Games.
 

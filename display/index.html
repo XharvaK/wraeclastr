@@ -8,23 +8,21 @@
 <style>
 /* Read in a glance from the game: on a second screen, in a small window or on a phone. From top to bottom: where the character is, the road
    and the tree, a line that needs the player, what to do next to the defences, the XP bar.
-   Midnight blue, gold leaf for what is yours, light blue for what comes next, ember for trouble.
+   The colors of DivView: neutral black, sharp corners, gold leaf for what is yours, light blue for what comes next, ember for trouble.
    Nothing moves unless something happened: a still page costs the game no frames. No blur, no endless animation. */
 :root{
-  --pit:#06080c; --night:#0b1018; --slate:#141c29; --line:rgba(222,188,126,.2); --line-hi:rgba(231,201,141,.5);
-  --gold:#e7c98d; --gold-hi:#fff1d0; --gold-lo:#a57a3f; --bone:#f1eadc; --ash:#a6abb4;
+  --pit:#0a0a0a; --card:#151515; --card2:#101010; --glow:#1e1a12; --edge:#2c2a27; --edge-hi:#85724f; --line:rgba(222,188,126,.2); --line-hi:rgba(231,201,141,.5);
+  --gold:#e7c98d; --gold-hi:#fff3d6; --gold-lo:#a57a3f; --bone:#f2eee6; --ash:#aaa7a1;
   --gem:#79e2c0; --warn:#ff9163; --route:#97d5ff;
   --rare:#f5e37c; --unique:#dd8545; --magic:#98a0ff;
   --fire:#ff7138; --cold:#5fbcff; --lightning:#ffd04d; --chaos:#c96bea; --life:#e0484a; --shield:#6fb4f0; --well:#86dc84; --ok:#f8d65c; --up:#ff6a5c;
   --big:"Sitka Display","Sitka Heading","Constantia","Palatino Linotype",serif;
   --leaf:linear-gradient(180deg,var(--gold-hi) 8%,var(--gold) 48%,#b98d4e 96%);
-  --frame:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='120' gradientUnits='userSpaceOnUse'%3E%3Cstop stop-color='%23e7c98d'/%3E%3Cstop offset='1' stop-color='%237d5f35'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M17 1.5H103A15.500 15.500 0 0 0 118.500 17V103A15.500 15.500 0 0 0 103 118.500H17A15.500 15.500 0 0 0 1.500 103V17A15.500 15.500 0 0 0 17 1.500Z' stroke='url(%23g)' stroke-opacity='.62' stroke-width='1.500'/%3E%3Cpath d='M22 6.500H98A21 21 0 0 0 113.500 22V98A21 21 0 0 0 98 113.500H22A21 21 0 0 0 6.500 98V22A21 21 0 0 0 22 6.500Z' stroke='url(%23g)' stroke-opacity='.2'/%3E%3Cg fill='%23d9b878'%3E%3Cpath d='M7 3.500 10.500 7 7 10.500 3.500 7ZM113 3.500 116.500 7 113 10.500 109.500 7ZM7 109.500 10.500 113 7 116.500 3.500 113ZM113 109.500 116.500 113 113 116.500 109.500 113Z'/%3E%3C/g%3E%3C/svg%3E");
-  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .055 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{font-size:min(calc(100vw/80),calc(100vh/45));background:var(--pit)}
 body{height:100vh;overflow:hidden;color:var(--bone);font-family:"Sitka Subheading","Sitka Text","Constantia","Palatino Linotype",serif;font-size:1.15rem;line-height:1.25;
-  font-variant-numeric:lining-nums;cursor:default;user-select:none;background:var(--grain),radial-gradient(90% 75% at 64% 12%,#172234 0,#0c121c 48%,var(--pit) 100%)}
+  font-variant-numeric:lining-nums;cursor:default;user-select:none;background:radial-gradient(85% 42% at 50% -14%,#1a1a19,var(--pit) 75%)}
 b{font-weight:400}
 h2,.caps{font-family:var(--big);font-variant-caps:small-caps;font-weight:400;letter-spacing:.045em}
 h2{color:var(--ash);font-size:1.38rem;line-height:1.1;white-space:nowrap}
@@ -43,40 +41,45 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 #here em{font-style:normal;margin-left:.9rem;padding:.1rem .7rem .16rem;border:1px solid color-mix(in srgb,var(--warn),transparent 45%);border-radius:.2rem;color:var(--warn);background:#2a140c;font-size:1.15rem}
 .gap{display:inline-block;width:.36rem;height:.36rem;margin:0 .7rem .22rem;transform:rotate(45deg);background:var(--gold-lo)}
 #town{color:var(--ash);font-size:1.2rem}#town b{color:var(--bone);font-size:1.35rem}
-/* the orbs against each other: a card under the road when there is room, otherwise a line at the top */
+/* the orbs against each other: a band at the top, or a line where the band has no room */
 .orbs_{display:inline-block;width:1.7rem;height:1.7rem;object-fit:contain;vertical-align:-.42rem}
 #rates{color:var(--ash);font-size:1.2rem}#rates b{color:var(--bone);font-size:1.35rem;margin:0 .4rem 0 .3rem}
-#next{display:flex;flex-direction:column}.rates{margin-top:auto;padding-top:.3rem}.rates .head{color:var(--ash)}[data-rates]{cursor:pointer}#rates span{display:inline-block;padding:.55rem;margin:-.55rem}[data-rates]:hover,[data-rates]:hover .head{color:var(--gold)}
-.rates ul{list-style:none;display:grid;gap:.2rem;margin-top:.35rem}.rates li{display:grid;grid-template-columns:2.3rem 1rem 8.2rem minmax(0,1fr) 3.4rem;align-items:center;gap:0 .3rem;color:var(--ash);font-size:1.2rem;line-height:1}
-.rates li .orbs_{width:1.95rem;height:1.95rem}.rates b{font-family:var(--big);font-size:1.75rem;line-height:1;color:var(--bone);margin-right:.35rem}.rates p{display:flex;align-items:center;white-space:nowrap}.rates li p .orbs_{width:1.7rem;height:1.7rem}
-.rates svg{width:100%;height:1.5rem;overflow:visible;fill:none;stroke:var(--gold-lo);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}.rates em{font-style:normal;text-align:right;white-space:nowrap}
-/* new rates take the screen for a minute, between the top line and the XP bar */
-#hourly{position:fixed;inset:4.65rem 1.5rem 3.35rem;z-index:6;display:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;background:var(--pit);cursor:pointer}#hourly.on{display:grid}
-#hourly section{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;padding:1.6rem 1.8rem 1.4rem;text-align:center}
-#hourly h2{color:var(--gold);font-size:2rem}#hourly .orbs_{width:6.5rem;height:6.5rem;vertical-align:middle}#hourly .pair{display:flex;align-items:center;gap:1.1rem;font-family:var(--big);font-size:3rem;color:var(--ash)}
-#hourly b{font-family:var(--big);font-size:7rem;line-height:1}#hourly p{font-size:1.7rem;color:var(--ash);line-height:1.3}#hourly p span{color:var(--bone)}
-#hourly.more{grid-template-rows:minmax(0,1fr) auto}#hourly.more section{padding:.9rem 1.8rem .8rem}#hourly.more .orbs_{width:4.2rem;height:4.2rem}#hourly.more b{font-size:5rem}#hourly.more .pair{font-size:2.2rem}
-#hourly.more svg{height:3.6rem}#hourly.more section>p:last-child{display:none}#hourly .sign{padding:.9rem 1.2rem 1rem;min-width:0}#hourly .sign h2{font-size:1.45rem;display:flex;justify-content:space-between;align-items:baseline}#hourly .sign h2 span{font-size:1.1rem;color:var(--ash)}
-#hourly .sign li{display:grid;grid-template-columns:2.2rem minmax(0,1fr) auto;gap:.6rem;align-items:center;margin-top:.45rem;font-size:1.3rem;color:var(--bone);list-style:none}#hourly .sign li .orbs_{width:2.2rem;height:2.2rem}#hourly .sign li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hourly .sign em{font-style:normal;color:var(--ash)}
-#hourly svg{width:100%;height:6.5rem;overflow:visible;fill:none;stroke:var(--gold);stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
-#hourly section[data-pair]:hover h2,#hourly section[data-pair]:focus-visible h2{color:var(--gold-hi)}
-#hourly .shut{position:absolute;top:.7rem;right:.7rem;z-index:4;width:2.8rem;height:2.8rem;border-radius:50%;color:var(--ash);font-family:var(--big);font-size:2rem;line-height:1}#hourly .shut:hover,#hourly .shut:focus-visible{color:var(--gold-hi)}
-/* one pair alone: every day of the week with its number */
-#hourly .stale{grid-column:1/-1;text-align:center;color:var(--ash);font-size:1.15rem;line-height:1.1}#hourly:not(.more):has(.stale){grid-template-rows:minmax(0,1fr) auto}
-#hourly.one{grid-template-columns:minmax(0,1fr)}#hourly .chart{align-items:stretch;justify-content:flex-start;padding:1.3rem 2.2rem 1.1rem}
-#hourly .chart .pair{justify-content:center;font-size:3.6rem;gap:.9rem;line-height:1}#hourly .chart .orbs_{width:4.4rem;height:4.4rem}#hourly .chart b{font-size:4.6rem}#hourly .chart p{font-size:1.5rem;margin-top:.5rem}
-#hourly .plot{position:relative;flex:1;min-height:0;margin:.9rem 3rem 3.6rem}#hourly .plot svg{position:absolute;inset:0;width:100%;height:100%;stroke-width:3}#hourly .plot svg path{stroke:none;fill:url(#dusk)}
-#hourly .plot i,#hourly .plot span,#hourly .plot em{position:absolute;translate:-50% -50%;white-space:nowrap;font-style:normal}#hourly .plot i{width:.85rem;height:.85rem;border-radius:50%;background:var(--gold);box-shadow:0 0 0 .22rem #0d131c}
-#hourly .plot span{font-size:1.7rem;color:var(--bone);line-height:1}#hourly .plot em{top:calc(100% + 1.9rem);font-size:1.3rem;color:var(--ash);line-height:1.15;text-align:center}#hourly .plot .now{color:var(--gold)}#hourly .plot span.now{font-size:2.1rem}
+#next{display:flex;flex-direction:column}[data-rates]{cursor:pointer}#rates span{display:inline-block;padding:.55rem;margin:-.55rem}[data-rates]:hover{color:var(--gold)}
+/* DivView as on its own site, with one gold line around it. A band over the whole page, and the big view */
+#dv,#hourly{--soft:var(--ash);--rise:#7fdcae;--fall:#ff8f76;background:var(--pit);border:1px solid var(--edge-hi);border-radius:2px;font-variant-numeric:lining-nums tabular-nums}
+#dv *,#hourly *{font-variant-numeric:lining-nums tabular-nums}
+.logo{display:flex;align-items:baseline;font:1.35rem/1 var(--big)}.logo svg{height:.74em;margin:0 .04em;translate:0 .05em;overflow:visible;fill:none;stroke:var(--gold);stroke-width:4.2;stroke-linejoin:round;stroke-linecap:round}
+.until{color:var(--soft);font-size:1.05rem;line-height:1.2}.until.late{color:var(--warn)}
+.ch{white-space:nowrap;color:var(--soft)}.ch.up{color:var(--rise)}.ch.down{color:var(--fall)}
+.eq_{display:flex;align-items:center;white-space:nowrap;color:var(--soft)}.eq_ b{font-family:var(--big);line-height:1}.eq_ .orbs_,.st+.orbs_{filter:drop-shadow(0 .15rem .25rem #000)}
+.st{display:flex}.st>span{display:grid;justify-items:center;padding:0 1.1rem;line-height:1.16}.st>span+span{border-left:1px solid var(--edge)}.st small{color:var(--soft);font-size:.92rem}.st .ch{font-size:1.25rem}
+.plot{position:relative;min-height:0;min-width:0;overflow:hidden}.plot svg{position:absolute;inset:0;width:100%;height:100%}.plot text{font:22px "Sitka Subheading","Constantia",serif;fill:#aaa7a1}.plot text.hi{font-size:25px;fill:#f2eee6}
+#dv{display:none;grid-template:2.5rem minmax(0,1fr)/repeat(3,minmax(0,1fr));height:9.9rem;overflow:hidden}.dv #dv{display:grid}#dv:hover,#dv:focus-visible{border-color:var(--gold);color:var(--bone)}
+#dv header{grid-column:1/-1;height:auto;align-items:center;justify-content:space-between;padding:.3rem 1.1rem 0}
+#dv article{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);min-width:0}#dv .st>span{padding:0 .75rem}#dv article+article{border-left:1px solid var(--edge)}#dv .top{display:flex;align-items:center;justify-content:space-between;padding:0 .2rem 0 1.1rem}
+#dv .eq_{gap:.55rem;font-size:1.6rem}#dv .eq_ b{font-size:3.1rem}#dv .eq_ b.long{font-size:2.5rem}#dv .eq_ .orbs_{width:2.5rem;height:2.5rem}
+/* under the band the road, the tree and the list share one frame, the defences stand beside them */
+#page.dv{--road:13.7rem;display:grid;grid-template:"h h" auto "d d" auto "p o" var(--road) "t o" minmax(0,1fr) "x x" auto/minmax(0,1fr) 21.5rem}
+#page.dv:has(#say.on){--road:11.6rem;grid-template:"h h" auto "d d" auto "s s" auto "p o" var(--road) "t o" minmax(0,1fr) "x x" auto/minmax(0,1fr) 21.5rem}
+.dv>header{grid-area:h}#dv{grid-area:d}.dv>#say{grid-area:s}#page.dv>#plan{grid-area:p;height:auto;z-index:1;margin-bottom:-.75rem}#page.dv>#work{display:contents}.dv #todo{grid-area:t;padding-block:.35rem .45rem}.dv #todo ul.many{margin-top:.4rem}.dv #todo p{font-size:1.32rem}.dv #todo small{font-size:1.04rem;text-wrap:wrap}.dv #todo.two:has(section:first-of-type>.none){grid-template-columns:minmax(0,.62fr) minmax(0,1fr)}.dv #todo:not(.two){grid-template-columns:minmax(0,1fr)}.dv #todo:not(.two) ul{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:2rem}.dv #orbs{grid-area:o}.dv>#xp{grid-area:x}
+.dv>#plan::before,.dv #todo .art{display:none}.dv #todo::before{top:calc(-1*var(--road) - .75rem)}.dv #plan #left{margin:.42rem .42rem 0 0}
+/* new prices take the screen for a minute, between the top line and the XP bar: all three pairs, or one with its candles and the others beside it */
+#hourly{position:fixed;inset:4.5rem 1.5rem 3.2rem;z-index:6;display:none;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:2.6rem minmax(0,1fr);gap:.75rem;padding:.5rem .75rem .75rem;cursor:pointer}#hourly.on{display:grid}#hourly.more{grid-template-rows:2.6rem minmax(0,1fr) 9.9rem}
+#hourly>header{grid-column:1/-1;height:auto;align-items:center;padding:0 .3rem;gap:1.4rem}#hourly .logo{font-size:1.95rem;flex:1}#hourly .shut{width:2.4rem;height:2.4rem;color:var(--soft);font-family:var(--big);font-size:1.9rem;line-height:1}#hourly .shut:hover,#hourly .shut:focus-visible{color:var(--gold-hi)}
+#hourly section,.sign{background:linear-gradient(var(--card),var(--card2));border:1px solid var(--edge);border-radius:2px;min-width:0;min-height:0;overflow:hidden}#hourly section{display:grid;grid-template-rows:auto auto auto minmax(0,1fr);justify-items:center}#hourly section:hover,#hourly section:focus-visible{border-color:var(--edge-hi)}#hourly .plot{width:100%}
+#hourly .eq_{gap:.5rem;font-size:1.5rem;margin-top:.8rem}#hourly .eq_ .orbs_{width:2.4rem;height:2.4rem}#hourly .big_{margin-top:0;gap:.7rem;font-size:1.8rem}#hourly .big_ b{font-size:4.65rem;line-height:1.1}#hourly .big_ .orbs_{width:3.5rem;height:3.5rem}
+#hourly:not(.more):not(.one) .eq_{margin-top:2rem;font-size:2rem}#hourly:not(.more):not(.one) .big_{margin:.4rem 0 .8rem}#hourly:not(.more):not(.one) .big_ b{font-size:6rem}
+#hourly.one{grid-template-columns:minmax(0,1fr) 22.5rem}#hourly.one section.stage{grid-template-rows:auto minmax(0,1fr);background:radial-gradient(38rem 16rem at 50% 0,var(--glow),transparent 78%),var(--card2)}#hourly .stage .top{display:flex;align-items:center;gap:1.4rem;margin:.7rem 0 .5rem}#hourly .stage .eq_{margin:0;gap:1rem}#hourly .stage .eq_ b{font-size:4.9rem}#hourly .stage .eq_ .orbs_{width:4.4rem;height:4.4rem}
+#hourly .rail{display:grid;gap:.75rem;min-height:0}#hourly .rail section{grid-template-rows:auto minmax(0,1fr)}#hourly .rail .eq_{width:100%;padding:0 1rem;margin-top:.6rem}#hourly .rail .eq_ b{font-size:2.75rem}#hourly .rail .ch{margin-left:auto;font-size:1.2rem}
+#hourly .signs{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;min-height:0}.sign{padding:.4rem .95rem 0}.sign h2{font-size:1.25rem;font-variant-caps:normal;letter-spacing:0;color:var(--gold);display:flex;justify-content:space-between;align-items:baseline;line-height:1.3}.sign h2 span{font:.95rem "Sitka Subheading","Constantia",serif;color:var(--soft)}
+.sign li{display:grid;grid-template-columns:1.8rem minmax(0,1fr) auto;gap:.6rem;align-items:center;height:2.45rem;font-size:1.12rem;list-style:none}.sign li .orbs_{width:1.75rem;height:1.75rem}.sign li span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #state{color:var(--ash)}#state i{display:inline-grid;place-items:center;width:1.7rem;height:1.7rem;margin-right:.6rem;border-radius:50%;background:var(--warn);color:#190b04;font-style:normal;font-size:1.3rem;line-height:1}#state .note,#state button{color:var(--warn)}#state button{text-decoration:underline;text-underline-offset:.2em}
 #clock{font-family:var(--big);font-size:2.9rem;line-height:1;margin-left:.6rem}
 #help{align-self:center;width:1.9rem;height:1.9rem;border:1px solid var(--line-hi);border-radius:50%;color:var(--ash);font-family:var(--big);font-size:1.2rem;line-height:1}#help:hover,#help:focus-visible{color:var(--gold-hi);border-color:var(--gold-hi)}
 
 /* panels: dark glass in a thin double frame of gold with cut corners */
 .panel,#plan{position:relative;min-width:0;min-height:0;isolation:isolate}
-.framed::before,#plan::before{content:"";position:absolute;inset:0;z-index:-2;--n:.62rem;background:var(--grain),linear-gradient(#151e2c,#0a0e15 70%);
-  mask:radial-gradient(circle var(--n) at 0 0,#0000 97%,#000) 0 0/51% 51% no-repeat,radial-gradient(circle var(--n) at 100% 0,#0000 97%,#000) 100% 0/51% 51% no-repeat,radial-gradient(circle var(--n) at 0 100%,#0000 97%,#000) 0 100%/51% 51% no-repeat,radial-gradient(circle var(--n) at 100% 100%,#0000 97%,#000) 100% 100%/51% 51% no-repeat}
-.framed::after,#plan::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;border:1.35rem solid transparent;border-image:var(--frame) 32 / 1.35rem}
+.framed::before,#plan::before{content:"";position:absolute;inset:0;z-index:-2;border:1px solid var(--edge);border-radius:2px;background:linear-gradient(var(--card),var(--card2))}
 #work,#plan{display:grid;gap:.75rem;min-height:0}
 #page>#work{flex:1 1 0;grid-template-columns:minmax(0,1fr) 21.5rem}
 #page>#plan{height:16.35rem;gap:0;grid-template-columns:27rem minmax(0,1fr)}
@@ -90,7 +93,7 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 
 /* to do: what fits this moment on the left and large, the rest beside it, the painting of the ascendancy behind it */
 #todo{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:0 2rem;align-content:start}
-#todo .art{position:absolute;inset:.42rem .42rem .42rem 24%;z-index:-1;background:url(tree/hero.webp) right 18%/auto 128% no-repeat;opacity:.5;mask:linear-gradient(90deg,transparent,#000 30%)}
+#todo .art{position:absolute;inset:.42rem .42rem .42rem 24%;z-index:-1;background:url(tree/hero.webp) right 18%/auto 128% no-repeat;opacity:.5;filter:grayscale(.8) sepia(.35);mask:linear-gradient(90deg,transparent,#000 30%)}
 #todo.two .art{opacity:.24}
 #todo section{min-width:0}#todo section:first-of-type h2{color:var(--gold)}
 #todo ul{list-style:none;margin-top:.85rem;display:grid;gap:.85rem}
@@ -98,8 +101,8 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 /* a line that is clicked goes away for a while, so it says that before. The button lies over the whole line, "Find one" on top of it */
 #todo li{position:relative}#todo .put{position:absolute;inset:0;z-index:1;border-radius:.2rem}#todo .act{position:relative;z-index:2}
 #todo li:has(.put):hover,#todo li:has(.put:focus-visible){background:linear-gradient(90deg,transparent,rgba(231,201,141,.09))}
-#todo li:has(.put):not(:has(.act))::after{content:"Not now";position:absolute;right:0;inset-block:0;display:grid;place-items:center;padding:0 .5rem .1rem 4.5rem;pointer-events:none;font-size:1.15rem;color:var(--gold);background:linear-gradient(90deg,transparent,#131b28 45%);opacity:0;transition:opacity .15s}#todo li:has(.put):hover::after,#todo li:has(.put:focus-visible)::after{opacity:1}#todo li.away::after{content:"Keep it"!important}
-.slot{width:3.3rem;height:3.3rem;display:grid;place-items:center;border:1px solid rgba(222,188,126,.38);border-radius:.2rem;background:radial-gradient(circle at 50% 38%,#24324a,#0b1019 78%);box-shadow:inset 0 0 0 2px #070a0f,inset 0 0 .7rem #000}
+#todo li:has(.put):not(:has(.act))::after{content:"Not now";position:absolute;right:0;inset-block:0;display:grid;place-items:center;padding:0 .5rem .1rem 4.5rem;pointer-events:none;font-size:1.15rem;color:var(--gold);background:linear-gradient(90deg,transparent,#141414 45%);opacity:0;transition:opacity .15s}#todo li:has(.put):hover::after,#todo li:has(.put:focus-visible)::after{opacity:1}#todo li.away::after{content:"Keep it"!important}
+.slot{width:3.3rem;height:3.3rem;display:grid;place-items:center;border:1px solid rgba(222,188,126,.38);border-radius:.2rem;background:radial-gradient(circle at 50% 38%,#27231b,#0e0d0c 78%);box-shadow:inset 0 0 0 2px #0a0a0a,inset 0 0 .7rem #000}
 .slot img{width:2.75rem;height:2.85rem;object-fit:contain}.slot .paint{--m:2.65rem}
 .slot>u{width:.8rem;height:.8rem;transform:rotate(45deg);background:var(--leaf)}.slot svg{width:1.9rem;height:1.9rem;fill:none;stroke:var(--gold);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}.many .slot svg,.big #todo .slot svg{width:1.6rem;height:1.6rem}
 #todo .fix .slot{border-color:var(--warn);background:radial-gradient(circle at 50% 38%,#55260f,#160b07 80%)}#todo .fix .slot{color:#ffb08f;font-family:var(--big);font-size:2.3rem;line-height:1}#todo .many .fix .slot,.big #todo .fix .slot{font-size:1.9rem}
@@ -116,7 +119,7 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 /* the painted medallions, and the ring that shows how full a resistance is */
 .paint{display:block;width:var(--m);height:var(--m);border-radius:50%;background:url(tree/medals.webp) calc(var(--k)*var(--m)*-1) 0/calc(var(--m)*7) var(--m)}
 .medal{display:grid;place-items:center;width:calc(var(--m) + .72rem);height:calc(var(--m) + .72rem);margin:0 auto;border-radius:50%;
-  background:radial-gradient(circle closest-side,#05070a calc(100% - .2rem),#0000 calc(100% - .17rem)),conic-gradient(var(--c) calc(var(--f)*1%),#273041 0)}
+  background:radial-gradient(circle closest-side,#0a0a0a calc(100% - .2rem),#0000 calc(100% - .17rem)),conic-gradient(var(--c) calc(var(--f)*1%),#2f2c28 0)}
 .medal.full{box-shadow:0 0 .7rem color-mix(in srgb,var(--c),transparent 72%)}
 
 /* defences: small, with the weak spot in front */
@@ -156,7 +159,7 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 /* the tree around the next step. It runs on, faint, under the road */
 #map{flex:1;min-width:0;cursor:pointer}
 #tree{position:absolute;inset:.42rem;overflow:hidden}
-#zoom{position:absolute;z-index:2;right:.75rem;top:.75rem;width:1.9rem;height:1.9rem;display:grid;place-items:center;border:1px solid var(--line);border-radius:.2rem;background:rgba(9,13,21,.7)}#zoom[hidden]{display:none}#zoom svg{width:1.1rem;height:1.1rem;fill:none;stroke:var(--ash);stroke-width:1.8;stroke-linecap:round}#zoom:hover{border-color:var(--gold-hi)}#zoom:hover svg{stroke:var(--gold-hi)}
+#zoom{position:absolute;z-index:2;right:.75rem;top:.75rem;width:1.9rem;height:1.9rem;display:grid;place-items:center;border:1px solid var(--line);border-radius:.2rem;background:rgba(12,12,12,.75)}#zoom[hidden]{display:none}#zoom svg{width:1.1rem;height:1.1rem;fill:none;stroke:var(--ash);stroke-width:1.8;stroke-linecap:round}#zoom:hover{border-color:var(--gold-hi)}#zoom:hover svg{stroke:var(--gold-hi)}
 #view{width:100%;height:100%;display:block;mask:linear-gradient(90deg,transparent,rgba(0,0,0,.07) 8%,rgba(0,0,0,.07) 34%,#000 45%,#000 93%,transparent) intersect,linear-gradient(transparent,#000 12% 88%,transparent)}
 #names b{position:absolute;font-family:var(--big);font-variant-caps:small-caps;letter-spacing:.03em;line-height:1;white-space:nowrap;text-shadow:0 0 .3rem #000,0 0 .3rem #000,0 0 .8rem #000}
 #names .goal{font-size:1.9rem;color:var(--route)}#names .mark{font-size:1.35rem;color:var(--gold)}.big #names .goal{font-size:2.3rem}.big #names .mark{font-size:1.5rem}
@@ -172,7 +175,7 @@ header{display:flex;align-items:baseline;gap:1.2rem;height:2.95rem;padding:0 .3r
 .shop #next,.shop #work,.shop #say.coach{display:none}#page.shop>#plan{height:auto;grid-template-columns:minmax(0,1fr);flex:1 1 0}.shop #left.board{grid-area:1/1;padding:0}.shop #left.board::before{display:none}
 .shop .bar h2{font-size:2rem}.shop .bar p{font-size:1.25rem}
 #finds{flex:1;min-height:0;display:grid;grid-template-columns:16.4rem repeat(var(--n),minmax(0,24rem));justify-content:center;gap:.9rem}
-.find{--m:2.75rem;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:.12rem;min-height:0;overflow:hidden auto;text-align:center;padding:.7rem .7rem .6rem;border:1px solid color-mix(in srgb,var(--c),transparent 62%);border-radius:.25rem;background:radial-gradient(110% 9rem at 50% 0,color-mix(in srgb,var(--c),transparent 78%),transparent),linear-gradient(#18212f,#0a0e15);font-size:1.4rem;line-height:1.22}
+.find{--m:2.75rem;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:.12rem;min-height:0;overflow:hidden auto;text-align:center;padding:.7rem .7rem .6rem;border:1px solid color-mix(in srgb,var(--c),transparent 62%);border-radius:.25rem;background:radial-gradient(110% 9rem at 50% 0,color-mix(in srgb,var(--c),transparent 78%),transparent),linear-gradient(#1a1a19,#101010);font-size:1.4rem;line-height:1.22}
 button.find:hover,button.find:focus-visible{border-color:var(--gold-hi)}
 .find.worn{--m:2.3rem;padding-inline:.2rem;border-color:transparent;background:none;opacity:.8}#finds.few button{--m:3.3rem}
 .find .pic{height:5.4rem;display:grid;place-items:center}.find .pic:empty{height:0}.find .pic img{max-height:5.4rem;max-width:9rem}
@@ -195,12 +198,12 @@ button.find:hover,button.find:focus-visible{border-color:var(--gold-hi)}
 #haul .time{position:absolute;left:0;right:0;bottom:0;height:.22rem;z-index:3;background:var(--gold);transform-origin:left;animation:drain 60s linear forwards}@keyframes drain{from{transform:none;opacity:.9}to{transform:scaleX(0);opacity:.35}}
 #bag{min-width:0;min-height:0;display:flex;flex-direction:column;gap:.75rem}
 #prizes{flex:1 1 0;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.75rem}
-.prize{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;padding:1.1rem .9rem 1.1rem;text-align:center;border:1px solid color-mix(in srgb,var(--gold),transparent 62%);border-radius:.25rem;background:radial-gradient(90% 70% at 50% 34%,color-mix(in srgb,var(--gold),transparent 78%),transparent),linear-gradient(#18212f,#0a0e15)}
+.prize{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;padding:1.1rem .9rem 1.1rem;text-align:center;border:1px solid color-mix(in srgb,var(--gold),transparent 62%);border-radius:.25rem;background:radial-gradient(90% 70% at 50% 34%,color-mix(in srgb,var(--gold),transparent 78%),transparent),linear-gradient(#1a1a19,#101010)}
 .prize .pic{flex:1 1 0;min-height:0;width:100%;max-height:13rem}.prize img{display:block;width:100%;height:100%;object-fit:contain}
 .prize p{flex:0 0 auto;max-width:100%;min-width:0;min-height:9rem}.prize b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:1.55rem;line-height:1.14;text-wrap:balance}
 .prize strong{display:block;margin-top:.3rem;font-family:var(--big);font-weight:400;font-size:2.7rem;line-height:1.1;color:var(--gold-hi);white-space:nowrap}
 #prizes:has(>:nth-child(4)) .prize{padding-inline:.5rem}#prizes:has(>:nth-child(4)) strong{font-size:2.3rem}#prizes:has(>:nth-child(4)) b{font-size:1.4rem}
-#prizes.plain .prize{border-color:var(--line-hi);background:linear-gradient(#18212f,#0a0e15)}#prizes.plain strong{color:var(--bone)}
+#prizes.plain .prize{border-color:var(--line-hi);background:linear-gradient(#1a1a19,#101010)}#prizes.plain strong{color:var(--bone)}
 .times{color:var(--gold);white-space:nowrap}
 /* which way its price goes, only when that says something: orange falls and wants to be sold, green rises and can wait */
 .way{display:block;font-size:1.25rem;line-height:1.2;color:var(--ash)}.way.sell{color:var(--warn)}.way.keep{color:var(--gem)}
@@ -216,8 +219,8 @@ button.find:hover,button.find:focus-visible{border-color:var(--gold-hi)}
 
 #xp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:1.5rem;align-items:center;height:1.7rem;padding:0 .3rem}
 #xp b{font-family:var(--big);font-size:1.75rem;line-height:1;color:var(--gold)}#xp b small{font-family:"Sitka Subheading","Constantia",serif;font-size:1.2rem;color:var(--ash)}#xp b:last-child{color:var(--bone)}
-#track{position:relative;height:1.12rem;border:1px solid var(--gold-lo);background:linear-gradient(#030508,#121926);box-shadow:0 0 0 2px #06080c,0 0 0 3px var(--line),inset 0 .15rem .35rem #000}
-#track::before,#track::after{content:"";position:absolute;z-index:3;top:50%;width:.78rem;height:.78rem;background:var(--leaf);border:1px solid #06080c;outline:1px solid var(--gold-lo);transform:translate(-50%,-50%) rotate(45deg)}
+#track{position:relative;height:1.12rem;border:1px solid var(--gold-lo);background:linear-gradient(#050505,#171614);box-shadow:0 0 0 2px #0a0a0a,0 0 0 3px var(--line),inset 0 .15rem .35rem #000}
+#track::before,#track::after{content:"";position:absolute;z-index:3;top:50%;width:.78rem;height:.78rem;background:var(--leaf);border:1px solid #0a0a0a;outline:1px solid var(--gold-lo);transform:translate(-50%,-50%) rotate(45deg)}
 #track::before{left:-1px}#track::after{left:calc(100% + 1px)}
 #track i{position:absolute;inset:0 auto 0 0;transition:width 1.6s ease-out,left 1.6s ease-out}
 #track .was{width:var(--w);background:linear-gradient(180deg,rgba(255,244,214,.42) 0,rgba(255,244,214,.06) 42%,rgba(0,0,0,.34) 100%),linear-gradient(90deg,#4f3a1e,#a67c42)}
@@ -234,27 +237,29 @@ button.find:hover,button.find:focus-visible{border-color:var(--gold-hi)}
 #news h2{color:var(--gold);font-size:1.8rem}#news p{font-size:1.5rem}
 /* the first look: what is what, written on the page itself. The "?" at the top brings it back */
 #tour{position:absolute;inset:0;z-index:8;display:none}#tour.on{display:block}
-#tour section{position:absolute;display:flex;flex-direction:column;justify-content:center;gap:.35rem;padding:.6rem 1.6rem;border-radius:.5rem;background:#0b1018;box-shadow:inset 0 0 0 1px var(--line-hi);line-height:1.25}
+#tour section{position:absolute;display:flex;flex-direction:column;justify-content:center;gap:.35rem;padding:.6rem 1.6rem;border-radius:.5rem;background:var(--card2);box-shadow:inset 0 0 0 1px var(--line-hi);line-height:1.25}
 #tour h2{display:flex;align-items:center;gap:.8rem;color:var(--gold);font-size:1.75rem;white-space:normal}#tour h2 i{flex:none;display:grid;place-items:center;width:2rem;height:2rem;border:1px solid var(--gold-lo);border-radius:50%;font:1.15rem/1 var(--big);letter-spacing:0;color:var(--gold-hi)}
-#tour p{font-size:1.32rem;text-wrap:pretty}#tour p b{color:var(--gold)}#tour p .bad{color:var(--warn)}#tour .ring{display:inline-block;width:1.25rem;height:1.25rem;margin:0 .3rem -.2rem 0;border-radius:50%;background:radial-gradient(circle closest-side,#0b1018 62%,#0000 66%),conic-gradient(var(--cold) 100%,#273041 0)}#tour small{color:var(--ash);font-size:1.15rem}#tour .hello{align-items:flex-start;gap:.7rem;padding:1rem 2.2rem;background:radial-gradient(120% 140% at 80% 0,#22304a,#0c121d 70%)}#tour .hello h2{font-size:2.5rem;line-height:1.05}#tour .hello p{font-size:1.45rem}#tour .hello .act{margin-top:.35rem;padding:.45rem 2rem .55rem;font-size:1.45rem}
+#tour p{font-size:1.32rem;text-wrap:pretty}#tour p b{color:var(--gold)}#tour p .bad{color:var(--warn)}#tour .ring{display:inline-block;width:1.25rem;height:1.25rem;margin:0 .3rem -.2rem 0;border-radius:50%;background:radial-gradient(circle closest-side,#101010 62%,#0000 66%),conic-gradient(var(--cold) 100%,#2f2c28 0)}#tour small{color:var(--ash);font-size:1.15rem}#tour .hello{align-items:flex-start;gap:.7rem;padding:1rem 2.2rem;background:radial-gradient(120% 140% at 80% 0,#27221a,#101010 70%)}#tour .hello h2{font-size:2.5rem;line-height:1.05}#tour .hello p{font-size:1.45rem}#tour .hello .act{margin-top:.35rem;padding:.45rem 2rem .55rem;font-size:1.45rem}
 /* what one can do here comes first, over the whole page */
-#tour .intro{inset:0;justify-content:space-between;gap:1.4rem;padding:2.6rem 3.4rem 2.2rem;border-radius:0;background:var(--grain),radial-gradient(90% 75% at 64% 12%,#1d2a40 0,#0c121c 52%,var(--pit) 100%);box-shadow:none}
+#tour .intro{inset:0;justify-content:space-between;gap:1.4rem;padding:2.6rem 3.4rem 2.2rem;border-radius:0;background:radial-gradient(85% 60% at 50% -10%,#211e18,var(--pit) 75%);box-shadow:none}
 #tour .top{display:flex;align-items:flex-end;justify-content:space-between;gap:2rem}#tour .top h2{font-size:3.6rem;line-height:1.05}#tour .top p{font-size:1.6rem;color:var(--ash);margin-top:.3rem;text-wrap:balance}
 #tour nav{display:flex;align-items:center;gap:.6rem;font-size:1.35rem;color:var(--ash);white-space:nowrap}#tour nav .act{padding:.45rem 1.3rem .55rem;font-size:1.35rem;color:var(--ash);border-color:var(--line-hi);background:none;box-shadow:none}#tour nav .act.on{color:var(--gold-hi);border-color:var(--gold);background:linear-gradient(#3a2d1a,#1d160d)}
 #tour .tiles{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:1.1rem}
-#tour .tile{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:1.4rem 1.7rem;text-align:center;border:1px solid var(--line-hi);border-radius:.3rem;background:linear-gradient(#161f2d,#0a0e15)}
+#tour .tile{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:1.4rem 1.7rem;text-align:center;border:1px solid var(--line-hi);border-radius:.3rem;background:linear-gradient(var(--card),var(--card2))}
 #tour .tile h2{font-size:2.15rem;line-height:1.1;justify-content:center}#tour .tile p{font-size:1.5rem;line-height:1.32;color:var(--bone);text-wrap:balance}#tour .tile .act{font-size:1.45rem;padding:.45rem 1.7rem .55rem}
 .keys{display:flex;align-items:center;justify-content:center;gap:.55rem;height:6.4rem}.keys i{font-style:normal;color:var(--ash);font-size:1.5rem}.keys svg{width:5.4rem;height:5.4rem;fill:none;stroke:var(--gold);stroke-width:1.1;stroke-linejoin:round;stroke-linecap:round}
-kbd{min-width:4rem;padding:.75rem 1.1rem .85rem;border:1px solid var(--gold-lo);border-bottom-width:.32rem;border-radius:.5rem;font-family:var(--big);font-size:2rem;line-height:1;color:var(--gold-hi);background:linear-gradient(#2a3447,#141b28)}
+kbd{min-width:4rem;padding:.75rem 1.1rem .85rem;border:1px solid var(--gold-lo);border-bottom-width:.32rem;border-radius:.5rem;font-family:var(--big);font-size:2rem;line-height:1;color:var(--gold-hi);background:linear-gradient(#2b2925,#171614)}
 #tour .foot{display:flex;align-items:center;justify-content:space-between;gap:2rem}#tour .foot p{font-size:1.5rem;color:var(--ash)}#tour .foot p b{margin-left:.7rem;white-space:nowrap}#tour .foot .act{padding:.55rem 2rem .65rem;font-size:1.55rem}
-#lost{position:fixed;inset:0;display:none;place-items:center;background:rgba(6,8,12,.92);font-size:1.7rem;text-align:center;z-index:9}
+#lost{position:fixed;inset:0;display:none;place-items:center;background:rgba(10,10,10,.92);font-size:1.7rem;text-align:center;z-index:9}
 #lost.on{display:grid}
 /* a phone held upright: one column that scrolls */
 @media (max-aspect-ratio:1/1){
   html{font-size:calc(100vw/31)}body{height:auto;overflow:auto}#page,#page.big{height:auto;min-height:100vh;padding:.8rem .7rem;translate:none!important}
   header{flex-wrap:wrap;height:auto;gap:.2rem 1rem}#here{order:3;flex:1 0 100%}#town{display:none}#state{order:4}#clock{margin-left:auto}
   #page>#plan,#page.big>#plan,#page.shop>#plan{height:auto;flex:none;grid-template-columns:minmax(0,1fr)}#next{grid-area:auto;padding:1rem}#left,#left.board{grid-area:auto;padding:0;height:62vw}#left.board{height:auto}#left.board::before{display:none}#lines{font-size:1.4rem}#steps,#orbs{container-type:normal}
-  .rates{padding-top:1.1rem}#view{mask:none}#page>#work,#page.big>#work{height:auto;flex:none;grid-template-columns:minmax(0,1fr)}#todo,#todo.wide{grid-template-columns:minmax(0,1fr);gap:1rem}#todo .art{inset:.42rem}
+  /* on a phone the band comes last, one pair under the other */
+  #page.dv,#page.dv:has(#say.on){display:flex}.dv>#dv{order:1;height:auto;grid-template:auto/minmax(0,1fr)}.dv>#xp{order:2}#dv article{height:9rem;border:0!important;border-top:1px solid var(--edge)!important;padding-top:.5rem}#page.dv>#plan{margin:0}#page.dv>#work{display:grid}.dv #todo,.dv #orbs{grid-area:auto}.dv #todo{padding-top:.95rem}.dv #todo:not(.two) ul,.dv #todo.two.two:has(section:first-of-type>.none){grid-template-columns:minmax(0,1fr)}.dv>#plan::before,.dv #todo .art{display:block}.dv #todo::before{top:0}.dv #plan #left{margin:0}
+  #view{mask:none}#page>#work,#page.big>#work{height:auto;flex:none;grid-template-columns:minmax(0,1fr)}#todo,#todo.wide{grid-template-columns:minmax(0,1fr);gap:1rem}#todo .art{inset:.42rem}
   #finds{flex:none;grid-template-columns:minmax(0,1fr)}.find{overflow:visible}
   #haul{inset:0;overflow:auto;grid-template-columns:minmax(0,1fr);align-content:start;padding:.7rem}#haul .total{font-size:4.6rem;margin-top:.8rem}#haul .total small{display:inline;font-size:2.2rem;margin-left:.6rem}#haul .shut{position:fixed;min-width:44px;min-height:44px}#haul .time{position:fixed}#odd{margin-top:1rem}
   #prizes{flex:none;grid-auto-flow:row;grid-template-columns:minmax(0,1fr)}#prizes .prize{flex-direction:row;justify-content:flex-start;gap:1rem;text-align:left}#prizes .pic{flex:none;width:5.4rem;height:5.4rem}#prizes .prize p{flex:0 1 auto;min-height:0}#prizes .prize strong{font-size:2.1rem}#prizes .prize b{font-size:1.35rem}#change{grid-template-columns:minmax(0,1fr)}
@@ -267,6 +272,7 @@ kbd{min-width:4rem;padding:.75rem 1.1rem .85rem;border:1px solid var(--gold-lo);
 <body>
 <div id="page">
   <header><div id="who"></div><div id="here"></div><div id="town"></div><div id="rates"></div><div id="state"></div><button id="help" aria-label="What is what on this page?" title="What is what?">?</button><b id="clock" class="leaf"></b></header>
+  <section id="dv" role="button" tabindex="0" data-rates aria-label="Exchange" title="Show it big"></section>
   <div id="plan">
     <section class="panel" id="next"></section>
     <div id="left"><section class="panel" id="map" aria-label="Passive tree"></section><section class="panel" id="board" aria-label="From your coach"></section></div>
@@ -300,7 +306,6 @@ function fit(id){const e=$(id),over=()=>{const end=e.getBoundingClientRect().bot
   if(id==='orbs')for(const x of['#pool','#attr'])if(over()){const el=e.querySelector(x);if(el){el.remove();if(x==='#pool')e.classList.add('tight-pool')}}
   if(id==='board'&&innerWidth>innerHeight)for(const f of e.querySelectorAll('.find'))for(const x of['.also','.worth span:nth-child(3)','.pic','.worth span:nth-child(2)','.minis'])if(f.scrollHeight>f.clientHeight+1)f.querySelector(x)?.remove(); /* what is missing for it stays, whatever goes */
   if(id==='todo')for(let n=0;n<8&&over();n++){const l=[...e.querySelectorAll('ul')].sort((a,b)=>b.getBoundingClientRect().bottom-a.getBoundingClientRect().bottom)[0];if(!l||l.children.length<2)break;l.lastChild.remove()}
-  if(id==='next'&&over())e.querySelector('.rates')?.remove(); /* the line at the top has them then */
   if(id==='next'&&over())e.classList.add('tight'); /* smaller words first, then the way there, last the second pick */
   if(id==='next')for(let n=0;n<8&&over();n++){const l=e.querySelector('.then');if(!l)break;for(let k=0;k<3;k++)l.lastChild.remove();if(!l.children.length)l.remove()}
   if(id==='next')while(over()){const p=[...e.querySelectorAll('.pick')].pop(),l=p&&[...p.querySelectorAll('p:not(.gets,.idle)')].pop();if(l)l.remove();else if(p&&p.previousElementSibling?.matches('.pick'))p.remove();else break}}
@@ -331,44 +336,62 @@ function fresh(){
   top_(say);
   line(t);
 }
-/* one Divine is so many Exalted. The change is since yesterday, the line is the week */
-const rate=n=>n>=100?num(Math.round(n)):n.toFixed(1),orb=(f,n)=>f?`<img class="orbs_" src="bag/${esc(f)}" alt="${esc(n)}">`:esc(n),moved=c=>c==null?'':c?`${c>0?'&#9652;':'&#9662;'} ${Math.abs(c)}%`:'0%';
-function week(d){if(d.length<3)return'<i></i>';const a=Math.min(...d),b=Math.max(...d)-a||1;return`<svg viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polyline vector-effect="non-scaling-stroke" points="${d.map((v,i)=>`${(100*i/(d.length-1)).toFixed(1)},${(22-20*(v-a)/b).toFixed(1)}`).join(' ')}"/></svg>`}
-const oldRates=()=>Date.now()/1000-S.rates.at>5400;
-function exchange(){return S.rates?`<div class="rates"${OPENS()}><h2 class="head">Exchange<span>${oldRates()?'from '+time(S.rates.at):S.rates.lines[0].change==null?time(S.rates.at):'since yesterday'}</span></h2><ul>${S.rates.lines.map(l=>
-  `<li>${orb(l.icons[0],l.one)}<span>=</span><p><b>${rate(l.rate)}</b>${orb(l.icons[1],l.other)}</p>${week(l.days)}<em>${moved(l.change)}</em></li>`).join('')}</ul></div>`:''}
-/* the big view, for a minute: after a click on the rates, and by itself right after new ones, then never over finds or the bag. On this PC only.
-   A click on a pair shows its week alone, the next one goes back. The cross, Escape or a click beside the pairs ends it */
-const MINUTE=60,wideRates=()=>!PHONE&&innerWidth>innerHeight,OPENS=()=>wideRates()?' role="button" tabindex="0" data-rates title="Show it big"':'';let seenRates=0,openRates=0,opened=0,stale=false,pair=-1;
-/* a click opens it with what is there, and the newest prices land in it a moment later. opened: those do not open it once more by themselves */
+/* one Divine is so many Exalted. The percent and the lines are those of DivView, or of poe.ninja where DivView has none: then they go day by day */
+const rate=n=>n>=100?num(Math.round(n)):n.toFixed(1),orb=(f,n)=>f?`<img class="orbs_" src="bag/${esc(f)}" alt="${esc(n)}">`:esc(n),SHORT={Divine:'Div',Exalted:'Exa',Chaos:'Cha'};
+const moved=c=>c==null?'':Math.abs(c)<.5?'<span class="ch">0%</span>':`<span class="ch ${c>0?'up':'down'}">${c>0?'&#9650;':'&#9660;'} ${num(Math.round(Math.abs(c)))}%</span>`;
+const both=l=>`<div class="st">${[['24H',l.day],['7D',l.week]].filter(x=>x[1]!=null).map(([n,c])=>`<span><small>${n}</small>${moved(c)}</span>`).join('')}</div>`;
+const byDivView=()=>S.rates.source==='DivView',late=()=>Date.now()/1000-S.rates.until>3*3600;
+const logo=()=>byDivView()?'<div class="logo" role="img" aria-label="DivView">Div<svg viewBox="0 0 31 32"><path d="M3 9 13 30 21 13 24 17 29 2"/></svg>iew</div>':'<div class="logo">Exchange</div>',until=()=>`<p class="until${late()?' late':''}">${byDivView()?'Prices until':'poe.ninja,'} ${time(S.rates.until)}</p>`;
+const plot=(i,kind)=>`<div class="plot" data-i="${i}" data-k="${kind}"></div>`;
+/* the band over the page: calm moments only. A find, a card or a point to spend needs the room, then one line at the top is enough */
+const band=()=>!!S?.rates&&!wantsTour()&&(mode==='calm'||mode!=='shop'&&innerWidth<=innerHeight);
+function strip(){if(!band())return;put('dv',`<header>${logo()}${until()}</header>`+S.rates.lines.map((l,i)=>`<article><div class="top"><div class="eq_">${orb(l.icons[0],SHORT[l.one])}=<b class="leaf${l.rate>=1e3?' long':''}">${rate(l.rate)}</b>${orb(l.icons[1],SHORT[l.other])}</div>${both(l)}</div>${plot(i,'band')}</article>`).join(''));plots()}
+/* the pictures are drawn for the room they get, in units of 1/24 rem, so words and lines are as big as everything else on the page */
+function plots(){const k=24/parseFloat(getComputedStyle(document.documentElement).fontSize),r=S.rates;
+  for(const e of document.querySelectorAll('.plot')){const w=Math.round(e.clientWidth*k),h=Math.round(e.clientHeight*k),key=[r.until,r.source,S.zone,w,h].join();if(!w||!h||e._key===key)continue;e._key=key;
+    const l=r.lines[e.dataset.i].line,kind=e.dataset.k;e.innerHTML=`<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${kind==='stage'&&r.step===3600&&l.length>8?candles(l,w,h):area(l,w,h,kind)}</svg>`}}
+/* where a new day begins on the player's clock, as [place in the line, name of the day] */
+function days(n){const r=S.rates,f=o=>new Intl.DateTimeFormat('en-GB',{timeZone:r.step===3600?S.zone||undefined:'UTC',...o}),hour=f({hour:'2-digit',hourCycle:'h23'}),name=f({weekday:'short'}),out=[];
+  for(let i=0;i<n;i++){const t=new Date((r.start+i*r.step)*1000);if(hour.format(t).slice(0,2)==='00')out.push([i,name.format(t)])}return out}
+function area(s,w,h,kind){
+  const small=kind==='band',names=kind==='all'||kind==='stage',top=small?14:44,foot=names?38:0,l=small?0:14,r=small?0:14,lo=Math.min(...s),hi=Math.max(...s),n=s.length-1||1,X=i=>l+i*(w-l-r)/n,Y=v=>hi===lo?(top+h-foot)/2:top+(hi-v)/(hi-lo)*(h-top-foot-(small?14:42)),line=s.map((v,i)=>X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('L');
+  const mark=(i,up)=>{const word=rate(s[i]),x=Math.max(l+8+6*word.length,Math.min(w-r-8-6*word.length,X(i)));return`<circle cx="${X(i)}" cy="${Y(s[i])}" r="5" fill="#e7c98d"/><text class="hi" text-anchor="middle" x="${x}" y="${Y(s[i])+(up?-14:32)}">${word}</text>`};
+  const D=days(s.length),gap=D.length>1?X(D[1][0])-X(D[0][0]):w;
+  return D.map(([i,d])=>`<path d="M${X(i)} 0V${h-foot}" stroke="#201f1d"/>${names&&X(i)+gap*.6<w?`<text x="${X(i)+gap/2}" y="${h-12}" text-anchor="middle">${d}</text>`:''}`).join('')
+    +`<path d="M${line}L${w-r} ${h-foot}L${l} ${h-foot}Z" fill="#e7c98d" fill-opacity=".09"/><path d="M${line}" fill="none" stroke="#e7c98d" stroke-width="3" stroke-linejoin="round"/>`+(small||hi===lo?'':mark(s.indexOf(hi),true)+mark(s.indexOf(lo),false))}
+/* four hours are a candle, the last one ends with the newest price */
+function candles(s,w,h){
+  const four=[];for(let i=s.length-1;i>=4;i-=4){const q=s.slice(i-4,i+1);four.unshift({o:q[0],c:q[4],h:Math.max(...q),l:Math.min(...q),i:i-3})}
+  const l=24,r=112,top=44,foot=46,lo=Math.min(...four.map(x=>x.l)),hi=Math.max(...four.map(x=>x.h)),first=four[0].i,wide=(w-l-r)/four.length,X=i=>l+(i-first)/4*wide,Y=v=>hi===lo?h/2:top+(hi-v)/(hi-lo)*(h-top-foot-36),now_=s.at(-1),color=x=>x.c>=x.o?'#4cc493':'#d8492f',end=color(four.at(-1));
+  let out='';for(const[i,d]of days(s.length))if(i>=first)out+=`<path d="M${X(i)} 0V${h-foot}" stroke="#201f1d"/>${X(i)+70<w-r?`<text x="${X(i)+10}" y="${h-14}">${d}</text>`:''}`;
+  const step=[.1,.2,.5,1,2,5,10,20,50,100,200,500,1000,2000,5000].find(z=>(hi-lo)/z<=6)||1e4;for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)if(Math.abs(Y(v)-Y(now_))>28)out+=`<path d="M${l} ${Y(v)}H${w-r}" stroke="#201f1d"/><text x="${w-22}" text-anchor="end" y="${Y(v)+8}">${step<1?v.toFixed(1):num(Math.round(v))}</text>`;
+  four.forEach((c,k)=>{const x=l+k*wide;out+=`<path d="M${x+wide/2} ${Y(c.h)}V${Y(c.l)}" stroke="${color(c)}" stroke-width="2"/><rect x="${x+wide*.14}" width="${wide*.72}" y="${Y(Math.max(c.o,c.c))}" height="${Math.max(2,Math.abs(Y(c.o)-Y(c.c)))}" fill="${color(c)}" rx="1"/>`});
+  const word=(v,k,y)=>k>four.length-3&&Math.abs(Y(v)-Y(now_))<40?'':`<text class="hi" text-anchor="middle" x="${Math.max(l+30,l+(k+.5)*wide)}" y="${y}">${rate(v)}</text>`;if(hi>lo)out+=word(hi,four.findIndex(c=>c.h===hi),Y(hi)-13)+word(lo,four.findIndex(c=>c.l===lo),Y(lo)+31);
+  return out+`<path d="M${l} ${Y(now_)}H${w-r}" stroke="${end}" stroke-dasharray="3 6"/><rect x="${w-r+6}" y="${Y(now_)-20}" width="94" height="40" rx="2" fill="${end}"/><text class="hi" x="${w-r+53}" y="${Y(now_)+9}" text-anchor="middle" style="fill:${end==='#d8492f'?'#fff':'#07140e'}">${rate(now_)}</text>`}
+/* the big view, for a minute: after a click on the prices, and by itself right after new ones, then never over finds or the bag. On this PC only.
+   A click on a pair puts it on the stage with its candles, one on the stage goes back to all three. The cross, Escape or a click beside them ends it */
+const MINUTE=60,wideRates=()=>!PHONE&&innerWidth>innerHeight,OPENS=()=>wideRates()?' role="button" tabindex="0" data-rates title="Show it big"':'';let seenRates=0,openRates=0,opened=0,pair=-1;
+/* a click opens it with what is there, and newer prices land in it a moment later. opened: those do not open it once more by themselves */
 function showRates(on,one=-1){
+  if(on&&!wideRates())return;
   const fresh=on&&!$('hourly').classList.contains('on');openRates=on?Date.now()+MINUTE*1000:0;pair=one;if(!on)seenRates=S.rates.at;
-  if(fresh){opened=Date.now()/1000;stale=false;send('/rates').then(()=>{stale=Date.now()/1000-S.rates?.at>180;hourly()})}
+  if(fresh){opened=Date.now()/1000;send('/rates')}
   hourly()}
-const SHUT='<button class="shut" data-shut aria-label="Close" title="Close">&times;</button>';
-/* the week of one pair: a number at every day, over the line where it peaks and under it where it dips */
-function chart(l,dates){
-  const d=l.days,a=Math.min(...d),b=Math.max(...d)-a||1,n=d.length-1,at=d.map((v,i)=>[100*i/n,84-68*(v-a)/b]),line=at.map(p=>p.map(x=>x.toFixed(2)).join(',')).join(' ');
-  const day=i=>{const t=new Date(dates[i]+'T12:00:00Z'),f=o=>t.toLocaleDateString('en-GB',{timeZone:'UTC',...o});return i===n?'Now':`${f({weekday:'short'})}<br>${f({day:'numeric',month:'short'})}`},all=Math.round(100*(d[n]/d[0]-1));
-  return`<section class="panel framed chart" role="button" tabindex="0" data-pair="-1" title="Back to all pairs"><div class="pair">1${orb(l.icons[0],l.one)}=<b class="leaf">${rate(l.rate)}</b>${orb(l.icons[1],l.other)}</div><p>1 ${esc(l.one)} in ${esc(l.other)}. <span>${moved(all)}</span> in ${n} days${l.change==null?'':`, <span>${moved(l.change)}</span> since yesterday`}</p>
-  <div class="plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#e2c07a" stop-opacity=".22"/><stop offset="1" stop-color="#e2c07a" stop-opacity="0"/></linearGradient><path d="M0,100 L${line.replaceAll(' ',' L')} L100,100Z"/><polyline vector-effect="non-scaling-stroke" points="${line}"/></svg>${at.map(([x,y],i)=>{
-    const dip=d[i]<=(d[i-1]??Infinity)&&d[i]<=(d[i+1]??Infinity)&&d[i]<Math.max(d[i-1]??0,d[i+1]??0),c=i===n?' class="now"':'';
-    return`<i style="left:${x}%;top:${y}%"></i><span${c} style="left:${x}%;top:calc(${y}% ${dip?'+':'-'} 1.75rem)">${rate(d[i])}</span><em${c} style="left:${x}%">${day(i)}</em>`}).join('')}</div></section>`+SHUT}
+const TO=i=>`role="button" tabindex="0" data-pair="${i}" title="${i<0?'Back to all pairs':'Show its week'}"`;
+const all=()=>S.rates.lines.map((l,i)=>`<section ${TO(i)}><div class="eq_">1${orb(l.icons[0],SHORT[l.one])}${SHORT[l.one]} =</div><div class="eq_ big_"><b class="leaf">${rate(l.rate)}</b>${orb(l.icons[1],SHORT[l.other])}${SHORT[l.other]}</div>${both(l)}${plot(i,'all')}</section>`).join('');
+const stage=l=>`<section class="stage" ${TO(-1)}><div class="top"><div class="eq_">${orb(l.icons[0],SHORT[l.one])}1 ${SHORT[l.one]} =<b class="leaf">${rate(l.rate)}</b>${SHORT[l.other]}${orb(l.icons[1],SHORT[l.other])}</div>${both(l)}</div>${plot(pair,'stage')}</section><div class="rail">${S.rates.lines.map((x,i)=>i===pair?'':`<section ${TO(i)}><div class="eq_">${orb(x.icons[0],SHORT[x.one])}=<b class="leaf">${rate(x.rate)}</b>${orb(x.icons[1],SHORT[x.other])}${moved(x.day)}</div>${plot(i,'rail')}</section>`).join('')}</div>`;
 /* what falls for a week mostly goes on falling, what rises mostly goes on rising. right: how often that was so in the log */
-const signs=g=>[['sell','Sell, it falls'],['keep','Keep, it rises'],['buy','Buy, it rises']].map(([k,t])=>{const[a,n]=g.right[k==='sell'?'sell':'buy'];
-  return`<div class="panel framed sign"><h2>${t}${n>=20?`<span>right ${Math.round(100*a/n)}%</span>`:''}</h2><ul>${g[k].map(x=>`<li>${x.icon?orb(x.icon,''):'<i></i>'}<span>${x.n?x.n+' ':''}${esc(x.name)}</span><em>${k==='buy'?x.price:(x.week>0?'+':'')+x.week+'%'}</em></li>`).join('')||'<li><i></i><span>Nothing now</span></li>'}</ul></div>`}).join('');
+const signs=g=>'<div class="signs">'+[['sell','Sell, it falls'],['keep','Keep, it rises'],['buy','Buy, it rises']].map(([k,t])=>{const[a,n]=g.right[k==='sell'?'sell':'buy'];
+  return`<div class="sign"><h2>${t}${n>=20?`<span>right ${Math.round(100*a/n)}%</span>`:''}</h2><ul>${g[k].map(x=>`<li>${x.icon?orb(x.icon,''):'<i></i>'}<span>${x.n?x.n+' ':''}${esc(x.name)}</span>${k==='buy'?`<span>${esc(x.price)}</span>`:moved(x.week)}</li>`).join('')||'<li><i></i><span>Nothing now</span></li>'}</ul></div>`}).join('')+'</div>';
 function hourly(){
   const r=S?.rates,e=$('hourly'),on=!!r&&wideRates()&&!wantsTour()&&(Date.now()<openRates||S.hourly!==false&&Date.now()/1000-r.at<MINUTE&&seenRates!==r.at&&Math.abs(r.at-opened)>2*MINUTE&&!['market','bag'].includes(S.board?.kind));
-  const g=S?.signals,one=on&&r.lines[pair]?.days.length>2&&r.dates?.length===r.lines[pair].days.length?r.lines[pair]:null,more=!one&&!!g&&['sell','keep','buy'].some(k=>g[k].length);e.classList.toggle('more',more);e.classList.toggle('one',!!one);
   if(!on)pair=-1;
-  if(one)put('hourly',chart(one,r.dates));
-  else if(on)put('hourly',r.lines.map((l,i)=>{const d=l.days,top=d.length>2&&l.rate>=Math.max(...d),low=d.length>2&&l.rate<=Math.min(...d);
-    return`<section class="panel framed"${d.length>2?` role="button" tabindex="0" data-pair="${i}" title="Show its week"`:''}><h2>1 ${esc(l.one)}</h2><div class="pair">${orb(l.icons[0],l.one)}=${orb(l.icons[1],l.other)}</div><b class="leaf">${rate(l.rate)}</b><p>${esc(l.other)}${l.change==null?'':`<br><span>${moved(l.change)}</span> since yesterday`}</p>${week(d)}<p>${top?'<span>Highest</span> in a week':low?'<span>Lowest</span> in a week':d.length>2?`${rate(Math.min(...d))} to ${rate(Math.max(...d))} this week`:''}</p></section>`}).join('')+(more?signs(g):'')+(stale&&Date.now()<openRates?`<small class="stale">No newer prices right now, these are from ${time(r.at)}</small>`:'')+SHUT);
-  e.classList.toggle('on',on);
+  const g=S?.signals,one=on&&r.lines[pair],more=!!g&&['sell','keep','buy'].some(k=>g[k].length);e.classList.toggle('more',more);e.classList.toggle('one',!!one);e.classList.toggle('on',on);
+  if(on){put('hourly',`<header>${logo()}${until()}<button class="shut" data-shut aria-label="Close" title="Close">&times;</button></header>`+(one?stage(one):all())+(more?signs(g):''));plots()}
 }
 function top_(say){
   const p=S.session,h=p?.here;
-  put('rates',S.rates&&!say&&(mode==='shop'||!$('next').querySelector('.rates'))?`<span${OPENS()}>`+S.rates.lines.map((l,i)=>i<2?`${orb(l.icons[0],l.one)} =<b>${rate(l.rate)}</b>${orb(l.icons[1],l.other)}`:`<b>${rate(l.rate)}</b>${orb(l.icons[1],l.other)} = ${orb(l.icons[0],l.one)}`).join('<i class="gap"></i>')+'</span>':''); /* the last one the other way round: so many Chaos are a Divine */
+  put('rates',S.rates&&!say&&!band()?`<span${OPENS()}>`+S.rates.lines.map((l,i)=>i<2?`${orb(l.icons[0],l.one)} =<b>${rate(l.rate)}</b>${orb(l.icons[1],l.other)}`:`<b>${rate(l.rate)}</b>${orb(l.icons[1],l.other)} = ${orb(l.icons[0],l.one)}`).join('<i class="gap"></i>')+'</span>':''); /* the last one the other way round: so many Chaos are a Divine */
   /* how the maps go is something for town, and it makes room for a problem */
   const g='<i class="gap"></i>',n=p?.deaths.length;
   const facts=!say&&inGame()&&h.town?[p.last_map?`last map <b>${span(p.last_map)}</b>`:'',p.maps?`<b>${p.maps}</b> ${p.maps===1?'map':'maps'}${p.usual?`, about <b>${span(p.usual)}</b> each`:''}`:'',n?`<b>${n}</b> ${n===1?'death':'deaths'}`:'',`<b>${span(p.played)}</b> played`].filter(Boolean):[];
@@ -537,7 +560,7 @@ function draw(){
   paint();
 }
 function paint(){
-  const c=S.character;
+  const c=S.character;$('page').classList.toggle('dv',band());strip();
   put('who',`<b class="caps leaf">${esc(c.name)}</b>`);
   xpBar(c,S.lost);fresh();board();
   /* one point per level, and the campaign points still to come are used first */
@@ -547,7 +570,7 @@ function paint(){
   panel('next',`<h2 class="head">${road?'Your road':S.routes[0]?.suggested?'Worth your next points':S.routes.length>1?'Next passive, your pick':'Next passive'}${S.routes[0]?`<span>${lv(S.routes[0]).replace('this act','within this act').replace(/^level/,'by level')}</span>`:''}</h2>`+(S.routes.slice(0,road?1:2).map(r=>
     `<div class="pick ${on(r)}" ${nth(r)}><b class="caps">${esc(r.target)}</b><p class="gets">${plural(r.points,'point')}${r.gain?`, <span>${esc(gets(r))}</span>`:''}</p><p>${esc(r.gain&&r.where?r.where[0].toUpperCase()+r.where.slice(1):r.why||r.where||'')}</p>${r.dead?.length||r.waste?.length?`<p class="idle">${esc([r.dead?.length&&'Does nothing for you: '+r.dead[0]+(r.dead.length>1?` and ${r.dead.length-1} more`:''),r.waste?.length&&'Over the cap: '+r.waste.join(', ')].filter(Boolean).join('. '))}</p>`:''}</div>`).join('')
     ||'<p style="margin-top:.8rem;font-size:1.4rem">No target set. Ask your coach what to take next.</p>')
-    +(road?'<div class="then">'+later.slice(0,rows).map(r=>`<span>${r.points}</span><span class="${on(r)}" ${nth(r)}>${esc(r.target)}</span><span>${lv(r)}</span>`).join('')+'</div>':'')+exchange());
+    +(road?'<div class="then">'+later.slice(0,rows).map(r=>`<span>${r.points}</span><span class="${on(r)}" ${nth(r)}>${esc(r.target)}</span><span>${lv(r)}</span>`).join('')+'</div>':''));
   const act=S.act===7?'':`Act ${S.act}`,sp=S.spirit,arrow=(n,l,s)=>S.session||S.log?'':n<1||n>7?'<i></i>':`<button data-act="${n}" aria-label="${l}">${s}</button>`,w=weakest(); /* the arrows are for somebody without the log of the game */
   const ahead=S.later?.some((x,i)=>x.shown!==S.resistances[i].shown)?S.ahead_name.replace('the ',''):'';
   const P=S.pool,armour=P&&(P.armour>=P.evasion?[P.armour,'Armour']:[P.evasion,'Evasion']),shield=P&&P.es>.05*P.life;
@@ -586,7 +609,7 @@ function todo(){
     return`<li class="${j.kind}" data-key="${esc(j.key)}">${j.kind==='done'?'':`<button class="put" aria-label="${esc(j.a)}: ${j.kind==='away'?'keep it':'not now'}"></button>`}<span class="slot">${j.kind==='done'?'&#10003;':j.kind==='fix'?'!':img(j.icon)||(ART[j.key.split(':')[0]]?.(j)||'<u></u>')}</span><p>${esc(j.a)}${j.b?`<small>${esc(j.b).replace(/(\d%?) (?=[A-Z])/g,'$1&nbsp;')}</small>`:''}</p>${find?`<button class="act" data-post="/hunt/${encodeURIComponent(j.key)}">Find one</button>`:g?`<em>${esc(g[0])}<small> ${esc(g[1])}</small></em>`:'<span></span>'}</li>`};
   const urgent=all.filter(j=>j.kind==='done'&&now/1000-j.at<600).slice(-1).concat(all.filter(j=>j.kind==='fix'||j.kind==='away')),rest=all.filter(j=>j.kind==='next'||j.kind==='goal');
   const buy=j=>j.hunt&&S.market&&!map&&inGame(),doing=rest.filter(j=>j.where!=='look'||buy(j)),finding=rest.filter(j=>j.where==='look'&&!buy(j)) /* in town a hunt is one click away */,room=big?3:4;
-  const part=(title,list,none)=>!list.length&&!none?'':`<section><h2 class="head">${title}</h2>${list.length?`<ul class="${Math.max(urgent.length+doing.length,finding.length)>3?'many':''}">${list.slice(0,room).map(row).join('')}</ul>`:`<p class="none">${none}</p>`}</section>`;
+  const part=(title,list,none)=>!list.length&&!none?'':`<section><h2 class="head">${title}</h2>${list.length?`<ul class="${Math.max(urgent.length+doing.length,finding.length)>3||band()?'many':''}">${list.slice(0,room).map(row).join('')}</ul>`:`<p class="none">${none}</p>`}</section>`;
   const a=part(map?'Look out for':'Do now',urgent.concat(map?finding:doing),map?S.act<7?'Nothing special. Enjoy the story.':'Nothing special. Enjoy the map.':S.board?.kind==='step'?'Just the step up there.':S.act<7?'All set. On with the story.':'All set. Go run a map.');
   const b=map?part('Back in town',doing,''):part(S.act<7?'Find on the way':'Find in maps',finding,'');
   $('todo').classList.toggle('wide',!map&&finding.length>urgent.length+doing.length); /* the longer list gets the room */
@@ -683,7 +706,7 @@ document.addEventListener('click',e=>{
   const go=e.target.closest('[data-step]');if(go){step=step===+go.dataset.step?0:+go.dataset.step;back=Date.now()+90000;draw();return}
   if(e.target.closest('#map')){look=big?0:Date.now()+90000;step=0;draw();tree()}
 });
-loadTree();addEventListener('resize',()=>{if(S){for(const id of['todo','next','orbs'])$(id)._html='';paint()}});setInterval(()=>{if(step&&Date.now()>back)step=0;if(S){hourly();draw_if();todo();if(since&&Date.now()-since>240000)leave()}},2000);
+loadTree();addEventListener('resize',()=>{if(S){for(const id of['todo','next','orbs'])$(id)._html='';paint()}});setInterval(()=>{if(step&&Date.now()>back)step=0;if(S){strip();hourly();draw_if();todo();if(since&&Date.now()-since>240000)leave()}},2000);
 clock();setInterval(clock,1000);setInterval(()=>{fresh();if(S&&!$('orbs')._html)paint()},20000);
 /* Shift by a pixel or two now and then, so a screen that always shows it never burns in. */
 if(!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>{const d=()=>Math.round(Math.random()*4-2)+'px';$('page').style.translate=d()+' '+d()},300000);

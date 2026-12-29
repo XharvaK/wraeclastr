@@ -6,11 +6,11 @@
 
 Everything is in Exalted Orbs. Prices of uniques are asking prices. A low volume (Divine a day) means a shaky price.
 """
-import json, os, re, sys, time, urllib.parse, urllib.request
+import calendar, json, os, re, sys, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import core  # noqa: E402
+import core, divview  # noqa: E402
 
 FILE = os.path.join(core.DATA, 'prices.json')
 RATES = os.path.join(core.DATA, 'rates.json')  # Divine, Chaos and Exalted Orbs against each other, for the page
@@ -88,47 +88,52 @@ def load():
 # ---------- the orbs against each other ----------
 
 OLD_RATES = 6 * 3600  # seconds until rates are no longer worth showing
+LATE = 4 * 3600  # DivView has nothing newer for so long: then poe.ninja is asked
+NAMES = [('Divine', 'Exalted'), ('Chaos', 'Exalted'), ('Divine', 'Chaos')]
 
 
 def fetch_rates():
-    """What a Divine is worth now and was on the days before. Two small questions, not the whole list."""
+    """The orbs against each other, now and hour by hour for a week, from DivView. Where that does not help, poe.ninja: now and day by day.
+    at: when these prices were first seen here. looked: when somebody last asked."""
+    now_, old = int(time.time()), core.read_json(RATES, {})
+    old = old if old.get('league') == league() and old.get('source') == 'DivView' else None
+    try: out = divview.fetch(league(), old)
+    except (OSError, ValueError, KeyError, TypeError, EOFError):
+        if old and now_ - old['until'] < LATE: raise  # one failed question, the prices are still good
+        out = None
+    if not out or now_ - out['until'] > LATE: out = by_day()
+    out.update(looked=now_, at=old['at'] if old and old['until'] == out['until'] else now_)
+    core.write_json(RATES, out)
+    return out
+
+
+def by_day():
+    """What a Divine is worth now and was on the days before, by poe.ninja. Two small questions, not the whole list."""
     q = urllib.parse.quote(league()); r = ask(f'exchange/current/overview?league={q}&type=Currency')['core']['rates']; days = {}
     if not (r.get('exalted') and r.get('chaos')): raise ValueError(f'no rates for {league()}')
     try:
         for p in ask(f'exchange/current/details?league={q}&type=Currency&id=divine-orb')['pairs']:
             for x in p.get('history') or []:
-                if p['id'] in ('exalted', 'chaos') and x.get('rate'): days.setdefault(x['timestamp'][:10], {})[p['id']] = x['rate']
+                if p['id'] in ('exalted', 'chaos') and x.get('rate'): days.setdefault(calendar.timegm(time.strptime(x['timestamp'][:10], '%Y-%m-%d')), {})[p['id']] = x['rate']
     except (OSError, ValueError, KeyError): pass  # the rates of now are what counts
-    today = time.strftime('%Y-%m-%d', time.gmtime())
-    out = dict(at=int(time.time()), league=league(), exalted=r['exalted'], chaos=r['chaos'], days=[[d, x['exalted'], x['chaos']] for d, x in sorted(days.items()) if d < today and len(x) == 2][-7:])
-    core.write_json(RATES, out)
-    return out
+    now_ = int(time.time()); today = now_ // 86400 * 86400; days = {d: x for d, x in days.items() if today - 7 * 86400 <= d < today and len(x) == 2}; yesterday = today - 86400 in days
+    days[today] = r; line, was = [], None
+    for d in range(min(days), today + 1, 86400): was = days.get(d) or was; line.append((was['exalted'], was['chaos']))
+    series = [[ex for ex, _ in line], [ex / chaos for ex, chaos in line], [chaos for _, chaos in line]]
+    return dict(league=league(), source='poe.ninja', until=now_, start=min(days), step=86400, series=series, day=[round(100 * (s[-1] / s[-2] - 1), 1) if yesterday else None for s in series],
+                week=[round(100 * (s[-1] / s[0] - 1), 1) if len(s) == 8 else None for s in series])
+
+
+def rates_due(d):
+    """When it is worth asking again. DivView has the prices of an hour about a quarter of an hour after it ended, and then a look costs next to nothing."""
+    if d.get('league') != league() or 'looked' not in d: return 0
+    return max(d['looked'] + 300, d['until'] + 3600 + 720) if d['source'] == 'DivView' else d['looked'] + 3600
 
 
 def rates():
-    """The rates for the page, or None: each with the days before it and the change since yesterday in percent.
-    dates: the days of all of them, the last one is today."""
+    """The rates for the page, or None: each with its week and the change in percent, over 24 hours (day) and over seven days (week)."""
     d = core.read_json(RATES, {})
-    if d.get('league') != league() or solo() or time.time() - d['at'] > OLD_RATES: return None
-    icons, days = core.read_json(os.path.join(core.DATA, 'icons', 'index.json'), {}), d['days']
-    yesterday = bool(days) and days[-1][0] == time.strftime('%Y-%m-%d', time.gmtime(d['at'] - 86400))
-    def line(one, other, worth):
-        now_, was = worth(d['exalted'], d['chaos']), [worth(ex, chaos) for _, ex, chaos in days]
-        return dict(one=one, other=other, icons=[icons.get(f'{one} Orb'), icons.get(f'{other} Orb')], rate=now_, days=[*was, now_], change=round(100 * (now_ / was[-1] - 1)) if yesterday else None)
-    return dict(at=d['at'], dates=[x[0] for x in days] + [time.strftime('%Y-%m-%d', time.gmtime(d['at']))], lines=[line('Divine', 'Exalted', lambda ex, chaos: ex), line('Chaos', 'Exalted', lambda ex, chaos: ex / chaos), line('Divine', 'Chaos', lambda ex, chaos: chaos)])
-
-
-def main(argv=None):
-    core.utf8(); words = sys.argv[1:] if argv is None else argv
-    if words:
-        d, word = load(), ' '.join(words).lower()
-        for n, (ex, vol, t) in d['stack'].items():
-            if word in n.lower(): print(f'{n}: {ex} Exalted, volume {vol} Divine a day ({t})')
-        for n, base, ex, count in d['uniques']:
-            if word in n.lower() or word in base.lower(): print(f'{n}, {base}: asked {ex} Exalted, {count} listed')
-    else:
-        d = fetch()
-        print(f"{d['league']}: {len(d['stack'])} stackable items and {len(d['uniques'])} uniques. 1 Divine is {d['divine']:.0f} Exalted.{' No answer for: ' + ', '.join(d['missing']) if d['missing'] else ''}")
-
-
-if __name__ == '__main__': main()
+    if d.get('league') != league() or 'series' not in d or solo() or time.time() - d['until'] > OLD_RATES: return None
+    icons = core.read_json(os.path.join(core.DATA, 'icons', 'index.json'), {})
+    return dict({k: d[k] for k in ('at', 'source', 'until', 'start', 'step')}, lines=[dict(one=one, other=other, icons=[icons.get(f'{one} Orb'), icons.get(f'{other} Orb')], rate=s[-1], line=s, day=day, week=week)
+                                                                                     for (one, other), s, day, week in zip(NAMES, d['series'], d['day'], d['week'])])

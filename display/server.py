@@ -360,23 +360,23 @@ def get_rates(old, list_old):
     global rates_due
     if prices.solo(): return
     d = core.read_json(prices.RATES, {})
-    if d.get('league') != prices.league() or time.time() - d.get('at', 0) >= old:
-        try: prices.fetch_rates(); rates_due = time.time() + HOUR
-        except Exception as e: return log(f'the rates: {type(e).__name__}: {e}')
+    if d.get('league') != prices.league() or time.time() - d.get('looked', 0) >= old:
+        try: rates_due = prices.rates_due(prices.fetch_rates())
+        except Exception as e: log(f'the rates: {type(e).__name__}: {e}')
     if time.time() - prices.load()['at'] > list_old:
         try: prices.fetch()
         except (Exception, SystemExit) as e: log(f'the price list: {type(e).__name__}: {e}')
 
 
 def look_at_rates():
-    """What the orbs are worth against each other, and the whole price list for the bag, the signals and the log of prices: once an hour and only in maps.
+    """What the orbs are worth against each other, and the whole price list for the bag, the signals and the log of prices: when a new hour is due, and only in maps.
     In a thread, so a slow answer holds nothing up."""
     global rates_due
     if time.time() < rates_due: return
     rates_due = time.time() + AGAIN
     if prices.solo() or now.where()[0] < core.ENDGAME: return
-    d = core.read_json(prices.RATES, {}); left = d.get('at', 0) + HOUR - time.time()
-    if d.get('league') == prices.league() and left > 0: rates_due = time.time() + left; return
+    due = prices.rates_due(core.read_json(prices.RATES, {}))
+    if due > time.time(): rates_due = due; return
     threading.Thread(target=lambda: get_rates(0, HOUR - 300), daemon=True).start()
 
 

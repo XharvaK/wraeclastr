@@ -1,6 +1,6 @@
 """How the page looks to somebody who plays: is everything in the Defences panel there, and does nothing run out of it? A browser without a window
 draws the views of two made-up characters at once and measures them. The size is that of a TV with 1920x1080 at a scale of 150%."""
-import json, os, re, shutil, subprocess, sys, threading, time
+import json, math, os, re, shutil, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -43,11 +43,11 @@ MEASURE = '''<script>setTimeout(async function look(n){
   /* the orbs against each other: where they stand, and whether anything is cut */
   /* what runs out of the box with the next passives, and which of them are there */
   function road(){const e=document.querySelector('#next'),end=e.getBoundingClientRect().bottom+1;return{out:[...e.querySelectorAll('*')].filter(x=>x.offsetHeight&&x.getBoundingClientRect().bottom>end).map(x=>x.textContent),picks:[...e.querySelectorAll('.pick')].map(x=>x.innerText)}}
-  function rates_(){const big=document.querySelector('#hourly'),x={card:seen_('#next .rates'),line:seen_('#rates img')||seen_('#rates b'),top:[...document.querySelectorAll('#rates b')].map(e=>e.textContent),big:big.offsetHeight>0,said:big.innerText,cut:[...big.querySelectorAll('section')].filter(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1).length};if(x.big)big.click();x.after=big.offsetHeight>0;const o=document.querySelector('[data-rates]');if(o){o.click();x.opened=big.offsetHeight>0;big.click();x.closed=!big.offsetHeight}
+  function rates_(){const big=document.querySelector('#hourly'),x={band:seen_('#dv'),line:seen_('#rates img')||seen_('#rates b'),top:[...document.querySelectorAll('#rates b')].map(e=>e.textContent),big:big.offsetHeight>0,said:big.innerText,cut:[...document.querySelectorAll('#hourly section,.sign,#dv,#dv .top')].filter(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1).map(e=>[e.id||e.className||e.tagName,e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight].join()),lines:[...document.querySelectorAll('#dv svg')].filter(e=>e.innerHTML.includes('L')).length,until:document.querySelector('#dv .until')?.textContent};if(x.big)big.click();x.after=big.offsetHeight>0;const o=document.querySelector('[data-rates]');if(o){o.click();x.opened=big.offsetHeight>0;big.click();x.closed=!big.offsetHeight}
     const two=()=>big.querySelectorAll('[data-pair]')[1];
-    if(o&&!x.closed)return x;if(o){o.click();if(two()){two().click();const c=big.querySelector('.chart'),box=big.getBoundingClientRect(),marks=[...big.querySelectorAll('.plot span,.plot em,.shut,.pair>*')].filter(e=>e.offsetHeight).map(e=>e.getBoundingClientRect());
-      x.week=big.innerText;x.alone=big.querySelectorAll('section').length;x.dots=big.querySelectorAll('.plot i').length;x.out=!c||marks.some(r=>r.left<box.left||r.right>box.right||r.top<box.top||r.bottom>box.bottom);
-      x.over=marks.some((a,i)=>marks.some((b,k)=>k>i&&a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1));if(c)c.click();x.back=big.querySelectorAll('section').length;two().click();big.querySelector('.shut').click();x.shut=!big.offsetHeight;o.click();x.fresh=!big.querySelector('.chart');big.click()}}
+    if(o&&!x.closed)return x;if(o){o.click();if(two()){two().click();const c=big.querySelector('.stage'),box=big.getBoundingClientRect(),marks=[...big.querySelectorAll('.stage text,.shut,.stage .eq_>*,.stage .st')].map(e=>e.getBoundingClientRect()).filter(r=>r.height);
+      x.week=c?.querySelector('svg').textContent;x.others=big.querySelectorAll('.rail section').length;x.candles=big.querySelectorAll('.stage rect').length;x.out=!c||marks.some(r=>r.left<box.left||r.right>box.right||r.top<box.top||r.bottom>box.bottom);
+      x.over=marks.some((a,i)=>marks.some((b,k)=>k>i&&a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1));if(c)c.click();x.back=big.querySelectorAll('section').length;two().click();big.querySelector('.shut').click();x.shut=!big.offsetHeight;o.click();x.fresh=!big.querySelector('.stage');big.click()}}
     return x}
   function seen_(q){const e=document.querySelector(q);return!!e&&e.offsetHeight>0}</script>'''
 
@@ -75,12 +75,13 @@ def views(warrior, witch):
     rich = [thing('Perfect Orb of Transmutation', 5000, '333.3 Divine', 1e5), thing('Omen of Chaotic Effectiveness'), thing('Greater Essence of the Infinite', 11, sure=False), thing('Ancient Rune of Discovery'), thing('Chaos Orb', 1, '13 Exalted', 13)]
     poor = [thing('Verisium', 254, '5.1 Exalted', 5.1), thing('Greater Orb of Augmentation', 2, '0.9 Exalted', .9), thing('Regal Shard', 2, '0.9 Exalted', .9), thing('Exalted Orb', 1, '1.0 Exalted', 1)]
     bag = lambda things, other=0: dict(calm, said=says, board=dict(kind='bag', quiet=True, id='b', total='3.4 Divine', old=True, things=things, other=other, strange=['data:image/webp;base64,UklGRg=='] * min(8, other)))
-    rate = lambda one, other, n: dict(one=one, other=other, icons=['ab12.webp', None], rate=n, days=[n * x for x in (.9, 1.1, .8, .82, .81, .97, 1.04, 1)], change=-12)
-    rates = lambda old: dict(at=now + 45 - old, dates=[f'2026-12-{d}' for d in range(20, 28)], lines=[rate('Divine', 'Exalted', 1354.6), rate('Chaos', 'Exalted', 14.92), rate('Divine', 'Chaos', 123.77)])  # 45: the browser needs a moment
+    rate = lambda one, other, n: dict(one=one, other=other, icons=['ab12.webp', None], rate=n, line=[*(n * (.9 + .1 * math.sin(i / 9)) for i in range(168)), n], day=-12.4, week=.3)
+    rates = lambda old: dict(at=now + 45 - old, source='DivView', until=1798300800, start=1798297200 - 168 * 3600, step=3600, lines=[rate('Divine', 'Exalted', 1354.6), rate('Chaos', 'Exalted', 14.92), rate('Divine', 'Chaos', 123.77)])  # 45: the browser needs a moment
+    daily = lambda old: dict(rates(old), source='poe.ninja', step=86400, start=1797638400, lines=[dict(l, line=l['line'][::24]) for l in rates(0)['lines']])
     mine = lambda *names: [dict(name=n, n=11, week=-28, worth=157, price='2.5 Divine', icon='ab12.webp') for n in names]
     signs = dict(sell=mine('Orb of Chance', 'Greater Essence of the Infinite', 'Ancient Rune of Discovery'), keep=[], buy=mine('Perfect Orb of Transmutation'), right=dict(buy=[346, 498], sell=[3, 9]))
     goals = [dict(key=f'goal:{n}', kind='goal', a=n, b='A few words', icon=None) for n in ('Six Atlas points', 'Ten Ritual maps', 'After Doryani')]
-    return dict(baggoals=(dict(bag(rich[:4]), jobs=goals), 1280, 720), signs=(dict(calm, rates=rates(0), signals=signs), 1280, 720), signswindow=(dict(calm, rates=rates(0), signals=signs), 946, 503), bag=(bag(rich + poor, 14), 1280, 720), bagwindow=(bag(rich + poor, 14), 946, 503), bagphone=(bag(rich + poor, 14), 390, 844), bagtwo=(bag(rich[1:3] + poor[:1]), 1280, 720), bagpoor=(bag(poor, 1), 1280, 720),
+    return dict(daily=(dict(calm, rates=daily(0)), 1280, 720), bandgoals=(dict(calm, routes=two, jobs=goals, rates=rates(600)), 1280, 720), bandsaid=(dict(calm, routes=two, jobs=goals, said=says, rates=rates(600)), 946, 503), baggoals=(dict(bag(rich[:4]), jobs=goals), 1280, 720), signs=(dict(calm, rates=rates(0), signals=signs), 1280, 720), signswindow=(dict(calm, rates=rates(0), signals=signs), 946, 503), bag=(bag(rich + poor, 14), 1280, 720), bagwindow=(bag(rich + poor, 14), 946, 503), bagphone=(bag(rich + poor, 14), 390, 844), bagtwo=(bag(rich[1:3] + poor[:1]), 1280, 720), bagpoor=(bag(poor, 1), 1280, 720),
                 pair=(both, 1280, 720), pairwindow=(both, 946, 503), pairphone=(both, 390, 844), nohourly=(dict(calm, rates=rates(0), hourly=False), 1280, 720),
                 market=(shop, 1280, 720), marketwindow=(shop, 946, 503), marketphone=(shop, 390, 844), step=(step, 1280, 720), stepwindow=(step, 946, 503), broken=(dict(calm, spirit=spirit(-30), jobs=broken + calm['jobs']), 1280, 720),
                 headsup=(dict(calm, routes=two, heads=[dict(key='head:x', a='Act 6 takes 10% off every element', b='Then this', hunt=None)]), 1280, 720), picks=(dict(calm, routes=two), 1280, 720), road=(dict(calm, routes=full, rates=rates(600)), 1280, 720), roadwindow=(dict(calm, routes=full, rates=rates(600)), 946, 503), nolog=(dict(act, session=None, log=False), 1280, 720), closed=(dict(act, session=None, log=True, game=False), 1280, 720), coach=(dict(calm, said=says), 1280, 720), calm=(calm, 1280, 720), big=(dict(calm, jobs=[dict(key='points', kind='fix', a='2 points to spend', b='', icon=None, where='look'), *calm['jobs']]), 1280, 720),
@@ -161,14 +162,25 @@ def test_two_picks_with_long_words_are_both_whole(seen):
     assert [all(w in p for w in ('evade', 'from')) for p in seen['road']['road']['picks']] == [True, True], seen['road']['road']
 
 
-def test_the_line_at_the_top_has_all_three_rates(seen): assert seen['road']['rates']['top'] == ['1,355', '14.9', '124'], seen['road']['rates']
+def test_the_line_at_the_top_has_all_three_rates(seen): assert seen['rates']['rates']['top'] == ['1,355', '14.9', '124'], seen['rates']['rates']
 
 
 def test_the_rates_have_one_place(seen):
-    """A card under the road when there is room, otherwise the line at the top. Without rates neither."""
-    assert seen['rates']['rates']['card'] and not seen['rates']['rates']['line'] and not seen['rates']['rates']['big'], seen['rates']['rates']
-    assert seen['ratestop']['rates']['line'] and not seen['ratestop']['rates']['card'], seen['ratestop']['rates']
-    assert not any(seen['calm']['rates'][k] for k in ('card', 'line', 'big'))
+    """The band over the page, and while a card of the coach needs the room a line at the top. Without prices neither."""
+    x = seen['ratestop']['rates']; assert x['band'] and not x['line'] and not x['big'] and not x['cut'] and x['lines'] == 3, x
+    x = seen['rates']['rates']; assert x['line'] and not x['band'] and not x['big'], x
+    assert not any(seen['calm']['rates'][k] for k in ('band', 'line', 'big'))
+
+
+@pytest.mark.parametrize('view', ['bandgoals', 'bandsaid', 'road', 'roadwindow', 'ratestop'])
+def test_the_road_and_the_list_fit_under_the_band(seen, view):
+    x = seen[view]; assert x['rates']['band'] and not x['rates']['cut'] and not x['on_top'] and x['below'] <= 0 and not x['out'] and not x['road']['out'] and x['road']['picks'], x
+    if view == 'bandgoals': assert x['puts'] == 3 and len(x['road']['picks']) == 2, x
+
+
+def test_prices_say_where_they_are_from(seen):
+    assert 'Prices until' in seen['hourly']['rates']['until'] and 'DivView' not in seen['daily']['rates']['said'] and 'poe.ninja' in seen['daily']['rates']['said']
+    assert seen['daily']['rates']['candles'] == 0 and seen['daily']['rates']['others'] == 2, 'eight days are no candles'
 
 
 @pytest.mark.parametrize('view', ['hourly', 'hourlywindow'])
@@ -180,7 +192,7 @@ def test_new_rates_fill_the_screen_and_a_click_ends_it(seen, view):
 @pytest.mark.parametrize('view', ['signs', 'signswindow'])
 def test_what_to_sell_and_to_buy_stands_under_the_rates(seen, view):
     x = seen[view]['rates']; assert x['big'] and not x['cut'] and not x['after'] and x['opened'] and x['closed'], x
-    assert all(n in x['said'] for n in ('Orb of Chance', '-28%', 'Nothing now', '2.5 Divine', 'right 69%')) and x['said'].count('right') == 2, 'nine times are too few for a percentage'
+    assert all(n in x['said'] for n in ('Orb of Chance', '28%', 'Nothing now', '2.5 Divine', 'right 69%')) and x['said'].count('right') == 2, 'nine times are too few for a percentage'
 
 
 @pytest.mark.parametrize('view', ['rates', 'ratestop', 'hourly', 'hourlyshop'])
@@ -188,14 +200,14 @@ def test_a_click_on_the_rates_shows_them_big(seen, view): x = seen[view]['rates'
 
 
 @pytest.mark.parametrize('view', ['ratestop', 'hourly', 'hourlywindow', 'signs', 'signswindow'])
-def test_a_click_on_a_pair_shows_its_week_alone(seen, view):
-    """Every day with its number, nothing over the edge or over something else. A click goes back to all pairs, the cross closes it, and next time all pairs come first."""
-    x = seen[view]['rates']; assert x['alone'] == 1 and x['dots'] == 8 and not x['out'] and not x['over'], x
-    assert 'Sun\n20 Dec' in x['week'] and 'Now' in x['week'] and '14.9' in x['week'] and x['back'] >= 3 and x['shut'] and x['fresh'], x
+def test_a_click_on_a_pair_puts_it_on_the_stage(seen, view):
+    """Four hours are a candle, nothing runs over the edge or over something else. A click goes back to all pairs, the cross closes it, and next time all pairs come first."""
+    x = seen[view]['rates']; assert x['others'] == 2 and x['candles'] == 42 + 1 and not x['out'] and not x['over'], x
+    assert 'Sat' in x['week'] and '14.9' in x['week'] and x['back'] == 3 and x['shut'] and x['fresh'], x
 
 
 @pytest.mark.parametrize('view', ['hourlyshop', 'hourlyphone'])
-def test_new_rates_never_cover_finds_or_a_phone(seen, view): assert not seen[view]['rates']['big'] if view == 'hourlyshop' else seen[view]['rates']['card']
+def test_new_rates_never_cover_finds_or_a_phone(seen, view): assert not seen[view]['rates']['big'] if view == 'hourlyshop' else seen[view]['rates']['band'] and not seen[view]['rates']['big']
 
 
 def test_a_list_is_cut_again_when_the_bag_takes_its_room(seen):
