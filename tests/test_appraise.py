@@ -134,3 +134,11 @@ def test_a_pause_of_the_market_says_what_is_left(asked, monkeypatch, tmp_path, c
     monkeypatch.setattr(appraise, 'listed', stop); p = tmp_path / 'x.txt'; p.write_text(OMENS + GLOVES + VERTEX, encoding='utf-8'); appraise.main([str(p)])
     assert 'Gale Hold: A pause. 2 of 3 are still open.' in capsys.readouterr().out
     with pytest.raises(SystemExit): p.write_text('hello'); appraise.main([str(p)])
+
+
+def test_a_key_to_a_trial_is_priced_by_its_level(asked):
+    key = lambda n: appraise.read(f'Item Class: Trial Coins\nRarity: Normal\nDjinn Barya\n--------\nArea Level: {n}\nNumber of Trials: 4\n--------\nItem Level: {n}\n')[0]
+    x = key(60); asked['answers'] = [(53, [(780, 0), (800, 0), (800, 0)])]; card = appraise.judge(x); q = asked['all'][0]['query']
+    assert x['name'] == card[0] == 'Djinn Barya (Level 60)' and card[1].startswith('VERDICT: ASK') and x['found'] == dict(ex=800, sure=True)
+    assert q['type'] == 'Djinn Barya' and q['filters']['type_filters']['filters']['ilvl'] == dict(min=60, max=60)
+    asked['answers'] = [(10000, [(1, 0)] * 10)]; assert 'NOT WORTH A LISTING' in appraise.judge(key(80))[1]

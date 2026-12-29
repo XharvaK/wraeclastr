@@ -23,6 +23,7 @@ DULL = re.compile(r'per enemy killed|Light Radius|Stun Threshold|Attribute Requi
 HEAD = ('Armour', 'Evasion Rating', 'Energy Shield', 'Runic Ward', 'Block chance', 'Spirit', 'Physical Damage', 'Fire Damage', 'Cold Damage', 'Lightning Damage', 'Chaos Damage', 'Elemental Damage', 'Critical Hit Chance', 'Attacks per Second', 'Quality')
 CRIT = re.compile(r'^\+?[\d.]+% (?:increased|to) Critical Hit Chance$')  # the line of the weapon itself
 RANGE = re.compile(r'(-?[\d.]+)\((-?[\d.]+)-(-?[\d.]+)\)')
+KEYS = ('Djinn Barya', 'Inscribed Ultimatum')  # what opens a trial. On Dec 29, 2026 a Barya of level 60 asked 40 Chaos and one of level 80 asked 1 Exalted
 
 
 # ---------- reading ----------
@@ -38,6 +39,8 @@ def one(text):
     names = [l for l in top if not l.startswith(('Item Class:', 'Rarity:'))]; rarity = said('Rarity') or ''
     out = dict(kind=said('Item Class'), rarity=rarity, name=names[0] if names else '?', base=names[-1] if names else '', stack=int(re.sub(r'\D', '', (said('Stack Size') or '1').split('/')[0]) or 1), corrupted=any(b == ['Corrupted'] for b in blocks),
                hidden=any(b == ['Unidentified'] for b in blocks), sockets=len(re.findall(r'\bS\b', said('Sockets') or '')), text=text, lines=[])
+    out['area'] = int(re.sub(r'\D', '', said('Area Level') or '') or 0) if out['base'] in KEYS else 0
+    if out['area']: out['name'] += f" (Level {out['area']})"  # the level makes the price, and the shop book tells two of them apart by it
     props, head = [], None
     for b in blocks[1:]:
         for l in b:
@@ -136,6 +139,7 @@ def judge(x):
     if x['name'] in b['stack'] and x['rarity'] not in ('Rare', 'Magic', 'Unique'):
         ex, vol, _ = b['stack'][x['name']]; n = x['stack']
         return [title, f"VERDICT: SELL ON THE EXCHANGE, {money(ex * n)}{f' for {n}' if n > 1 else ''}", f'FACTS: {ex:g} Exalted each, {vol:.0f} Divine traded a day' + (', so it may take a while' if vol < 20 else '')]
+    if x['area']: return [x['name'], *trial(x)]
     if x['hidden']: return [title, 'VERDICT: IDENTIFY IT first, nothing on it can be read.']
     if x['rarity'] == 'Unique': return [title, *unique(x, b)]
     base = gear.base_of(x['it']); category = gear.base_category(base) if base else None
@@ -155,6 +159,14 @@ def judge(x):
     out = [title, f'VERDICT: {verdict(ex, bool(less) or total < ENOUGH)}', f"FACTS: {total if total < 10000 else 'more than 10000'} for sale {'with all of that' if not less else f'with all but {less} of that, {full} with all of it'}. The cheapest: {', '.join(money(e) for e, _ in cheap[:6])}", looks]
     if days >= 2 and ex >= 15: out.append(f'CATCH: the one at {money(ex)} has waited for {days:.0f} days, so less than that sells faster')
     return out
+
+
+def trial(x):
+    """A key to a trial: only those of the very same level say what it brings."""
+    total, cheap = listed(dict(query=dict(status=dict(option='securable'), type=x['base'], filters=dict(type_filters=dict(filters=dict(ilvl=dict(min=x['area'], max=x['area'])))), stats=[dict(type='and', filters=[])]), sort=dict(price='asc')))
+    if not cheap: return ['VERDICT: NO PRICE, nobody sells one of that level. Start high and go down']
+    ex = cheap[min(2, len(cheap) - 1)][0]; x['found'] = dict(ex=ex, sure=total >= ENOUGH)
+    return [f'VERDICT: {verdict(ex, total < ENOUGH)}', f"FACTS: {total if total < 10000 else 'more than 10000'} of that level for sale. The cheapest: {', '.join(money(e) for e, _ in cheap[:6])}"]
 
 
 def unique(x, b):
