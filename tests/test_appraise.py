@@ -142,3 +142,12 @@ def test_a_key_to_a_trial_is_priced_by_its_level(asked):
     assert x['name'] == card[0] == 'Djinn Barya (Level 60)' and card[1].startswith('VERDICT: ASK') and x['found'] == dict(ex=800, sure=True)
     assert q['type'] == 'Djinn Barya' and q['filters']['type_filters']['filters']['ilvl'] == dict(min=60, max=60)
     asked['answers'] = [(10000, [(1, 0)] * 10)]; assert 'NOT WORTH A LISTING' in appraise.judge(key(80))[1]
+
+
+def test_what_is_dear_is_held_against_those_every_bit_as_good(asked):
+    """A sword went for 5 Divine because weaker ones asked that. Those as good as it asked 15 and more."""
+    item = lambda: appraise.read(GLOVES)[0]; weak = (40, [(900, 0)] * 6); x = item()
+    asked['answers'] = [weak, (30, [(4500, 0), (5400, 0), (6000, 0)])]; card = appraise.judge(x)
+    assert x['found'] == dict(ex=6000, sure=True) and card[1].startswith(f'VERDICT: ASK {appraise.money(6000)}') and 'as good in everything' in card[2] and any('a tenth weaker' in l for l in card)
+    x = item(); asked['answers'] = [weak, (0, [])]; assert 'OR MORE' in appraise.judge(x)[1] and not x['found']['sure']
+    x = item(); asked['answers'] = [weak, (9, [(950, 0)] * 4)]; appraise.judge(x); assert x['found'] == dict(ex=900, sure=True)

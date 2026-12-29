@@ -7,7 +7,7 @@
   coach.py shop ask "Spirit Spire" "40 chaos"  another price
   coach.py shop sold "Spirit Spire"            sold, for what was asked. With a price: for that much
   coach.py shop out "Spirit Spire"             taken out of the shop
-  coach.py shop check                          ask the market now about everything with a text (two to four questions each, 14 in five minutes)
+  coach.py shop check                          ask the market now about everything with a text (two to six questions each, 14 in five minutes)
 
 While the page is open and the game runs, it asks the market about one thing every half hour, and about each at most every eight hours. In town the page
 then says when similar ones ask clearly less or more. All of it is what sellers ask, not what buyers paid. It lists nothing and buys nothing.

@@ -4,8 +4,8 @@
   coach.py sell items.txt      the text is in a file. Without a file it is read from the input
 
 What stacks and what every unique costs comes from the price list. For gear it asks the market: who sells one that has all of the good lines of
-this one, at least as strong? When there are many, nobody pays more than the cheapest of them ask. When there are hardly any, it asks again with one
-good line less, and that price is the least to start from. Two to four questions for an item, and the market allows 14 in five minutes, hunts included.
+this one, at most a tenth weaker? When there are many, nobody pays more than the cheapest of them ask. When there are hardly any, it asks again with one
+good line less, and that price is the least to start from. From a quarter of a Divine on it asks once more, for those that are every bit as good. Two to six questions for an item, and the market allows 14 in five minutes, hunts included.
 All of it is what sellers ask, not what buyers paid. It lists nothing and buys nothing.
 """
 import os, re, sys, time
@@ -16,6 +16,7 @@ import core, gear, hunt, market, prices, tables, worth  # noqa: E402
 ENOUGH = 4        # that many listings make a price
 STEPS = 3         # searches for one item at most
 SHARE = .9        # of a total or a number in the head the others need as much as that
+TWINS = .25       # of a Divine: from there on it also asks what those that are every bit as good cost
 GOOD = 4          # a line of that tier or better counts as one buyers look at
 # the least of a total that somebody pays for
 LEAST = {'life': 50, 'mana': 80, 'elemental': 25, 'chaos': 13, 'movement': 20, 'strength': 20, 'dexterity': 20, 'intelligence': 20, 'spirit': 15}
@@ -70,25 +71,25 @@ def low_of(line):
 
 # ---------- what buyers look at ----------
 
-def points(x, category):
+def points(x, category, share=SHARE):
     """(what the head has to have {filter: least}, [(words, id, least)] for the lines) of a rare or magic item."""
     v, it = market.value(x['it']), x['it']; head, lines = {}, []
     weapon = v['dps'] > 0
     if weapon:
-        head['dps'] = round(v['dps'] * SHARE)
-        if v['physical dps'] >= .7 * v['dps']: head['pdps'] = round(v['physical dps'] * SHARE)
+        head['dps'] = round(v['dps'] * share)
+        if v['physical dps'] >= .7 * v['dps']: head['pdps'] = round(v['physical dps'] * share)
         crit = next((float(p['values'][0][0].rstrip('%')) for p in it['properties'] if p['name'] == 'Critical Hit Chance'), 0)  # no damage number has it in it, and it makes the price of a weapon many times over
-        if crit and any(CRIT.search(l['text']) and (not l['tier'] or l['tier'] <= GOOD) for l in x['lines'] if l['where'] == 'explicit'): head['crit'] = round(crit * SHARE, 1)
+        if crit and any(CRIT.search(l['text']) and (not l['tier'] or l['tier'] <= GOOD) for l in x['lines'] if l['where'] == 'explicit'): head['crit'] = round(crit * share, 1)
     own = [l for l in x['lines'] if worth.OWN.match(tables.pattern(l['text']))]
     for word in ('armour', 'evasion', 'energy shield', 'runic ward') if any(not l['tier'] or l['tier'] <= GOOD for l in own) else ():  # with nothing on it that raises them they are only those of the base
         n = market.has(it, word, category) if market.printed_on(word, category) else 0
-        if n: head[market.PRINTED[word][0]] = round(n * SHARE)
+        if n: head[market.PRINTED[word][0]] = round(n * share)
     if x['sockets'] > ((gear.base_of(it) or {}).get('socketLimit') or 9): head['rune_sockets'] = x['sockets']  # one more than usual
     for word, least in LEAST.items():
         place = market.where(word, category); n = market.has(it, word, category) if place else 0
         if n < least: continue
-        if place[0] == 'printed': head[place[1]] = round(n * SHARE)
-        else: lines.append((f'{n:g} {market.NAMES.get(word, word.capitalize() + (" Resistance" if word in ("elemental", "chaos") else ""))}', place[1] if place[0] == 'total' else place[1][0][0], round(n * SHARE)))
+        if place[0] == 'printed': head[place[1]] = round(n * share)
+        else: lines.append((f'{n:g} {market.NAMES.get(word, word.capitalize() + (" Resistance" if word in ("elemental", "chaos") else ""))}', place[1] if place[0] == 'total' else place[1][0][0], round(n * share)))
     for l in x['lines']:
         text = tables.pattern(l['text'])
         if l['where'] != 'explicit' or DULL.search(text) or market.gives(text) or market.bare(text) == market.bare(market.LINES['spirit']): continue
@@ -145,7 +146,8 @@ def judge(x):
     base = gear.base_of(x['it']); category = gear.base_category(base) if base else None
     if not category or x['rarity'] not in ('Rare', 'Magic'): return [title, f"VERDICT: NO PRICE. {x['kind']} of that kind cannot be looked up."]
     head, lines = points(x, category); good = [w for w, _, _ in lines]
-    looks = 'Counted as good: ' + ('; '.join(good) or 'none of its lines') + (f". In the head at least {', '.join(f'{n} {k}' for k, n in head.items())}" if head else '')
+    counted = lambda h: 'Counted as good: ' + ('; '.join(good) or 'none of its lines') + (f". In the head at least {', '.join(f'{n} {k}' for k, n in h.items())}" if h else '')
+    looks = counted(head)
     if len(lines) + bool(head) < 2 and not any(k in head for k in ('dps', 'rune_sockets')): return [title, 'VERDICT: NOT WORTH A LISTING, it has less than two things that buyers look for. A vendor or a Salvage Bench', f'FACTS: {looks}. The market was not asked.']
     full = None
     for step in range(STEPS):
@@ -157,6 +159,15 @@ def judge(x):
     if not cheap: return [title, 'VERDICT: NO PRICE, nobody sells anything like it. Start high and go down', f'FACTS: {looks}']
     ex, days = cheap[min(2, len(cheap) - 1)]; less = len(lines) - need if total >= ENOUGH or step else 0; x['found'] = dict(ex=ex, sure=not less and total >= ENOUGH)  # for the shop book
     out = [title, f'VERDICT: {verdict(ex, bool(less) or total < ENOUGH)}', f"FACTS: {total if total < 10000 else 'more than 10000'} for sale {'with all of that' if not less else f'with all but {less} of that, {full} with all of it'}. The cheapest: {', '.join(money(e) for e, _ in cheap[:6])}", looks]
+    divine = b['divine'] or 0
+    if not less and divine and ex >= TWINS * divine:  # on Dec 29, 2026 a sword sold for 5 Divine that way: a tenth weaker ones asked 3, the ones as good asked 15 and more
+        strong, same = points(x, category, 1); many, twins = listed(question(category, strong, same, len(same), x['corrupted']))
+        if not twins: x['found']['sure'] = False; out[1] = f'VERDICT: {verdict(ex, True)}'; out.append('CATCH: those are up to a tenth weaker. Nobody sells one as good as this, so start clearly higher')
+        else:
+            top, days = twins[min(2, len(twins) - 1)]
+            if top > ex * 1.2:
+                x['found'] = dict(ex=top, sure=many >= ENOUGH); out[1] = f'VERDICT: {verdict(top, many < ENOUGH)}'
+                out[2] = f"FACTS: {many} for sale are at least as good in everything. The cheapest: {', '.join(money(e) for e, _ in twins[:6])}"; out[3] = counted(strong); out.append(f'CATCH: up to a tenth weaker ones start at {money(ex)}, so go down slowly when nobody comes, and never below that'); ex = top
     if days >= 2 and ex >= 15: out.append(f'CATCH: the one at {money(ex)} has waited for {days:.0f} days, so less than that sells faster')
     return out
 

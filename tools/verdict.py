@@ -5,7 +5,7 @@
   coach.py verdict --copy on     from now on every item copied in the game shows its verdict on the page by itself. --copy off ends that
 
 With --copy on the page waits for the player to copy an item, with the game's own keys. It looks at the clipboard only when it changed while the game was
-in front, keeps nothing that is not an item, and presses nothing. Whether it is worth wearing takes some seconds, the price two to four questions to the
+in front, keeps nothing that is not an item, and presses nothing. Whether it is worth wearing takes some seconds, the price two to six questions to the
 market, 14 in five minutes together with the hunts. Windows only so far. Prices are what sellers ask, not what buyers paid.
 """
 import argparse, os, re, sys, time
