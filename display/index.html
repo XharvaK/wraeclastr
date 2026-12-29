@@ -338,14 +338,15 @@ function fresh(){
 }
 /* one Divine is so many Exalted. The percent and the lines are those of DivView, or of poe.ninja where DivView has none: then they go day by day */
 const rate=n=>n>=100?num(Math.round(n)):n.toFixed(1),orb=(f,n)=>f?`<img class="orbs_" src="bag/${esc(f)}" alt="${esc(n)}">`:esc(n),SHORT={Divine:'Div',Exalted:'Exa',Chaos:'Cha'};
-const moved=c=>c==null?'':Math.abs(c)<.5?'<span class="ch">0%</span>':`<span class="ch ${c>0?'up':'down'}">${c>0?'&#9650;':'&#9660;'} ${num(Math.round(Math.abs(c)))}%</span>`;
-const both=l=>`<div class="st">${[['24H',l.day],['7D',l.week]].filter(x=>x[1]!=null).map(([n,c])=>`<span><small>${n}</small>${moved(c)}</span>`).join('')}</div>`;
+const moved=(c,fine)=>{if(c==null)return'';const n=Math.abs(c),s=fine&&n<10?n.toFixed(1):num(Math.round(n));return+s?`<span class="ch ${c>0?'up':'down'}">${c>0?'&#9650;':'&#9660;'} ${s}%</span>`:'<span class="ch">0%</span>'};
+/* the band says what moves right now, one hour with a decimal because it is a small step. The big view has the day and the week */
+const lastHour=l=>S.rates.step===3600&&l.line.length>1?100*(l.line.at(-1)/l.line.at(-2)-1):null,stats=list=>`<div class="st">${list.filter(x=>x[1]!=null).map(([n,c,fine])=>`<span><small>${n}</small>${moved(c,fine)}</span>`).join('')}</div>`,both=l=>stats([['24H',l.day],['7D',l.week]]);
 const byDivView=()=>S.rates.source==='DivView',late=()=>Date.now()/1000-S.rates.until>3*3600;
 const logo=()=>byDivView()?'<div class="logo" role="img" aria-label="DivView">Div<svg viewBox="0 0 31 32"><path d="M3 9 13 30 21 13 24 17 29 2"/></svg>iew</div>':'<div class="logo">Exchange</div>',until=()=>`<p class="until${late()?' late':''}">${byDivView()?'Prices until':'poe.ninja,'} ${time(S.rates.until)}</p>`;
 const plot=(i,kind)=>`<div class="plot" data-i="${i}" data-k="${kind}"></div>`;
 /* the band over the page: calm moments only. A find, a card or a point to spend needs the room, then one line at the top is enough */
 const band=()=>!!S?.rates&&!wantsTour()&&(mode==='calm'||mode!=='shop'&&innerWidth<=innerHeight);
-function strip(){if(!band())return;put('dv',`<header>${logo()}${until()}</header>`+S.rates.lines.map((l,i)=>`<article><div class="top"><div class="eq_">${orb(l.icons[0],SHORT[l.one])}=<b class="leaf${l.rate>=1e3?' long':''}">${rate(l.rate)}</b>${orb(l.icons[1],SHORT[l.other])}</div>${both(l)}</div>${plot(i,'band')}</article>`).join(''));plots()}
+function strip(){if(!band())return;put('dv',`<header>${logo()}${until()}</header>`+S.rates.lines.map((l,i)=>`<article><div class="top"><div class="eq_">${orb(l.icons[0],SHORT[l.one])}=<b class="leaf${l.rate>=1e3?' long':''}">${rate(l.rate)}</b>${orb(l.icons[1],SHORT[l.other])}</div>${stats([['1H',lastHour(l),true],['24H',l.day]])}</div>${plot(i,'band')}</article>`).join(''));plots()}
 /* the pictures are drawn for the room they get, in units of 1/24 rem, so words and lines are as big as everything else on the page */
 function plots(){const k=24/parseFloat(getComputedStyle(document.documentElement).fontSize),r=S.rates;
   for(const e of document.querySelectorAll('.plot')){const w=Math.round(e.clientWidth*k),h=Math.round(e.clientHeight*k),key=[r.until,r.source,S.zone,w,h].join();if(!w||!h||e._key===key)continue;e._key=key;

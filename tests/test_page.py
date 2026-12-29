@@ -43,7 +43,7 @@ MEASURE = '''<script>setTimeout(async function look(n){
   /* the orbs against each other: where they stand, and whether anything is cut */
   /* what runs out of the box with the next passives, and which of them are there */
   function road(){const e=document.querySelector('#next'),end=e.getBoundingClientRect().bottom+1;return{out:[...e.querySelectorAll('*')].filter(x=>x.offsetHeight&&x.getBoundingClientRect().bottom>end).map(x=>x.textContent),picks:[...e.querySelectorAll('.pick')].map(x=>x.innerText)}}
-  function rates_(){const big=document.querySelector('#hourly'),x={band:seen_('#dv'),line:seen_('#rates img')||seen_('#rates b'),top:[...document.querySelectorAll('#rates b')].map(e=>e.textContent),big:big.offsetHeight>0,said:big.innerText,cut:[...document.querySelectorAll('#hourly section,.sign,#dv,#dv .top')].filter(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1).map(e=>[e.id||e.className||e.tagName,e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight].join()),lines:[...document.querySelectorAll('#dv svg')].filter(e=>e.innerHTML.includes('L')).length,until:document.querySelector('#dv .until')?.textContent};if(x.big)big.click();x.after=big.offsetHeight>0;const o=document.querySelector('[data-rates]');if(o){o.click();x.opened=big.offsetHeight>0;big.click();x.closed=!big.offsetHeight}
+  function rates_(){const big=document.querySelector('#hourly'),x={band:seen_('#dv'),line:seen_('#rates img')||seen_('#rates b'),top:[...document.querySelectorAll('#rates b')].map(e=>e.textContent),big:big.offsetHeight>0,said:big.innerText,cut:[...document.querySelectorAll('#hourly section,.sign,#dv,#dv .top')].filter(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1).map(e=>[e.id||e.className||e.tagName,e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight].join()),lines:[...document.querySelectorAll('#dv svg')].filter(e=>e.innerHTML.includes('L')).length,until:document.querySelector('#dv .until')?.textContent,moves:[...document.querySelectorAll('#dv .st')].map(e=>e.innerText.replace(/\\s+/g,' '))};if(x.big)big.click();x.after=big.offsetHeight>0;const o=document.querySelector('[data-rates]');if(o){o.click();x.opened=big.offsetHeight>0;big.click();x.closed=!big.offsetHeight}
     const two=()=>big.querySelectorAll('[data-pair]')[1];
     if(o&&!x.closed)return x;if(o){o.click();if(two()){two().click();const c=big.querySelector('.stage'),box=big.getBoundingClientRect(),marks=[...big.querySelectorAll('.stage text,.shut,.stage .eq_>*,.stage .st')].map(e=>e.getBoundingClientRect()).filter(r=>r.height);
       x.week=c?.querySelector('svg').textContent;x.others=big.querySelectorAll('.rail section').length;x.candles=big.querySelectorAll('.stage rect').length;x.out=!c||marks.some(r=>r.left<box.left||r.right>box.right||r.top<box.top||r.bottom>box.bottom);
@@ -176,6 +176,11 @@ def test_the_rates_have_one_place(seen):
 def test_the_road_and_the_list_fit_under_the_band(seen, view):
     x = seen[view]; assert x['rates']['band'] and not x['rates']['cut'] and not x['on_top'] and x['below'] <= 0 and not x['out'] and not x['road']['out'] and x['road']['picks'], x
     if view == 'bandgoals': assert x['puts'] == 3 and len(x['road']['picks']) == 2, x
+
+
+def test_the_band_says_the_last_hour_and_the_day(seen):
+    assert seen['ratestop']['rates']['moves'] == ['1H ▲ 15% 24H ▼ 12%'] * 3, seen['ratestop']['rates']['moves']
+    assert seen['daily']['rates']['moves'] == ['24H ▼ 12%'] * 3, 'poe.ninja knows no hours'
 
 
 def test_prices_say_where_they_are_from(seen):
