@@ -158,9 +158,9 @@ class Paint:
         x0, y0, x1, y1 = box; lo, hi = min(line), max(line); s = 3; big = Image.new('L', ((x1 - x0) * s, (y1 - y0) * s)); at = [(i * (big.width - 1) / (len(line) - 1), (big.height - 4 * s) * (1 - (v - lo) / ((hi - lo) or 1)) + 2 * s) for i, v in enumerate(line)]
         ImageDraw.Draw(big).line(at, fill=255, width=self.u(2.2) * s, joint='curve'); ink = Image.new('RGBA', (x1 - x0, y1 - y0), colour); ink.putalpha(big.resize(ink.size, Image.LANCZOS)); im.alpha_composite(ink, (x0, y0))
 
-    def look(self, s, shop=None, clock=''):
-        """Everything at one glance, for as long as the key is held: the rates, what is next, the shop, how much the character takes, the level."""
-        W, H, p = self.u(1240), self.u(486), self.u(26); im, m = self.plate(W, H, solid=244); d = ImageDraw.Draw(im); X, Y = m + p, m
+    def look(self, s, shop=None):
+        """What matters at one glance, for as long as the key is held: the rates, what is next, the shop. Life, resistances and level the game shows itself."""
+        jobs = [j for j in s.get('jobs') or [] if j.get('kind') != 'done'][:4]; W, H, p = self.u(1240), self.u(172 + 84 + 43 * max(len(jobs) - 1, 1) + 28), self.u(26); im, m = self.plate(W, H, solid=244); d = ImageDraw.Draw(im); X, Y = m + p, m
         rule = lambda x0, y0, x1, y1: d.line((x0, y0, x1, y1), fill='#3a352b', width=1)
         third = (W - 2 * p) // 3; rates = (s.get('rates') or {}).get('lines') or []
         for i, r in enumerate(rates[:3]):
@@ -172,21 +172,13 @@ class Paint:
             for name, v in (('1H', hour), ('24H', r.get('day'))):
                 if v is not None: q = self.write(im, q, Y + self.u(144), name, 20, ASH) + self.u(7); q = self.write(im, q, Y + self.u(144), f'{v:+.1f}%'.replace('-', '\u2212'), 22, RISE if v >= 0 else FALL, BOLD) + self.u(22)
         top = Y + self.u(172); rule(X, top, m + W - p, top); mid = X + round((W - 2 * p) * .6); self.write(im, X, top + self.u(42), 'Next', 30, LEAF, BIG); room = mid - X - self.u(40); y = top + self.u(84)
-        for j in (s.get('jobs') or [])[:4]:
-            if j.get('kind') == 'done': continue
+        for j in jobs:
             d.polygon([(X + self.u(7), y - self.u(14)), (X + self.u(13), y - self.u(8)), (X + self.u(7), y - self.u(2)), (X + self.u(1), y - self.u(8))], fill=GOLD_LO); x = X + self.u(28)
             e = self.write(im, x, y, self.cut(j['a'], 25, room - self.u(28), BOLD), 25, BONE, BOLD); more = self.cut((j.get('b') or '').partition('. ')[0], 22, room - (e - X) - self.u(12)); more and self.write(im, e + self.u(12), y, more, 22, ASH); y += self.u(43)
-        rule(mid, top + self.u(20), mid, m + H - self.u(82)); x = mid + self.u(28); right = m + W - p
+        rule(mid, top + self.u(20), mid, m + H - self.u(20)); x = mid + self.u(28); right = m + W - p
         if shop:
             self.write(im, x, top + self.u(42), 'Shop', 30, LEAF, BIG); div = files().get('Divine Orb'); self.write(im, right - self.u(38), top + self.u(42), f"{shop['up']:.1f}", 34, BONE, BIG, 'rs'); self.place(im, icon(div, self.u(32)), right - self.u(33), top + self.u(16))
-            self.write(im, x, top + self.u(76), self.cut(shop['last'], 22, right - x), 22, ASH)
-        pool = s.get('pool') or {}; y = top + self.u(112); size = self.u(54); step = (right - x) // 4
-        for i, r in enumerate((s.get('resistances') or [])[:4]):
-            cx = x + i * step; self.place(im, medal(r['element'], size), cx, y); self.write(im, cx + size + self.u(5), y + self.u(37), str(r['shown']), 27, WARN if r.get('under', 0) > 10 else BONE, BIG)
-        kinds = {'physical': 'Physical', 'fire': 'Fire', 'cold': 'Cold', 'lightning': 'Lightning', 'chaos': 'Chaos'}; worst = min((k for k in kinds if pool.get(k)), key=lambda k: pool[k], default=None)
-        if worst: e = self.write(im, x, y + self.u(108), f'{pool[worst]:,.0f}', 36, WARN, BIG); self.write(im, e + self.u(12), y + self.u(107), f'{kinds[worst]} hit you survive', 22, ASH)
-        who = s.get('character') or {}; y = m + H - self.u(40); e = self.write(im, X, y + self.u(10), str(who.get('level') or ''), 32, LEAF, BIG); x0, x1 = e + self.u(16), right - self.wide(clock, 32, BIG) - self.u(20); y -= self.u(1)
-        d.rectangle((x0, y - self.u(3), x1, y + self.u(3)), fill='#2c2a27'); d.rectangle((x0, y - self.u(3), x0 + round((x1 - x0) * (who.get('xp') or 0) / 100), y + self.u(3)), fill=GOLD); self.write(im, right, y + self.u(11), clock, 32, BONE, BIG, 'rs')
+            self.write(im, x, top + self.u(84), self.cut(shop['last'], 22, right - x), 22, ASH)
         return im, m
 
 

@@ -219,7 +219,7 @@ and what the filter does not know. Every step from 2 up has a beam and a sound. 
 `coach.py overlay` puts the page's best parts over the game, on Windows, when the game runs in a window without a border. It has to be started by hand and `coach.py overlay --stop` ends it. One key does two things, `Insert` or the one after `--key`:
 
 - **A tap** looks at the screen once and puts a price next to each choice of a list and each square of the bag that has one. The best is gold. What has no price gets none. Another tap takes them away, and after nine seconds they go by themselves.
-- **Holding it** shows the rates, what is next, the shop and the character, until it is let go.
+- **Holding it** shows the rates, what is next and the shop, until it is let go.
 - By itself it shows an item that was copied, a map the coach looked at, a new level, a line from the coach, and what was sold in the shop book.
 
 `--pad` lets both sticks of a gamepad, pressed together, do the same. The game gets that press too. `--demo` shows everything once for 20 seconds. No click and no key ever goes to these pictures, so the game plays on under them.

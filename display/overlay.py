@@ -8,7 +8,7 @@
   coach.py overlay --stop         ends it
 
 One key does two things. A tap looks at the screen once and puts a price next to everything that has one: the choices of a list, and what is in the bag.
-Another tap takes the prices away. Holding it shows the rates, what is next, the shop and the character, and letting go hides it all.
+Another tap takes the prices away. Holding it shows the rates, what is next and the shop, and letting go hides it all.
 By itself it shows only: an item you copied, a map the coach looked at, a new level, a line from the coach, and what was sold.
 
 It is a program of its own next to the game: it reads nothing of the game's memory, changes none of its files, presses no key and clicks nothing. It looks at
@@ -227,7 +227,7 @@ class Overlay:
 
     def hold(self):
         if not self.state: return self.news('One moment', stays=2)
-        pic, m = self.paint.look(self.state, self.selling(), core.clock(time.time())); l, t, r, b = self.rect; self.put('look', [(pic, m, (l + r - pic.width + 2 * m) / 2, t + (b - t) * .2, None, 0)])
+        pic, m = self.paint.look(self.state, self.selling()); l, t, r, b = self.rect; self.put('look', [(pic, m, (l + r - pic.width + 2 * m) / 2, t + (b - t) * .2, None, 0)])
 
     def pressed(self, xinput):
         if u32.GetAsyncKeyState(self.key) & 0x8000: return True
