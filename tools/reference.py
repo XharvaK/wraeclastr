@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """The reference database, 1.0 and later: passives with the names of each class, ways through the tree, gems, supports, bases.
 
-  coach.py db search "Wind Blast" [--kind skill|support|node|base|unique|area] [--class Witch]
+  coach.py db search "Wind Blast" [--kind skill|support|node|base|unique|area|genesis] [--class Witch]
   coach.py db supports "Raise Zombie" [--max-tier 3]     every support that fits, by Path of Building's own rules
   coach.py db gem "Brutality II"
   coach.py db path "Lord of Horrors"                     the way there from the tree of the last import
   coach.py db notables --max 5 [--grep minion]           notables near the tree of the last import
   coach.py db rewards                                    the lasting quest rewards of the campaign, act by act
+  coach.py db genesis currency [--grep catalyst]         the Genesis Tree of Breach: a womb's notables and how many points away they are
 
 The class is the one of the character in the build profile unless --class says another one. Passive names differ between classes, so never
 give a name without the right class. Path of Building approximates which supports fit minions and a few special skills.
@@ -120,10 +121,11 @@ def me():
 
 
 def main(argv=None):
+    import genesis
     core.utf8()
     ap = argparse.ArgumentParser(prog='coach.py db', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('what', choices=('search', 'supports', 'gem', 'path', 'notables', 'rewards')); ap.add_argument('query', nargs='?', default='')
-    ap.add_argument('--kind', default='any'); ap.add_argument('--class', dest='cls'); ap.add_argument('--max-tier', type=int, default=5); ap.add_argument('--max', type=int, default=5); ap.add_argument('--grep')
+    ap.add_argument('what', choices=('search', 'supports', 'gem', 'path', 'notables', 'rewards', 'genesis')); ap.add_argument('query', nargs='?', default='')
+    ap.add_argument('--kind', default='any'); ap.add_argument('--class', dest='cls'); ap.add_argument('--max-tier', type=int, default=5); ap.add_argument('--max', type=int); ap.add_argument('--grep')
     a = ap.parse_args(argv)
     alloc, mine = me(); cls = a.cls or mine
     if cls and cls not in classes(): raise SystemExit(f"There is no class {cls}. The classes: {', '.join(sorted(classes()))}")
@@ -139,6 +141,8 @@ def main(argv=None):
             for n, t, lv in rows('SELECT name, type, level FROM bases WHERE name LIKE ? ORDER BY type, level', q): print(f'[base] {n} ({t}, from level {lv})')
         if kind in ('any', 'area'):
             for n, act, lv, m in rows('SELECT name, act, level, map FROM areas WHERE name LIKE ? ORDER BY level', q): print(f"[area] {n}: {'map' if m else f'Act {act}'}, level {lv}")
+        if kind in ('any', 'genesis'):
+            for i in genesis.search(a.query): print(f"[Genesis Tree, {genesis.nodes()[i]['womb']} womb] {genesis.tell(i)}")
         if kind in ('any', 'node'):
             if cls: print(f'Passives by their {cls} names:')
             low = a.query.lower()
@@ -155,15 +159,17 @@ def main(argv=None):
         print(f'{len(found)} supports of tier {a.max_tier} or lower fit {a.query}:')
         for tier, n, tags, what in found: print(f"  tier {tier}  {n} [{tags}] {what or ''}")
     elif a.what == 'path':
-        hits = find(a.query, cls)
-        if not hits: raise SystemExit(f'No passive is called "{a.query}" for a {cls}.')
+        hits, born = find(a.query, cls), [i for i, n in genesis.nodes().items() if n['name'].lower() == a.query.strip().lower()]
+        for i in sorted(born, key=lambda i: len(genesis.roads(genesis.nodes()[i]['womb'])[i])): print(f"[Genesis Tree, {genesis.nodes()[i]['womb']} womb] {genesis.tell(i)}\n  {genesis.way(i)}")
+        if not hits and not born: raise SystemExit(f'No passive is called "{a.query}" for a {cls}.')
         for i in hits:
             way = path(alloc, i, cls)
             print(tell(i) + ('\n  already allocated' if way == [] else '\n  no way there for this character' if way is None else f"\n  {len(way)} points: " + ', then '.join(display(x, cls)[0] for x in way)))
     elif a.what == 'notables':
-        found = near(alloc, cls, a.max)
+        found = near(alloc, cls, a.max or 5)
         for i, (n, way) in sorted(found.items(), key=lambda x: (len(x[1][1]), x[1][0])):
             if not a.grep or re.search(a.grep, tell(i), re.I): print(f'{len(way)}  {tell(i)}')
+    elif a.what == 'genesis': genesis.show(a.query or 'currency', a.grep, a.max or 99)
     else:
         import acts
         for act, _, area, do, gives, ids in acts.REWARDS: print(f"Act {act}, {area}: {do}. {gives}" + (' (there)' if set(ids) & alloc else ''))

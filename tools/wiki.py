@@ -14,7 +14,7 @@ unverified_pre_1_0 (last edited before 1.0: say so when you use it), early_acces
 import argparse, gzip, json, os, re, sqlite3, sys, time, urllib.error, urllib.parse, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import core, reference  # noqa: E402
+import core, genesis, reference  # noqa: E402
 
 API = 'https://www.poe2wiki.net/api.php'
 FILE = os.path.join(core.WIKI, 'wiki.sqlite')
@@ -39,7 +39,7 @@ def connect(new=False):
 
 
 def get(params, tries=6):
-    url, wait = API + '?' + urllib.parse.urlencode(dict(params, action='query', format='json', formatversion='2')), 10
+    url, wait = API + '?' + urllib.parse.urlencode({'action': 'query', **params, 'format': 'json', 'formatversion': '2'}), 10
     for left in range(tries - 1, -1, -1):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': AGENT, 'Accept-Encoding': 'gzip'}), timeout=90) as r: raw = r.read(); packed = r.headers.get('Content-Encoding') == 'gzip'
@@ -78,6 +78,7 @@ def download(say=core.say):
                 if not go_on: break
         index(db, say)
     finally: db.close()
+    genesis.update(say)
 
 
 def complete():
@@ -112,6 +113,7 @@ def update(say=core.say):
     finally:
         if changed: index(db, say)
         db.close()
+    genesis.update(say)
 
 
 # ---------- reading it ----------

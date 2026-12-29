@@ -216,7 +216,7 @@ and what the filter does not know. Every step from 2 up has a beam and a sound. 
 
 ## 8. Lookups
 
-- `coach.py db` is the reference database, made by `coach.py update` from Path of Building: passives with the names of every class, gems, supports, bases, uniques, areas.
+- `coach.py db` is the reference database, made by `coach.py update` from Path of Building: passives with the names of every class, gems, supports, bases, uniques, areas. The Genesis Tree of Breach is in there too, `coach.py db genesis currency` and `coach.py db path "Complete Refinement"`: it comes from the wiki together with the wiki copy.
 - `coach.py wiki` searches the offline copy of the PoE 2 wiki. `--update` fetches what changed. Look at the mark on every result: `unverified_pre_1_0` may be out of date.
 - `coach.py prices` gets the whole price list of poe.ninja. With the page open in maps that happens once an hour, and the bag uses that list.
 - **Both answers at once:** `coach.py verdict items.txt` says whether an item is better than what is worn, in the numbers of the character, and what it sells for. `coach.py verdict --copy on` does that by itself: with the page open, copy an item in the game

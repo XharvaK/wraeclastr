@@ -194,6 +194,7 @@ coach.py db gem "Brutality II"
 coach.py db path "Lord of Horrors"
 coach.py db notables --max 5 --grep minion
 coach.py db rewards
+coach.py db genesis currency
 coach.py wiki "resistance penalty"
 ```
 
