@@ -241,7 +241,7 @@ button.find:hover,button.find:focus-visible{border-color:var(--gold-hi)}
 #track span{position:absolute;z-index:2;top:50%;left:var(--x);transform:translate(.75rem,-50%);font-size:1.1rem;line-height:1;white-space:nowrap;color:var(--bone);text-shadow:0 0 .25rem #000,0 0 .25rem #000;transition:left 1.6s ease-out}
 #track.far span{left:auto;right:calc(100% - var(--x) + .6rem);transform:translate(0,-50%);color:#fff6dc}#track.lit span{color:#1a1209;text-shadow:none}
 
-#news{position:fixed;left:50%;bottom:16.5rem;transform:translateX(-50%);min-width:30rem;max-width:56rem;padding:1.4rem 2.6rem 1.4rem;text-align:center;visibility:hidden;opacity:0;transition:opacity .4s,visibility .4s}
+#news{position:fixed;z-index:7;left:50%;bottom:16.5rem;transform:translateX(-50%);min-width:30rem;max-width:56rem;padding:1.4rem 2.6rem 1.4rem;text-align:center;visibility:hidden;opacity:0;transition:opacity .4s,visibility .4s}
 #news.on{visibility:visible;opacity:1}
 #news h2{color:var(--gold);font-size:1.8rem}#news p{font-size:1.5rem}
 /* the first look: what is what, written on the page itself. The "?" at the top brings it back */

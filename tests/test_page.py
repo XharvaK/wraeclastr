@@ -16,7 +16,7 @@ MEASURE = '''<script>setTimeout(async function look(n){
     line:document.querySelector('#say').textContent,cards:0,cutoff:[...document.querySelectorAll('.find')].filter(e=>e.scrollHeight>e.clientHeight+1||e.getBoundingClientRect().bottom>document.querySelector('#board').getBoundingClientRect().bottom+1).map(e=>e.textContent),
     watch:[...document.querySelectorAll('.find .watch')].map(e=>e.textContent),finds:document.querySelectorAll('.find').length,on_top:pairs('.find')||pairs('#page>*'),nested:document.querySelectorAll('button button,[role=button] button').length,fix:[...document.querySelectorAll('#todo .fix .slot')].map(e=>e.textContent),
     head:document.querySelector('#orbs h2').textContent,arrows:document.querySelectorAll('[data-act]').length,spirit:[...document.querySelectorAll('#orbs .bad')].filter(e=>e.offsetHeight).length===1,close:!!document.querySelector('.bar [data-post="/close"]'),puts:document.querySelectorAll('#todo .put').length,inert:document.querySelector('#page').inert,
-    small:[...document.querySelectorAll('.act,#help,.bar button,#zoom:not([hidden])')].filter(e=>e.offsetHeight&&(e.offsetHeight<44||e.offsetWidth<44)).map(e=>e.textContent||e.id),bag:bag(),less:less(),road:road(),rates:rates_(),...look_at_tour(),...click(),card:await card()},'*')},1500,40);
+    small:[...document.querySelectorAll('.act,#help,.bar button,#zoom:not([hidden])')].filter(e=>e.offsetHeight&&(e.offsetHeight<44||e.offsetWidth<44)).map(e=>e.textContent||e.id),bag:bag(),news:news_(),less:less(),road:road(),rates:rates_(),...look_at_tour(),...click(),card:await card()},'*')},1500,40);
   function pairs(q){const r=[...document.querySelectorAll(q)].map(e=>e.getBoundingClientRect()).filter(b=>b.height);return r.some((a,i)=>r.some((b,j)=>j>i&&a.left<b.right-2&&b.left<a.right-2&&a.top<b.bottom-2&&b.top<a.bottom-2))}
   /* a heads-up is put away and offers the way back, a click on the second suggestion shows it, and the button makes the tree bigger and small again */
   function click(){const x={},page=document.querySelector('#page'),no=document.querySelector('#say [data-post^="/away/"]'),pick=document.querySelectorAll('.pick[data-step]')[1],z=()=>document.querySelector('#zoom');
@@ -33,6 +33,9 @@ MEASURE = '''<script>setTimeout(async function look(n){
       over:r.some((a,i)=>r.some((b,j)=>j>i&&a.left<b.right-2&&b.left<a.right-2&&a.top<b.bottom-2&&b.top<a.bottom-2))};
     if(before){document.querySelector('#tour [data-tour]').click();x.after=seen_('#tour section');document.querySelector('#help').click();x.again=document.querySelectorAll('.tile').length;document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));x.gone=!seen_('#tour section')}
     return x}
+  /* the note about what is new lies on top of everything under it, with a ground of its own */
+  function news_(){const e=document.querySelector('#news'),was=e.innerHTML,t=document.querySelector('#tour'),had=t.className;t.className='';e.style.transition='none';e.innerHTML='<h2>New on somebody</h2><p>Flicker Strike level 19 to 20</p><p>Killing Palm level 19 to 20</p>';e.classList.add('on');
+    const b=e.getBoundingClientRect(),top=[.1,.3,.5,.7,.9].every(x=>[.2,.5,.8].every(y=>e.contains(document.elementFromPoint(b.left+b.width*x,b.top+b.height*y)))),own=getComputedStyle(e).zIndex!=='auto';e.classList.remove('on');e.innerHTML=was;e.style.transition='';t.className=had;return top&&own}
   /* the bag: nothing runs out of its tile, and the tiles stay on the panel */
   function bag(){const all=[...document.querySelectorAll('#haul :not(.time)')],h=document.querySelector('#haul'),p=h.getBoundingClientRect();
     return{whole:seen_('#haul')&&(innerWidth<innerHeight||p.width>.95*innerWidth&&p.height>.75*innerHeight),prizes:document.querySelectorAll('.prize').length,coins:document.querySelectorAll('.coin').length,foot:document.querySelector('.sum')?.innerText,text:[...document.querySelectorAll('.prize strong')].map(e=>e.textContent),
@@ -225,6 +228,10 @@ def test_a_list_is_cut_again_when_the_bag_takes_its_room(seen):
 
 
 def test_the_first_look_comes_only_once(seen): assert seen['calm']['cards'] == 0
+
+
+@pytest.mark.parametrize('view', ['calm', 'phone', 'ratestop', 'bandsaid', 'bandgoals', 'roadwindow'])
+def test_the_note_about_what_is_new_lies_on_top(seen, view): assert seen[view]['news'], 'on Dec 29, 2026 it was written behind the passive tree, and both could not be read'
 
 
 @pytest.mark.parametrize('view', ['item', 'itemwindow', 'itemphone', 'itemorb'])
