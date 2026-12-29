@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""PROTOTYPE. The page's best parts inside the game: see-through pictures on top of it that take no click and no key press. Windows only.
+
+  coach.py overlay                start it. It shows itself only while the game is in front
+  coach.py overlay --key Insert   another key, for this start
+  coach.py overlay --pad          a gamepad too: both sticks pressed together do what the key does
+  coach.py overlay --demo         everything once, over whatever is on the screen, 20 seconds
+  coach.py overlay --stop         ends it
+
+One key does two things. A tap looks at the screen once and puts a price next to everything that has one: the choices of a list, and what is in the bag.
+Another tap takes the prices away. Holding it shows the rates, what is next, the shop and the character, and letting go hides it all.
+By itself it shows only: an item you copied, a map the coach looked at, a new level, a line from the coach, and what was sold.
+
+It is a program of its own next to the game: it reads nothing of the game's memory, changes none of its files, presses no key and clicks nothing. It looks at
+the screen once for each press by hand, as GGG's rules for tools ask, and that picture stays on this PC. The game has to run in a window without a border.
+"""
+import argparse, ctypes, difflib, json, os, re, subprocess, sys, threading, time, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'tools')]
+import bag, core, now, paint, pc, prices, shop  # noqa: E402
+
+LOOK = core.Mine('auto', 'overlay.png')  # the last picture of the screen
+STOP = core.Mine('auto', 'overlay.stop')
+HOLD = .3        # seconds after which a press is a hold
+STAYS = 9        # seconds the prices stay: the list under them may be gone by then
+STICKS = 0x00C0  # both sticks pressed, as Windows numbers the buttons of a gamepad
+
+
+# ---------- what has a price on the screen ----------
+
+class Reader:
+    """Windows' own text recognition, started once, because starting takes longer than reading."""
+
+    def __init__(self): self.p, self.lock = None, threading.Lock()
+
+    def start(self):
+        if self.p and self.p.poll() is None: return True
+        self.p = subprocess.Popen(['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', os.path.join(HERE, 'read_text.ps1')], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=core.HIDDEN)
+        return json.loads(self.p.stdout.readline() or b'"none"') == 'ready'
+
+    def read(self, path):
+        with self.lock:
+            if not self.start(): return []
+            self.p.stdin.write((os.path.abspath(path) + '\n').encode()); self.p.stdin.flush(); return json.loads(self.p.stdout.readline() or b'[]')
+
+    def close(self):
+        if self.p and self.p.poll() is None: self.p.stdin.close()
+
+
+COUNT = re.compile(r'^\s*([0-9]{1,3}|[lIi|])\s*[xX×]\s+')  # "3x ", and "lx " or "IX " where the reader took a 1 for a letter
+plain = lambda t: re.sub(r'[^a-z0-9 ]', '', t.lower().replace('’', "'")).strip()
+
+
+def named(text, names):
+    """(name in the price list, how many) of a line on the screen, None when it is not the name of a thing with a price. names: {plain name: name}"""
+    m = COUNT.match(text); n = int(m[1]) if m and m[1].isdigit() else 1; what = plain(text[m.end():] if m else text)
+    if len(what) < 5: return None
+    if what in names: return names[what], n
+    if '(' in text or re.search(r'\d', what): return None  # "(Level 18)" and "(Level 19)" are one letter apart and not the same thing
+    near = difflib.get_close_matches(what, names, 1, .9); return (names[near[0]], n) if near and near[0][:3] == what[:3] else None
+
+
+def rewards(lines, book):
+    """[(what it is worth in Exalted, name, how many, its line)] of the lines that name something with a price."""
+    names = {plain(k): k for k in book['stack']}; out = []
+    for l in lines:
+        if got := named(l[0], names): out.append((book['stack'][got[0]][0] * got[1], *got, l))
+    return out
+
+
+def large(gray, where):
+    """The squares under things that are larger than one: their picture covers the thin line to the next square. A piece of a sword looks like many a small thing."""
+    left, top, size = where; off, out = max(2, round(size / 18)), set()
+    for r in range(bag.HIGH):
+        for c in range(bag.WIDE):
+            for down in (0, 1):
+                if r + down >= bag.HIGH or c + 1 - down >= bag.WIDE: continue
+                seen = 0
+                for k in range(1, 16):
+                    x, y = (round(left + c * size + size * k / 16), round(top + (r + 1) * size)) if down else (round(left + (c + 1) * size), round(top + r * size + size * k / 16))
+                    at = lambda d: gray.getpixel((x, y + d) if down else (x + d, y)); seen += max(at(-1), at(0), at(1)) > max(at(-off), at(off)) + 4
+                if seen <= 11: out |= {(r, c), (r + down, c + 1 - down)}
+    return out
+
+
+def in_bag(im, book):
+    """([(worth, left, top, right, bottom of its square)], what all of it is worth, where the bag is) for a picture of the whole screen."""
+    where = bag.place(im)
+    if not where: return [], 0, None
+    left, top, size = where; big = large(im.convert('L'), where); full = [(r, c, cell) for r, c, cell in bag.cells(im) if (r, c) not in big and bag.filled(cell)]; out = []
+    with ThreadPoolExecutor(4) as pool: found = list(pool.map(lambda x: bag.look(x[2]), full))
+    for (r, c, _), f in zip(full, found):
+        if f and f[2] and f[0] in book['stack']: out.append((book['stack'][f[0]][0] * f[1], left + c * size, top + r * size, left + (c + 1) * size, top + (r + 1) * size))
+    return out, sum(x[0] for x in out), where
+
+
+def tags(P, im, lines, book):
+    """[(picture, its shadow, left, top)] of everything a tap shows."""
+    chaos = (book['stack'].get('Chaos Orb') or [15])[0]; out = []; listed = rewards(lines, book); best = max((x[0] for x in listed), default=0)
+    for worth, _, _, (_, x0, y0, x1, y1) in listed:
+        pic, m = P.tag(*paint.split(worth, book), best=len(listed) > 1 and worth == best); w, h = pic.width - 2 * m, pic.height - 2 * m; gap = P.u(14)
+        x = x0 - gap - w if x0 - gap - w > 0 else x1 + gap; out.append((pic, m, x, (y0 + y1 - h) / 2))
+    found, total, where = in_bag(im, book)
+    for worth, x0, y0, x1, y1 in found:
+        if worth < 1: continue  # nobody picks up a tag for that
+        pic, m = P.tag(*paint.split(worth, book), best=worth >= chaos, small=True); out.append((pic, m, x1 - (pic.width - 2 * m), y1 - (pic.height - 2 * m)))
+    if total >= 1: pic, m = P.tag(*paint.split(total, book), best=True); out.append((pic, m, where[0], where[1] - (pic.height - 2 * m) - P.u(10)))
+    return out
+
+
+# ---------- windows that are only a picture ----------
+
+if core.WINDOWS:
+    from ctypes import wintypes
+    u32, g32 = ctypes.WinDLL('user32', use_last_error=True), ctypes.WinDLL('gdi32', use_last_error=True); P_ = ctypes.POINTER; H = wintypes.HANDLE
+
+    class BLEND(ctypes.Structure): _fields_ = [('op', ctypes.c_byte), ('flags', ctypes.c_byte), ('alpha', ctypes.c_ubyte), ('format', ctypes.c_byte)]
+    class HEAD(ctypes.Structure): _fields_ = [('size', wintypes.DWORD), ('w', wintypes.LONG), ('h', wintypes.LONG), ('planes', wintypes.WORD), ('bits', wintypes.WORD), ('rest', wintypes.DWORD * 6)]
+    class PAD(ctypes.Structure): _fields_ = [('packet', wintypes.DWORD), ('buttons', wintypes.WORD), ('rest', ctypes.c_byte * 10)]
+    for f, back, args in ((u32.CreateWindowExW, H, [wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD] + [ctypes.c_int] * 4 + [H] * 4), (u32.ShowWindow, wintypes.BOOL, [H, ctypes.c_int]), (u32.DestroyWindow, wintypes.BOOL, [H]),
+                          (u32.UpdateLayeredWindow, wintypes.BOOL, [H, H, P_(wintypes.POINT), P_(wintypes.SIZE), H, P_(wintypes.POINT), wintypes.DWORD, P_(BLEND), wintypes.DWORD]), (u32.GetDC, H, [H]), (u32.ReleaseDC, ctypes.c_int, [H, H]),
+                          (u32.SetWindowPos, wintypes.BOOL, [H, H] + [ctypes.c_int] * 4 + [wintypes.UINT]), (u32.GetAsyncKeyState, ctypes.c_short, [ctypes.c_int]), (g32.CreateCompatibleDC, H, [H]), (g32.DeleteDC, wintypes.BOOL, [H]), (g32.DeleteObject, wintypes.BOOL, [H]),
+                          (g32.SelectObject, H, [H, H]), (g32.CreateDIBSection, H, [H, P_(HEAD), wintypes.UINT, P_(ctypes.c_void_p), H, wintypes.DWORD]), (u32.SetThreadDpiAwarenessContext, ctypes.c_void_p, [ctypes.c_void_p])): f.restype, f.argtypes = back, args
+
+
+class Sheet:
+    """One picture over the game. Windows is told that no click, no key and no focus is ever for it."""
+
+    def __init__(self, pic, m, x, y, stays=None, slide=0):
+        from PIL import Image, ImageChops
+        self.at, self.slide, self.alpha, self.goal, self.until, self.shown = (round(x) - m, round(y) - m), slide, 0, 1, time.time() + stays if stays else None, False
+        r, g, b, a = pic.split(); r, g, b = (ImageChops.multiply(c, a) for c in (r, g, b)); self.size = wintypes.SIZE(*pic.size); data = Image.merge('RGBA', (b, g, r, a)).tobytes()
+        self.h = u32.CreateWindowExW(0x080800A8, 'Static', 'Wraeclastr overlay', 0x80000000, 0, 0, 1, 1, None, None, None, None)  # layered, see-through for the mouse, on top, never active, in no list of windows
+        screen, bits = u32.GetDC(None), ctypes.c_void_p(); self.dc = g32.CreateCompatibleDC(screen); head = HEAD(40, pic.width, -pic.height, 1, 32)
+        self.bmp = g32.CreateDIBSection(screen, ctypes.byref(head), 0, ctypes.byref(bits), None, 0); ctypes.memmove(bits, data, len(data)); self.old = g32.SelectObject(self.dc, self.bmp); u32.ReleaseDC(None, screen); self.draw()
+
+    def draw(self):
+        ease = 1 - (1 - self.alpha) ** 3; at = wintypes.POINT(self.at[0] - round(self.slide * (1 - ease)), self.at[1])
+        u32.UpdateLayeredWindow(self.h, None, ctypes.byref(at), ctypes.byref(self.size), self.dc, ctypes.byref(wintypes.POINT()), 0, ctypes.byref(BLEND(0, 0, round(255 * ease), 1)), 2)
+
+    def show(self, on):
+        if on != self.shown: self.shown = on; u32.ShowWindow(self.h, 8 if on else 0)  # 8: shown, not activated
+        if on: u32.SetWindowPos(self.h, H(-1), 0, 0, 0, 0, 0x0013)
+
+    def step(self, dt):
+        """A little further in or out. False when it is gone."""
+        if self.until and time.time() > self.until: self.goal = 0
+        if self.alpha != self.goal: self.alpha = min(1, self.alpha + dt / .16) if self.goal else max(0, self.alpha - dt / .12); self.draw()
+        return bool(self.goal or self.alpha)
+
+    def close(self): u32.DestroyWindow(self.h); g32.SelectObject(self.dc, self.old); g32.DeleteObject(self.bmp); g32.DeleteDC(self.dc)
+
+
+# ---------- the program ----------
+
+class Overlay:
+    def __init__(self, key='Insert', pad=False, demo=False):
+        self.key, self.pad, self.demo = pc.KEYS[key.lower()], pad, demo; self.reader, self.jobs, self.layers, self.state, self.busy = Reader(), [], {}, None, False
+        self.lock, self.seen, self.rect, self.paint, self.end = threading.Lock(), {}, (0, 0, 2560, 1440), paint.Paint(), False; self.level = self.gone = None
+
+    def put(self, name, sheets):
+        """From any thread: what stands there now under that name. The window itself is made by the thread that keeps them."""
+        with self.lock: self.jobs.append((name, sheets))
+
+    def news(self, head, text='', pic=None, stays=7): self.put('news', [(*self.paint.whisper(head, text, pic), self.rect[0] + self.paint.u(36), self.rect[1] + self.paint.u(400), stays, self.paint.u(60))])
+
+    # what the page knows
+
+    def fetch(self):
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{core.settings()['display']['port']}/state.json", timeout=3) as r: self.state = json.loads(r.read())
+        except (OSError, ValueError): self.state = json.loads(json.dumps(now.refresh(), default=str))  # the page is closed: worked out here
+
+    def selling(self):
+        book, rows = prices.load(), shop.book(); gone = sorted((x for x in rows if (x.get('gone') or {}).get('price')), key=lambda x: -x['gone']['at'])
+        if not rows or not book['divine']: return None
+        return dict(up=sum(shop.worth(x['asks']) for x in shop.open_(rows)) / book['divine'], last=f"Last sold: {gone[0]['name']}, {shop.said(gone[0]['gone']['price'])}" if gone else 'Nothing sold yet')
+
+    def follow(self):
+        """In a thread: what is new since the last look, and the state for the next time the key is held."""
+        while not self.end:
+            try:
+                self.fetch(); self.whats_new()
+                if prices.load()['at'] < time.time() - 3 * 3600 and not prices.solo(): prices.fetch()
+            except (Exception, SystemExit) as e: say(f'follow: {type(e).__name__}: {e}')
+            for _ in range(16):
+                if self.end: return
+                self.copied(); time.sleep(.25)
+
+    def fresh(self, name, mark):
+        """Is this the first time for that mark? What was there at the start is old."""
+        old = self.seen.get(name, mark if not self.demo else None); self.seen[name] = mark; return mark is not None and mark != old
+
+    def copied(self):
+        c = core.read_json(now.COPIED, {})
+        if not self.fresh('copied', c.get('at')): return
+        pic, m = self.paint.verdict(c); point = wintypes.POINT(); u32.GetCursorPos(ctypes.byref(point)); l, t, r, b = self.rect; edge = self.paint.u(60)
+        self.put('item', [(pic, m, l + edge if point.x > (l + r) / 2 else r - edge - pic.width + 2 * m, t + self.paint.u(330), 14, 0)])  # on the other side than the pointer, where the game shows the item
+
+    def whats_new(self):
+        s, u = self.state or {}, self.paint.u; said, card, who = s.get('said') or {}, core.read_json(now.MAPCARD, None) or {}, s.get('character') or {}
+        level = who.get('level')
+        if self.level and level and level > self.level: self.news(f'Level {level}', next((j.get('b', '') for j in s.get('jobs') or [] if j.get('a') == f'Level {level}'), 'A passive point is waiting').partition('. ')[0], paint.medal('Ascend', 96))
+        self.level = level or self.level
+        if self.fresh('said', said.get('at')) and said: self.news(said['text'], stays=10)
+        if self.fresh('map', card.get('id')) and card: self.news(card['title'].partition(': ')[2].capitalize() or card['title'], next(iter(card['lines'][1:] or card['lines']), ''), stays=12)
+        sold = max((x for x in shop.book() if (x.get('gone') or {}).get('price')), key=lambda x: x['gone']['at'], default=None)
+        if sold and self.fresh('sold', sold['gone']['at']): self.news(f"{sold['name']} sold", shop.said(sold['gone']['price']), paint.icon(paint.files().get(f"{sold['gone']['price'][1].capitalize()} Orb"), u(48)))
+
+    # what the key does
+
+    def tap(self, window):
+        """One look at the screen, then the prices."""
+        if self.busy: return
+        self.busy = True
+        try:
+            start = time.time(); im = pc.picture_of(window); path = os.fspath(LOOK); im.save(path, compress_level=1); book = prices.load()
+            if not book['stack']: return self.news('No prices yet', 'They come in a minute')
+            with ThreadPoolExecutor(1) as pool: words = pool.submit(self.reader.read, path); lines = words.result(); found = tags(self.paint, im, lines, book)
+            l, t = self.rect[:2]; self.put('tags', [(pic, m, l + x, t + y, STAYS, 0) for pic, m, x, y in found])
+            if not found: self.news('Nothing with a price here', stays=3)
+            say(f'{len(found)} prices in {time.time() - start:.1f} s')
+        except Exception as e: say(f'tap: {type(e).__name__}: {e}'); self.news('That did not work', 'Tell your coach', stays=4)
+        finally: self.busy = False
+
+    def hold(self):
+        if not self.state: return self.news('One moment', stays=2)
+        pic, m = self.paint.look(self.state, self.selling(), core.clock(time.time())); l, t, r, b = self.rect; self.put('look', [(pic, m, (l + r - pic.width + 2 * m) / 2, t + (b - t) * .2, None, 0)])
+
+    def pressed(self, xinput):
+        if u32.GetAsyncKeyState(self.key) & 0x8000: return True
+        if not (self.pad and xinput): return False
+        s = PAD(); return xinput.XInputGetState(0, ctypes.byref(s)) == 0 and s.buttons & STICKS == STICKS
+
+    def run(self):
+        u32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4)); xinput = None
+        if self.pad:
+            try: xinput = ctypes.WinDLL('xinput1_4')
+            except OSError: say('no gamepad support in this Windows')
+        threading.Thread(target=self.reader.start, daemon=True).start(); threading.Thread(target=self.follow, daemon=True).start()
+        down, held, last, msg, began, looked, front = None, False, time.time(), wintypes.MSG(), time.time(), 0, None; script = self.script() if self.demo else None
+        while not (os.path.exists(STOP) or self.demo and time.time() - began > 20):
+            t = time.time(); dt, last = t - last, t
+            while u32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 1): u32.DispatchMessageW(ctypes.byref(msg))
+            if t - looked > .2:
+                looked = t; front = pc.game_in_front()
+                if front:
+                    box = wintypes.RECT(); u32.GetWindowRect(front, ctypes.byref(box)); rect = (box.left, box.top, box.right, box.bottom)
+                    if rect != self.rect: self.rect, self.paint = rect, paint.Paint(rect[3] - rect[1])
+                for x in (x for l in self.layers.values() for x in l): x.show(bool(front) or self.demo)
+            if script: next(script, None)
+            elif front:
+                on = self.pressed(xinput)
+                if on and down is None: down, held = t, False
+                elif on and not held and t - down > HOLD: held = True; self.hold()
+                elif not on and down is not None:
+                    if held: self.put('look', [])
+                    elif self.layers.get('tags'): self.put('tags', [])
+                    else: threading.Thread(target=self.tap, args=(front,), daemon=True).start()
+                    down = None
+            elif down is not None: down = None; self.put('look', [])
+            with self.lock: jobs, self.jobs = self.jobs, []
+            for name, sheets in jobs:
+                for x in self.layers.pop(name, []): x.goal = 0; self.layers.setdefault('going', []).append(x)
+                self.layers[name] = [Sheet(*s) for s in sheets]
+                for x in self.layers[name]: x.show(bool(front) or self.demo)
+            for name, l in list(self.layers.items()):
+                for x in [x for x in l if not x.step(dt)]: l.remove(x); x.close()
+                if not l: del self.layers[name]
+            moving = any(x.alpha != x.goal for l in self.layers.values() for x in l); time.sleep(.008 if moving else .02 if front or self.demo else .2)
+        self.end = True; self.reader.close()
+        for l in self.layers.values():
+            for x in l: x.close()
+
+    def script(self):
+        """The demo: each thing once, without a key and without a look at the screen."""
+        book, start, done = prices.load(), time.time(), set(); mons = [m for m in pc.monitors() if m[4]] or pc.monitors(); self.rect = mons[0][:4]; self.paint = paint.Paint(self.rect[3] - self.rect[1]); l, t = self.rect[:2]
+        def once(name, at): fresh = name not in done and time.time() - start > at; fresh and done.add(name); return fresh
+        while True:
+            if once('news', .5): self.news('Level 93', 'A passive point is waiting', paint.medal('Ascend', 96))
+            if once('tags', 4): self.put('tags', [(*self.paint.tag(*paint.split(v, book), best=not i), l + self.paint.u(1500), t + self.paint.u(500 + 70 * i), 5, 0) for i, v in enumerate((680, 95, 24, 8, 1.4))])
+            if self.state and once('look', 10): self.hold()
+            if once('off', 17): self.put('look', [])
+            yield
+
+
+def say(text):
+    """Into a file next to the page's own log."""
+    try:
+        with open(os.path.join(core.AUTO, 'overlay.log'), 'a', encoding='utf-8') as f: f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + text + '\n')
+    except OSError: pass
+
+
+def main(argv=None):
+    core.utf8(); ap = argparse.ArgumentParser(prog='coach.py overlay', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--key', default='Insert'); ap.add_argument('--pad', action='store_true'); ap.add_argument('--demo', action='store_true'); ap.add_argument('--stop', action='store_true'); a = ap.parse_args(argv)
+    if not core.WINDOWS: raise SystemExit('The overlay only works in Windows so far.')
+    if a.key.lower() not in pc.KEYS: raise SystemExit(f'"{a.key}" is no key for this. These are: {", ".join(pc.KEYS)}')
+    if a.stop: core.write_json(STOP, {}); return print('It closes in a moment.')
+    if not core.ready(): raise SystemExit(core.not_ready())
+    if os.path.exists(STOP): os.remove(STOP)
+    Overlay(a.key, a.pad, a.demo).run()
+
+
+if __name__ == '__main__': main()

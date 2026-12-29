@@ -214,6 +214,16 @@ and what the filter does not know. Every step from 2 up has a beam and a sound. 
 - Gear, waystones and uniques are not priced: their modifiers only show with the pointer on them. The last line shows the squares with something like that. Uncut gems of all levels share one picture, so they count as the cheapest one, with a plus: 12+ Exalted.
 - The bag is looked for by its lines: first where the layout for a gamepad has it, then where it was the last time, then anywhere in the right half of the screen. So the layout for mouse and keyboard and other sizes work too, tested with pictures that were put together, not yet in the game. What the pointer shows covers the bag, so keep it off the items. Windows only.
 
+## 7c. Inside the game (a prototype)
+
+`coach.py overlay` puts the page's best parts over the game, on Windows, when the game runs in a window without a border. It has to be started by hand and `coach.py overlay --stop` ends it. One key does two things, `Insert` or the one after `--key`:
+
+- **A tap** looks at the screen once and puts a price next to each choice of a list and each square of the bag that has one. The best is gold. What has no price gets none. Another tap takes them away, and after nine seconds they go by themselves.
+- **Holding it** shows the rates, what is next, the shop and the character, until it is let go.
+- By itself it shows an item that was copied, a map the coach looked at, a new level, a line from the coach, and what was sold in the shop book.
+
+`--pad` lets both sticks of a gamepad, pressed together, do the same. The game gets that press too. `--demo` shows everything once for 20 seconds. No click and no key ever goes to these pictures, so the game plays on under them.
+
 ## 8. Lookups
 
 - `coach.py db` is the reference database, made by `coach.py update` from Path of Building: passives with the names of every class, gems, supports, bases, uniques, areas. The Genesis Tree of Breach is in there too, `coach.py db genesis currency` and `coach.py db path "Complete Refinement"`: it comes from the wiki together with the wiki copy.

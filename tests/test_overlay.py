@@ -1,0 +1,58 @@
+"""The overlay inside the game: what it reads off the screen, what it says a thing is worth, and that it never touches the game."""
+import io, os, re, sys
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.join(ROOT, 'display'), os.path.join(ROOT, 'tools')]
+import overlay, paint  # noqa: E402
+from PIL import Image, ImageDraw, ImageFont  # noqa: E402
+
+BOOK = dict(divine=358.7, stack={'Chaos Orb': [20.0, 1, ''], 'Greater Chaos Orb': [63.6, 1, ''], 'Thaumaturgic Flux (Level 18)': [.9, 1, ''], 'Thaumaturgic Flux (Level 19)': [1.8, 1, ''], "Saqawal's Rune of Erosion": [5.0, 1, ''], 'Warding Rune of Courage': [1.0, 1, '']})
+NAMES = {overlay.plain(k): k for k in BOOK['stack']}
+
+
+@pytest.mark.parametrize('said, want', [
+    ('3x Greater Chaos Orb', ('Greater Chaos Orb', 3)), ('lx Greater Chaos Orb', ('Greater Chaos Orb', 1)), ('IX Warding Rune of Courage', ('Warding Rune of Courage', 1)), ("lx Saqawal's Rune of Erosion", ("Saqawal's Rune of Erosion", 1)),
+    ('lx Thaumaturgic Flux (Level 19)', ('Thaumaturgic Flux (Level 19)', 1)), ('lx Warding Rune of Couragc', ('Warding Rune of Courage', 1)),
+    ('lx Thaumaturgic Flux (Level 17)', None),  # not in the list: a neighbour's price would be a lie
+    ('Skill Level 20: Skyfall', None), ('Support: Healing Runes', None), ('5x Random Currency', None), ('Verisium Pile', None), ('Chaos', None), ('Ru CovUimü0hß', None)])
+def test_a_line_on_the_screen_gets_the_price_of_that_thing_or_none(said, want): assert overlay.named(said, NAMES) == want
+
+
+def test_many_are_worth_more_than_one():
+    got = overlay.rewards([['3x Greater Chaos Orb', 0, 0, 9, 9], ['lx Greater Chaos Orb', 0, 20, 9, 29], ['Skill: Leylines', 0, 40, 9, 49]], BOOK)
+    assert [round(x[0], 1) for x in got] == [190.8, 63.6]
+
+
+@pytest.mark.parametrize('worth, number', [(717.4, '2'), (345, '1'), (190.8, '9.5'), (19.5, '1'), (8, '8'), (.94, '0.9'), (.02, '0.1')])
+def test_a_price_is_said_in_the_largest_orb_that_makes_one(worth, number): assert paint.split(worth, BOOK)[0] == number
+
+
+def test_a_piece_of_a_sword_is_no_small_thing():
+    size, where = 72, (700, 400, 72); im = Image.new('L', (1700, 900), 6); d = ImageDraw.Draw(im)
+    for c in range(13): d.line((700 + c * size, 400, 700 + c * size, 400 + 5 * size), fill=40)
+    for r in range(6): d.line((700, 400 + r * size, 700 + 12 * size, 400 + r * size), fill=40)
+    d.ellipse((710, 410, 762, 462), fill=150)  # an orb inside its own square
+    d.polygon([(860, 480), (980, 480), (980, 740), (860, 740)], fill=120)  # two wide, over the lines between
+    big = overlay.large(im, where); assert (0, 0) not in big and {(2, 2), (2, 3), (3, 2), (3, 3)} <= big and (0, 5) not in big
+
+
+@pytest.mark.skipif(not paint._font(), reason='this PC has no Sitka')
+def test_all_digits_stand_on_the_line():
+    f = ImageFont.truetype(io.BytesIO(paint._font()), 100); boxes = [f.getbbox(c, anchor='ls') for c in '0123456789']
+    assert all(abs(b[3]) <= 4 for b in boxes) and max(b[1] for b in boxes) - min(b[1] for b in boxes) <= 5
+
+
+@pytest.mark.parametrize('high', [1080, 1440, 2160])
+def test_everything_can_be_drawn_with_little_to_say(high):
+    p = paint.Paint(high)
+    for pic, m in (p.look({}), p.whisper('Level 93'), p.whisper('A very long line that does not end where it should ' * 4, 'and more ' * 40), p.tag('1.9', None, True), p.verdict(dict(name='Rune Fist', word='One moment'))):
+        assert pic.mode == 'RGBA' and 0 < pic.width < high * 16 / 9 and pic.height < high / 2
+
+
+def test_it_touches_nothing_in_the_game():
+    """GGG's rules for tools: no key, no click, no memory, no window of the game."""
+    for f in ('overlay.py', 'paint.py', 'read_text.ps1'):
+        with open(os.path.join(ROOT, 'display', f), encoding='utf-8') as x: text = x.read()
+        assert not re.search(r'SendInput|keybd_event|mouse_event|SetCursorPos|SendKeys|ReadProcessMemory|WriteProcessMemory|SetWindowsHook|OpenProcess|PostMessage|SendMessage|XInputSetState', text), f
