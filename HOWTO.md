@@ -226,7 +226,8 @@ and what the filter does not know. Every step from 2 up has a beam and a sound. 
   every half hour, each at most every eight hours. In town the page then says when similar ones ask a fifth less, a third more, or when nobody came for a day. It lists and sells nothing.
 - **The goodnight card:** `coach.py night` shows the maps of today, the deaths, the loot, what was sold and the one thing for tomorrow (`--first "..."` when that was talked about). The first chat of the next day hears of it again. Today began when nothing had happened in the log for three hours.
 - **What an item sells for:** `coach.py sell items.txt` reads what the game copies with Ctrl+Alt+C, one item or many, or takes it from the input. What stacks and cheap uniques come from the price list, that costs no question.
-  For gear it asks who sells one with all of the good lines, at least as strong: totals of Life, Mana, resistances and Attributes, lines of tier 4 or better, damage and defences in the head. The answer is the third cheapest of them.
+  For gear it asks who sells one with all of the good lines, at most a tenth weaker: totals of Life, Mana, resistances and Attributes, lines of tier 4 or better, damage and defences in the head. The answer is the third cheapest of them.
+  From a quarter of a Divine on it asks once more, for those that are at least as good in everything, and names their price when it is higher.
   When fewer than four are for sale it asks again with one good line less, and says "or more". A clean item is only held against clean ones, a corrupted unique may have lost the line that makes it dear.
   Two to six questions for each item, 14 in five minutes together with the hunts. All of it is what sellers ask, not what buyers paid.
 - **The log of prices:** each list also goes into `player/prices/<league>/<day>.json`, in Divine Orbs, stacks and uniques, one file a day. Days nobody played are filled from poe.ninja's line of the last week.

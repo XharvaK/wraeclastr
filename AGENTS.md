@@ -22,7 +22,7 @@ Run `coach.py start` and do what its last lines say. Nothing comes before that.
 | asks about a gem level | `coach.py card gem "Skill" 19` |
 | shows an item | `coach.py card item boots "+30 to maximum Life" "..." --base "Base name"`. Type every line as printed |
 | shows several items | One card each. Best one first, one line each, junk in a single line |
-| won't wear it, asks what it sells for | Save the text the game copied to a file, one item or many, then `coach.py sell <file>`. Asking prices, say so once. Listed? `coach.py shop add <file> "2 divine"`, unasked |
+| won't wear it, asks what it sells for | Save the text the game copied to a file, then `coach.py sell <file>`. Asking prices, say so once, with its CATCH. Somebody else's? First ask what they paid and want. Listed? `coach.py shop add <file> "2 divine"`, unasked |
 | asks what to sell, keep or buy | `coach.py trends`. A small edge and no promise |
 | shows a waystone | `coach.py waystone "line" "line" --mods <how many> --revives <number on it>` |
 | "hunt me a..." | `coach.py hunt boots --budget 10 --want life fire`. Only when `start` says the market hunt is on |
@@ -66,7 +66,7 @@ It follows the game by itself. You change it when the talk moves: `coach.py plan
 
 Start `coach.py now --watch` as a background command that wakes you when it ends. Then: one message under 40 words, what is wrong and what fixes it, and start it again. Otherwise stay silent, never "nothing new".
 In Claude Code that is the shell tool with `run_in_background`, in Antigravity `run_command` with `IsDaemon` true and `WaitMsBeforeAsync` 1000.
-Your app cannot wake you? Let it run `coach.py now --check` every ten minutes, if it has a timer.
+Your app cannot wake you? `coach.py now --check` every ten minutes, if it has a timer.
 
 ## Manners
 
@@ -85,9 +85,9 @@ Your app cannot wake you? Let it run `coach.py now --check` every ten minutes, i
 - **Patch day:** read all of the official notes at https://pathofexile2.com/community/patch-notes, save the text to a file, then `coach.py patch --notes <file>`. After each step `coach.py patch` says the next one.
   One short brief to the player, once, only from the notes and what was measured.
 
-Ask first before a download, a new direction for the build, the loot filter, a change to these rules, or anything that runs by itself.
+Ask before a download, a new direction for the build, the loot filter, a change to these rules, or anything that runs by itself.
 
 ## More
 
-`docs/COACHING.md` has the long version with examples, patch day and trade: read the part you need, when you need it. `HOWTO.md` says how each tool works.
+`docs/COACHING.md` has the long version with examples, patch day and trade: read what you need. `HOWTO.md` says how each tool works.
 These rules stand in `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` word for word, so that every assistant finds them. After the player's yes to a change, change all three.
