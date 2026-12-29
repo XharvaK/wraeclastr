@@ -149,3 +149,10 @@ def test_one_piece_brings_back_what_the_other_takes(f, monkeypatch):
 def test_a_small_gap_may_not_become_a_big_one(f):
     n = lambda cold: dict(resistances=[dict(element='Cold', under=cold), dict(element='Chaos', under=40)])
     assert f.mend.gaps(n(0), n(3)) == dict(Cold=3) and f.mend.gaps(n(3), n(6)) == {} and f.mend.gaps(n(3), n(41)) == dict(Cold=38)
+
+
+def test_only_a_clear_upgrade_is_called_better_in_the_headline(f):
+    import slots
+    assert slots.headline('helmet', ['one'], False) == 'A better helmet' and slots.headline('boots', ['one'], False) == 'Better boots'
+    assert slots.headline('helmet', ['one'], True) == 'Another helmet' and slots.headline('gloves', ['one'], True) == 'Other gloves', 'a choice costs something else'
+    assert slots.headline('belt', [], False) == 'No better belt'

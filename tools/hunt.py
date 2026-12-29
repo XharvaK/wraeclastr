@@ -737,7 +737,7 @@ def label_of(spec): return f"{spec['slot']} up to {spec['top']}"
 def show(found):
     """Put the finds on the page."""
     at, worn = time.time(), found['worn']
-    write_json(now.MARKET, {'id': f'market:{at:.0f}', 'at': at, 'title': slots.better(found['spec']['slot']), 'note': found['note'], 'worn': character.item_label({'name': worn.get('name'), 'base': worn.get('typeLine')}) if worn else None, 'wears': wears(worn), 'before': shown(found['before']), 'cards': found['cards'], 'quiet': found.get('choice', False)}, indent=1)
+    write_json(now.MARKET, {'id': f'market:{at:.0f}', 'at': at, 'title': slots.headline(found['spec']['slot'], found['cards'], found.get('choice')), 'note': found['note'], 'worn': character.item_label({'name': worn.get('name'), 'base': worn.get('typeLine')}) if worn else None, 'wears': wears(worn), 'before': shown(found['before']), 'cards': found['cards'], 'quiet': found.get('choice', False)}, indent=1)
 
 
 def still_there(cards):
