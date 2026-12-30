@@ -378,13 +378,16 @@ function candles(s,w,h){
   four.forEach((c,k)=>{const x=l+k*wide;out+=`<path d="M${x+wide/2} ${Y(c.h)}V${Y(c.l)}" stroke="${color(c)}" stroke-width="2"/><rect x="${x+wide*.14}" width="${wide*.72}" y="${Y(Math.max(c.o,c.c))}" height="${Math.max(2,Math.abs(Y(c.o)-Y(c.c)))}" fill="${color(c)}" rx="1"/>`});
   const word=(v,k,y)=>k>four.length-3&&Math.abs(Y(v)-Y(now_))<40?'':`<text class="hi" text-anchor="middle" x="${Math.max(l+30,l+(k+.5)*wide)}" y="${y}">${rate(v)}</text>`;if(hi>lo)out+=word(hi,four.findIndex(c=>c.h===hi),Y(hi)-13)+word(lo,four.findIndex(c=>c.l===lo),Y(lo)+31);
   return out+`<path d="M${l} ${Y(now_)}H${w-r}" stroke="${end}" stroke-dasharray="3 6"/><rect x="${w-r+6}" y="${Y(now_)-20}" width="94" height="40" rx="2" fill="${end}"/><text class="hi" x="${w-r+53}" y="${Y(now_)+9}" text-anchor="middle" style="fill:${end==='#d8492f'?'#fff':'#07140e'}">${rate(now_)}</text>`}
-/* the big view, for a minute: after a click on the prices, and by itself right after new ones, then never over finds or the bag. On this PC only.
+/* the big view: a click on the prices opens it and it stays, by itself it comes for a minute right after new ones, then never over finds or the bag. On this PC only.
+   Something new gets the page for a minute, then a view that was opened by a click comes back.
    A click on a pair puts it on the stage with its candles, one on the stage goes back to all three. The cross, Escape or a click beside them ends it */
-const MINUTE=60,wideRates=()=>!PHONE&&innerWidth>innerHeight,OPENS=()=>wideRates()?' role="button" tabindex="0" data-rates title="Show it big"':'';let seenRates=0,openRates=0,opened=0,pair=-1;
+const MINUTE=60,wideRates=()=>!PHONE&&innerWidth>innerHeight,OPENS=()=>wideRates()?' role="button" tabindex="0" data-rates title="Show it big"':'';let seenRates=0,opened=0,pair=-1,stay=false,aside=0;
+try{stay=sessionStorage.getItem('rates')==='1'}catch{} /* new code loads the page again, and the view is still there */
+const turn=()=>{if(stay){aside=Date.now()+MINUTE*1000;hourly()}};
 /* a click opens it with what is there, and newer prices land in it a moment later. opened: those do not open it once more by themselves */
 function showRates(on,one=-1){
   if(on&&!wideRates())return;
-  const fresh=on&&!$('hourly').classList.contains('on');openRates=on?Date.now()+MINUTE*1000:0;pair=one;if(!on)seenRates=S.rates.at;
+  const fresh=on&&!$('hourly').classList.contains('on');stay=on;aside=0;try{sessionStorage.setItem('rates',on?'1':'0')}catch{}pair=one;if(!on)seenRates=S.rates.at;
   if(fresh){opened=Date.now()/1000;send('/rates')}
   hourly()}
 const TO=i=>`role="button" tabindex="0" data-pair="${i}" title="${i<0?'Back to all pairs':'Show its week'}"`;
@@ -394,8 +397,8 @@ const stage=l=>`<section class="stage" ${TO(-1)}><div class="top"><div class="eq
 const signs=g=>'<div class="signs">'+[['sell','Sell, it falls'],['keep','Keep, it rises'],['buy','Buy, it rises']].map(([k,t])=>{const[a,n]=g.right[k==='sell'?'sell':'buy'];
   return`<div class="sign"><h2>${t}${n>=20?`<span>right ${Math.round(100*a/n)}%</span>`:''}</h2><ul>${g[k].map(x=>`<li>${x.icon?orb(x.icon,''):'<i></i>'}<span>${x.n?x.n+' ':''}${esc(x.name)}</span>${k==='buy'?`<span>${esc(x.price)}</span>`:moved(x.week)}</li>`).join('')||'<li><i></i><span>Nothing now</span></li>'}</ul></div>`}).join('')+'</div>';
 function hourly(){
-  const r=S?.rates,e=$('hourly'),on=!!r&&wideRates()&&!wantsTour()&&(Date.now()<openRates||S.hourly!==false&&Date.now()/1000-r.at<MINUTE&&seenRates!==r.at&&Math.abs(r.at-opened)>2*MINUTE&&!['market','bag','item'].includes(S.board?.kind));
-  if(!on)pair=-1;
+  const r=S?.rates,e=$('hourly'),on=!!r&&wideRates()&&!wantsTour()&&Date.now()>=aside&&(stay||S.hourly!==false&&Date.now()/1000-r.at<MINUTE&&seenRates!==r.at&&Math.abs(r.at-opened)>2*MINUTE&&!['market','bag','item'].includes(S.board?.kind));
+  if(!on&&!stay)pair=-1;
   const g=S?.signals,one=on&&r.lines[pair],more=!!g&&['sell','keep','buy'].some(k=>g[k].length);e.classList.toggle('more',more);e.classList.toggle('one',!!one);e.classList.toggle('on',on);
   if(on){put('hourly',`<header>${logo()}${until()}<button class="shut" data-shut aria-label="Close" title="Close">&times;</button></header>`+(one?stage(one):all())+(more?signs(g):''));plots()}
 }
@@ -674,7 +677,7 @@ function leave(){if(!wantsTour())return;asked=false;if(S.tour){S.tour=false;send
 function news(){
   const list=S.journal.filter(j=>j.at===S.import_time&&j.kind!=='death').map(j=>j.text);
   if(!list.length)return; /* only XP: the picture updates, nothing pops up */
-  panel('news',`<h2>New on ${esc(S.character.name)}</h2>`+list.slice(0,5).map(t=>`<p>${esc(t)}</p>`).join('')+(list.length>5?`<p>and ${list.length-5} more</p>`:''));
+  turn();panel('news',`<h2>New on ${esc(S.character.name)}</h2>`+list.slice(0,5).map(t=>`<p>${esc(t)}</p>`).join('')+(list.length>5?`<p>and ${list.length-5} more</p>`:''));
   $('news').classList.add('on');clearTimeout(newsTimer);newsTimer=setTimeout(()=>$('news').classList.remove('on'),12000);
 }
 
@@ -684,9 +687,12 @@ function chime(){bell.currentTime=0;bell.play().catch(()=>{})}
 /* What is worth a look up from the game: market finds or a card on the screen, how a search ended, a line from the coach, something
    that broke. Each rings once. Never for what was clicked right here, a level, a death or a heads-up. */
 const worth=s=>[s.board&&!s.board.quiet&&'board '+s.board.id,s.hunting&&!s.hunting.busy&&'hunt '+s.hunting.text,s.said&&'said '+s.said.at,...s.jobs.filter(j=>j.kind==='fix'&&j.key!=='points').map(j=>'fix '+j.key)].filter(Boolean);
+/* What takes the page back from the big view of the prices: all of that, and in silence what the player asked for in the game (an item, the bag) and a death */
+const turns=s=>[...worth(s),...['item','bag','focus'].includes(s.board?.kind)?['shown '+s.board.id]:[],...(s.session?.deaths||[]).slice(-1).map(d=>'died '+d.at)];
 let known=null,rang=0;
 function listen(s,mine){
-  const w=worth(s),fresh=known&&w.filter(x=>!known.has(x));known=new Set([...(known||[]),...w].slice(-200));
+  const w=turns(s),news=known&&w.filter(x=>!known.has(x)),fresh=news?.filter(x=>worth(s).includes(x));known=new Set([...(known||[]),...w].slice(-200));
+  if(news?.length&&(!mine||Date.now()>=aside))turn();
   if(!fresh?.length||mine||!s.sound||Date.now()-rang<15000)return false;
   rang=Date.now();try{chime()}catch{}return true;
 }

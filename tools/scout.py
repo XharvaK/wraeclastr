@@ -335,7 +335,7 @@ def read(spec, c, least, sort=None, most=20, skip=0, crit=0):
     if sort and sort not in ('cheap', 'dearest'):
         sort = hunt.understood(sort, spec['category'], spec.get('unique'))
         if sort not in least: least[sort] = 1
-    d = hunt.search(hunt.query(spec, c, least, None if sort == 'cheap' else sort, crit=crit)); ids = d.get('result', [])[skip:skip + most]
+    d = hunt.find(lambda light: hunt.query(spec, c, least, None if sort == 'cheap' else sort, crit=crit, light=light)); ids = d.get('result', [])[skip:skip + most]
     old = hunt.remembered(); new = {r['id']: r for r in hunt.fetch([i for i in ids if i not in old], d['id'])}
     found = [(new[i], d['id']) if i in new else (old[i]['r'], old[i]['query']) for i in ids if i in new or i in old]
     hunt.remember([(r, d['id']) for r in new.values()], spec['category'], spec.get('slot'))

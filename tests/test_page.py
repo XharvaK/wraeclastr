@@ -50,8 +50,12 @@ MEASURE = '''<script>setTimeout(async function look(n){
     const two=()=>big.querySelectorAll('[data-pair]')[1];
     if(o&&!x.closed)return x;if(o){o.click();if(two()){two().click();const c=big.querySelector('.stage'),box=big.getBoundingClientRect(),marks=[...big.querySelectorAll('.stage text,.shut,.stage .eq_>*,.stage .st')].map(e=>e.getBoundingClientRect()).filter(r=>r.height);
       x.week=c?.querySelector('svg').textContent;x.others=big.querySelectorAll('.rail section').length;x.candles=big.querySelectorAll('.stage rect').length;x.out=!c||marks.some(r=>r.left<box.left||r.right>box.right||r.top<box.top||r.bottom>box.bottom);
-      x.over=marks.some((a,i)=>marks.some((b,k)=>k>i&&a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1));if(c)c.click();x.back=big.querySelectorAll('section').length;two().click();big.querySelector('.shut').click();x.shut=!big.offsetHeight;o.click();x.fresh=!big.querySelector('.stage');big.click()}}
+      x.over=marks.some((a,i)=>marks.some((b,k)=>k>i&&a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1));if(c)c.click();x.back=big.querySelectorAll('section').length;two().click();big.querySelector('.shut').click();x.shut=!big.offsetHeight;o.click();x.fresh=!big.querySelector('.stage');big.click();if(view_()==='ratestop')x.stays=stays(o,big)}}
     return x}
+  function view_(){return location.pathname.split('/')[1]}
+  /* opened by a click it stays, something new has the page for a minute, and closed is closed. The clock is turned by hand */
+  function stays(o,big){const real=Date.now,on=()=>big.offsetHeight>0,x=[];let later=0;Date.now=()=>real()+later;const after=s=>{later+=s*1000;hourly();x.push(on())},say=n=>{listen({...S,sound:false,said:{at:n,text:'Hello'}},false);x.push(on())};
+    o.click();after(600);say(1);after(50);say(2);after(50);after(11);big.click();after(1);say(3);after(61);Date.now=real;aside=0;return x}
   function seen_(q){const e=document.querySelector(q);return!!e&&e.offsetHeight>0}</script>'''
 
 
@@ -210,6 +214,11 @@ def test_what_to_sell_and_to_buy_stands_under_the_rates(seen, view):
 
 @pytest.mark.parametrize('view', ['rates', 'ratestop', 'hourly', 'hourlyshop'])
 def test_a_click_on_the_rates_shows_them_big(seen, view): x = seen[view]['rates']; assert x['opened'] and x['closed'], x
+
+
+def test_the_big_view_stays_until_something_is_new(seen):
+    """Ten minutes later it is still there. Something new has the page for a minute, more of it starts the minute again, then the prices are back. Closed, they stay away."""
+    assert seen['ratestop']['rates']['stays'] == [True, False, False, False, False, True, False, False, False]
 
 
 @pytest.mark.parametrize('view', ['ratestop', 'hourly', 'hourlywindow', 'signs', 'signswindow'])

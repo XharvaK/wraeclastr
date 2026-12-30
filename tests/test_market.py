@@ -22,7 +22,7 @@ def m(data):
 def at(m, monkeypatch, tmp_path):
     """at(stock, category, words, least) is what one search reads from a market with that stock: (names in the order they came, the search, the stall)."""
     monkeypatch.setattr(m.market, 'FILE', str(tmp_path / 'lines.json')); monkeypatch.setattr(m.market, '_book', {})
-    monkeypatch.setattr(m.hunt, 'SEEN', str(tmp_path / 'seen.json'))
+    monkeypatch.setattr(m.hunt, 'SEEN', str(tmp_path / 'seen.json')); monkeypatch.setattr(m.hunt, 'STRICT', str(tmp_path / 'strict.json'))
     def go(stock, category, want=(), must=None, lines=(), sort=None):
         s = m.stall.Stall(*stock, lines=lines); monkeypatch.setattr(m.hunt, 'call', s); spec = dict(category=category, ask=100)
         found, _ = m.scout.read(spec, C, m.scout.wanted(spec, [f'{k}={(must or {}).get(k, 1)}' for k in dict.fromkeys([*want, *(must or {})])]), sort)
@@ -292,3 +292,19 @@ def test_market_gear_and_price_regressions(m, monkeypatch):
     s = m.stall.Stall(ring); monkeypatch.setattr(m.hunt, 'call', s)
     m.hunt.exact_link(ring)
     assert s.searches()[-1]['query']['filters']['misc_filters']['filters']['corrupted'] == {'option': 'true'}
+
+
+def test_a_strict_market_gets_the_light_question(m, monkeypatch, tmp_path):
+    """Dec 30, 2026: two lines and a price were too complex. The hunt measures level and Attributes itself, so it can leave them out of the question."""
+    ask = lambda light: m.hunt.query(dict(category='armour.chest', ask=100, can=dict(dex=150)), C, {'spirit': 40, 'fire': 5}, light=light); asked = []
+    def market(b):
+        asked.append(b['query'])
+        if 'req_filters' in b['query']['filters']: raise m.hunt.Stop('The market refused the search (400): Query is too complex.')
+        return dict(id='x', result=[], total=0)
+    monkeypatch.setattr(m.hunt, 'STRICT', str(tmp_path / 'strict.json')); monkeypatch.setattr(m.hunt, 'search', market)
+    assert m.hunt.find(ask)['total'] == 0 and len(asked) == 2, 'refused once, asked again'
+    full, light = asked; assert len(full['stats']) == 2 and len(light['stats']) == 1 and sorted(f['value']['min'] for f in light['stats'][0]['filters']) == [5, 40]
+    assert light['filters']['trade_filters'] == full['filters']['trade_filters'], 'the price stays'
+    m.hunt.find(ask); assert len(asked) == 3 and asked[2] == light, 'for the next hour the light one comes first'
+    monkeypatch.setattr(m.hunt, 'STRICT', str(tmp_path / 'other.json')); monkeypatch.setattr(m.hunt, 'search', lambda b: (_ for _ in ()).throw(m.hunt.Stop('The market is down')))
+    with pytest.raises(m.hunt.Stop, match='down'): m.hunt.find(ask)

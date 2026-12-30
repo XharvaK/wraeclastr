@@ -15,6 +15,7 @@ from market import NAMES, PERCENT, UNIT, has, value, where  # noqa: E402
 
 SITE = 'https://www.pathofexile.com'
 CALLS = os.path.join(core.AUTO, 'market_calls.json')
+STRICT = os.path.join(core.AUTO, 'market_strict.json')  # until when only the light form of a question is asked
 # (calls, seconds): the market's own limits per address (Dec 2026) with room to spare, because the player's browser counts too.
 LIMITS = {'POST': [(4, 10), (12, 60), (25, 300)], 'GET': [(9, 4), (13, 12), (42, 300)]}
 # Within all of those, 27 calls of both kinds in two minutes still earned a 10 minute pause, and so did 19, and 16 in five minutes. So: never more than this in 5 minutes.
@@ -92,6 +93,15 @@ def call(method, path, body=None):
 
 def search(body): return call('POST', '/api/trade2/search/poe2/' + urllib.parse.quote(prices.league()), body)
 
+
+def find(ask):
+    """One search for the hunt, which measures every find itself. ask(light) is the question. Refused as too complex, it is asked once more in its light form,
+    and for an hour the light form comes first."""
+    strict = time.time() < read_json(STRICT, {}).get('until', 0)
+    try: return search(ask(strict))
+    except Stop as e:
+        if strict or 'too complex' not in str(e): raise
+        write_json(STRICT, {'until': time.time() + 3600}); return search(ask(True))
 
 def fetch(ids, query):
     out = []
@@ -244,9 +254,11 @@ def can_carry(c, cls, act, before, worn, category):
     return {k.lower(): max(totals.least(before, a), totals.least(off, a)) + ONE_NODE for k, a in totals.SHORT.items()} if any(s['have'] for s in before['attributes']) else {}
 
 
-def query(spec, c, least, sort=None, crit=0, levels=0, lines=()):
+def query(spec, c, least, sort=None, crit=0, levels=0, lines=(), light=False):
     """One search. least: {word: the least of it, or (words): how many of them there have to be}. sort: the word to have the most of first,
-    without it the cheapest first, "dearest" is the other way around. crit: the least Critical Hit Chance of a weapon. levels: at least that many in one of these lines."""
+    without it the cheapest first, "dearest" is the other way around. crit: the least Critical Hit Chance of a weapon. levels: at least that many in one of these lines.
+    light: without what is measured here anyway, for a market that calls three conditions too complex (since Dec 30, 2026): no limits on level and Attributes, and of
+    the origins of a line only the usual one, so an item that has it from another origin is missed."""
     f = {'type_filters': {'filters': {'category': {'option': spec['category']}}}, 'trade_filters': {'filters': {'price': {'max': spec['ask'], **({'min': spec['low']} if spec.get('low') else {})}}},  # no currency named: every one of them, counted in Exalted by the market
          'req_filters': {'filters': {'lvl': {'max': c['level'], **({'min': spec['min_level']} if spec.get('min_level') else {})}, **{k: {'max': n} for k, n in spec.get('can', {}).items()}}}}
     printed, stats, by = {}, [{'type': 'and', 'filters': []}], {None: {'price': 'asc'}, 'dearest': {'price': 'desc'}}
@@ -263,13 +275,14 @@ def query(spec, c, least, sort=None, crit=0, levels=0, lines=()):
         elif place == 'total': stats[0]['filters'].append({'id': ask, 'value': {'min': v}}); by[k] = {f'stat.{ask}': 'desc'}
         else:
             # One of the origins has to have that much. Adding them up ("weight") would be exact, but the market refuses that without a login.
-            one_of = [{'id': i, 'value': {'min': v} if sign > 0 else {'max': -v}} for i, sign in ask]
+            one_of = [{'id': i, 'value': {'min': v} if sign > 0 else {'max': -v}} for i, sign in (ask[:1] if light else ask)]
             by[k] = {f'stat.{ask[0][0]}': 'desc' if ask[0][1] > 0 else 'asc'}
             if len(one_of) == 1: stats[0]['filters'] += one_of
             else: stats.append({'type': 'count', 'filters': one_of, 'value': {'min': 1}})
     if crit: printed['crit'] = {'min': crit}
     if levels: stats.append({'type': 'count', 'filters': [{'id': i, 'value': {'min': levels}} for t in lines if (w := where(t, spec['category'])) for i, _ in w[1]], 'value': {'min': 1}})
     if printed: f['equipment_filters'] = {'filters': printed}
+    if light: del f['req_filters']
     q = {'status': {'option': 'securable'}, 'filters': f, 'stats': stats}
     if spec.get('unique'): q['name'] = spec['unique']
     else: f['type_filters']['filters']['rarity'] = {'option': 'nonunique'}

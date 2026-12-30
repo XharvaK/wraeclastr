@@ -26,6 +26,7 @@ acts in it (https://www.pathofexile.com/developer/docs). So:
 - **A click on a line** in the lists puts it away for 12 hours, a second click keeps it. A heads-up that was put away can be kept for some seconds. A click on the second suggestion shows that one on the tree, the button in the corner makes the tree bigger.
 - **Exchange:** in maps of a trade league DivView (https://divview.web.app) has the top of the page: what a Divine and a Chaos Orb are worth, the change over the last hour and over 24 hours, and the week as a line. The big view has 24 hours and seven days. The next passives, the tree and the to-do list share the panel below it.
   When there is a point to spend, a card or a find, that needs the room, and the prices are one line at the top. A click opens the big view with all three pairs, and a click on a pair there puts it on the stage with a candle for every four hours. One more click goes back, the cross or Escape ends it.
+  Opened by a click it stays. Something new (a card, a find, a line from the coach, a death) has the page for a minute, then the prices come back by themselves.
   New prices open the big view by themselves for a minute, once an hour, never over market finds or the bag. "Prices until 05:00" says how fresh they are. A league DivView does not follow, or no answer for hours: then it says Exchange, with the daily prices of poe.ninja.
   Under the pairs stand up to three things each to sell, to keep and to buy, with how often such a signal was right in the log ("The log of prices" in section 8).
 - Everything on it can be reached with Tab and Enter. The arrows next to the act are only there when the game's log cannot be read.
@@ -187,7 +188,7 @@ The tool measures, the coach decides: what to look for, what counts for this pla
 
 `coach.py filter` writes `Wraeclastr <character>.filter` into the game's folder: NeverSink's filter with a layer on top for this character. In the acts it starts from the softest version, in maps it gets stricter with the level. `[filter]` in
 `build.toml` changes it: `strictness`, `show`, `hide` (classes or names), `own_gear`, `only_mine` (no gear for other classes, in the acts too), `name` (what it is called in the game), `least`, `least_gear`. The game loads it after Options, Game, Item Filter, reload. The page offers an update when the character has outgrown it, and writes it only after a click.
-**The answers of the player** go in with `coach.py filter --set own_gear no`, `--set strictness 4`, `--set least_gear "5 chaos"`, `--set hide "Belts"`, and `--unset hide "Belts"` takes one back. As long as nobody has asked them, the coach is told to, once in half a day. `--set asked no` is for who wants none.
+**The answers of the player** go in with `coach.py filter --set own_gear no`, `--set strictness 4`, `--set least_gear "5 chaos"`, `--set hide "Belts"`, and `--unset hide "Belts"` takes one back. `--set hide Runes` hides every rune that brings less than `least`, and one that gets dear shows again with the next filter. As long as nobody has asked them, the coach is told to, once in half a day. `--set asked no` is for who wants none.
 
 **The look** (`tools/looks.py`): the colour says what a thing is, the brightness what it is worth. Step 4 is a Divine or more, 3 is five times `least`, 2 is `least`, 1 and 0 are less. Orbs go from blood red to pink on the way down, with a pink beam: a red beam is only for a jackpot. Green is what this character needs, quests,
 and what the filter does not know. Every step from 2 up has a beam and a sound. The sounds are in `assets/sounds`: Bach's Toccata in D minor for a jackpot (13 seconds) and shorter pieces around it, the less worth the deeper the choir. `make.py` there makes them from nothing, no recording is in them (it needs numpy, scipy and ffmpeg). They are copied next to the filter, and the game's own sound plays when one is missing.
@@ -213,6 +214,18 @@ and what the filter does not know. Every step from 2 up has a beam and a sound. 
 - One press, one look at the screen. GGG's rules allow that and no more, so it never looks by itself. The key belongs to it only while the game is in front. The picture stays on this PC (`player/characters/<name>/auto/bag.png`, only the corner with the bag, and only the last one).
 - Gear, waystones and uniques are not priced: their modifiers only show with the pointer on them. The last line shows the squares with something like that. Uncut gems of all levels share one picture, so they count as the cheapest one, with a plus: 12+ Exalted.
 - The bag is looked for by its lines: first where the layout for a gamepad has it, then where it was the last time, then anywhere in the right half of the screen. So the layout for mouse and keyboard and other sizes work too, tested with pictures that were put together, not yet in the game. What the pointer shows covers the bag, so keep it off the items. Windows only.
+
+## 7c. Inside the game (a prototype)
+
+`coach.py overlay` puts the page's best parts over the game, on Windows, when the game runs in a window without a border. It has to be started by hand and `coach.py overlay --stop` ends it. One key does two things, `End` or the one after `--key`:
+
+- **A tap** looks at the screen once and puts a price next to each choice of a list and each square of the bag that has one. The best is gold. Gray with a question mark: hardly anybody trades it (less than a Divine a day), so the price may be anything, and it is never the best. What has no price gets none. They go when the list does: with the button, key or click that closes it, and when you walk on or scroll with a held stick. A single step to the next choice leaves them. The wheel of a mouse is not noticed, so tap twice after scrolling with it. With a gamepad that Windows does not show as an Xbox one they go after 30 seconds. Another tap takes them away too.
+- **A tap with a piece of gear open** reads that piece off the screen, without a pointer and without copying, so it works with a gamepad: wear, stash, sell or vendor, the price, and what would change. The same card as in 8 for a copied item, on the other side of the screen, after about ten seconds. Next to the worn piece the new one counts.
+  It reads the text three times at different sizes. A line counts only when the game has such a line, and a number only when two readings agree. What stays unclear is named on the card ("Not read: ..."), and such an item is never called worthless. With the ranges shown (Alt) a long number in front can get lost, so tap without them.
+- **Holding it** shows the rates top left and what is next bottom left, until it is let go.
+- By itself it shows an item that was copied, a map the coach looked at, a new level, a line from the coach, and what was sold in the shop book.
+
+`--pad` lets both sticks of a gamepad, pressed together, do the same. The game gets that press too. `--demo` shows everything once for 20 seconds. No click and no key ever goes to these pictures, so the game plays on under them.
 
 ## 8. Lookups
 
