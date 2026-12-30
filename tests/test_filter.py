@@ -306,3 +306,13 @@ def test_a_no_counts_for_a_higher_bar(world, quick):
     finally: hunt.search = back
     assert d['rare']['Armour'] is None and not any("'armour'" in str(q) and 'unidentified_tier' in str(q) for q in seen), 'many for less than 1 are many for less than 5'
     assert resale.Bar(LINE).d['known'] == low and resale.Bar(LINE * 5).asked and first, 'every least price keeps its answers'
+
+
+def test_runes_hide_until_they_sell(world):
+    """Dec 30, 2026: "they drop too much and some of them wont even sell for an ex". The word is no list: a rune that gets dear shows again."""
+    answers(world, []); world['filter']['hide'] = ['Runes']; book = prices.load()
+    def shows(price):
+        b = {**book, 'stack': {**book['stack'], 'Iron Rune': [price, 100, 'Runes']}}
+        return lf.first(lf.blocks_of(lf.ground(NEED, NAMES, NS, book=b) + '\n' + lf.paint(NS, 1)), BaseType='Iron Rune', Class='Augment', AreaLevel=80, StackSize=1)[0]
+    assert shows(70) and not shows(3) and not shows(.5)
+    world['filter']['hide'] = []; assert shows(3)

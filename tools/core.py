@@ -186,7 +186,7 @@ PROFILE_SHAPE = {
     'waystones': {'watch': ([], 'words in a waystone that this build cannot stand')},
     'filter': {'strictness': ('auto', 'auto follows your act, or a number from 0 (soft) to 6 (very strict)'),
                'show': ([], 'base types that always show, for example "Sapphire Ring". "Stackable Currency" means every orb and shard, also what is worth nothing'),
-               'hide': ([], 'item classes that never show unless unique, for example "Belts"'),
+               'hide': ([], 'item classes that never show unless unique, for example "Belts". "Runes" means every rune that brings less than "least"'),
                'own_gear': (True, 'false when this character buys its gear: in maps the filter then lights up none for it'),
                'only_mine': (False, 'true hides gear for other classes: all of it in the acts, rare gear in maps unless it is valuable'),
                'least': ('', 'gear nobody pays that much for stays hidden in maps, for example "1 chaos". Empty shows it all. "coach.py resale" asks the market what that is'),
