@@ -8,7 +8,7 @@ this one, at most a tenth weaker? When there are many, nobody pays more than the
 good line less, and that price is the least to start from. From a quarter of a Divine on it asks once more, for those that are every bit as good. Two to six questions for an item, and the market allows 14 in five minutes, hunts included.
 All of it is what sellers ask, not what buyers paid. It lists nothing and buys nothing.
 """
-import os, re, sys, time
+import json, os, re, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core, gear, hunt, market, prices, tables, worth  # noqa: E402
@@ -17,6 +17,8 @@ ENOUGH = 4        # that many listings make a price
 FEW = 10          # with fewer than that the price is only what a handful of sellers hope for
 STEPS = 3         # searches for one item at most
 SHARE = .9        # of a total or a number in the head the others need as much as that
+FITS = 3          # what the market takes in one search when it calls more too complex: a line is one, a number in the head two
+STRICT = 3600     # seconds it is taken to stay that strict
 TWINS = .25       # of a Divine: from there on it also asks what those that are every bit as good cost
 GOOD = 4          # a line of that tier or better counts as one buyers look at
 # the least of a total that somebody pays for
@@ -134,9 +136,32 @@ def question(category, head, lines, need, corrupted=False, **more):
 PICTURES = {}  # {base: its picture}, from the listings that were read, for the page
 
 
+left, strict = [0], [0]
+
+
+def short(q):
+    """(the same question with as much as the market takes when it is strict, how many conditions are missing). On Dec 30, 2026 it refused in the middle of the
+    morning what it had answered an hour before: three lines were fine, four were not, and "clean" and "not unique" count as well. Fewer conditions
+    find more and cheaper ones, so the price is the least the thing is worth."""
+    q = json.loads(json.dumps(q)); f, group = q['query']['filters'], q['query']['stats'][0]; head = f.get('equipment_filters', {}).get('filters', {}); lines, gone, room = group['filters'], 0, FITS
+    if f.pop('misc_filters', None): gone += 1
+    if f.get('type_filters', {}).get('filters', {}).pop('rarity', None): gone += 1
+    keep = next((k for k in ('dps', 'rune_sockets', 'es', 'ev', 'ar') if k in head), None)
+    if keep and (keep in ('dps', 'rune_sockets') or len(lines) < 2): gone += len(head) - 1; f['equipment_filters'] = dict(filters={keep: head[keep]}); room -= 2
+    elif head: gone += len(head); del f['equipment_filters']
+    gone += max(len(lines) - room, 0); q['query']['stats'] = [dict(type='and', filters=lines[:room])]
+    return q, gone
+
+
 def listed(q):
-    """(how many there are, [(Exalted, days it has waited)] of the ten cheapest)"""
-    d = hunt.search(q); ids = (d.get('result') or [])[:10]; out = []
+    """(how many there are, [(Exalted, days it has waited)] of the ten cheapest). left[0]: how many conditions had to be left out of the question."""
+    left[0] = 0
+    if time.time() < strict[0]: q, left[0] = short(q)
+    try: d = hunt.search(q)
+    except hunt.Stop as e:
+        if left[0] or 'too complex' not in str(e): raise
+        strict[0] = time.time() + STRICT; q, left[0] = short(q); d = hunt.search(q)
+    ids = (d.get('result') or [])[:10]; out = []
     for r in hunt.fetch(ids, d['id']) if ids else []:
         if r.get('item', {}).get('icon') and r['item'].get('rarity') != 'Unique': PICTURES[r['item'].get('baseType')] = r['item']['icon']
         ex = hunt.in_exalted(r['listing'].get('price') or {}); at = r['listing'].get('indexed') or ''
@@ -176,23 +201,26 @@ def judge(x):
     counted = lambda h: 'Counted as good: ' + ('; '.join(good) or 'none of its lines') + (f". In the head at least {', '.join(f'{n} {k}' for k, n in h.items())}" if h else '')
     looks = counted(head)
     if len(lines) + bool(head) < 2 and not any(k in head for k in ('dps', 'rune_sockets')): return [title, 'VERDICT: NOT WORTH A LISTING, it has less than two things that buyers look for. A vendor or a Salvage Bench', f'FACTS: {looks}. The market was not asked.']
-    full = None
+    full, some = None, 0
     for step in range(STEPS):
         need = len(lines) - step
         if step and need < 2: break
         total, cheap = listed(question(category, head, lines, max(need, 0), x['corrupted']))
         if full is None: full = total
+        if some := left[0]: need = len(lines); break  # the lines that were asked are the first ones, one less would be the same question
         if total >= ENOUGH: break
     if not cheap: return [title, 'VERDICT: NO PRICE, nobody sells anything like it. Start high and go down', f'FACTS: {looks}']
     chaos = (b['stack'].get('Chaos Orb') or [15])[0]; ex, days = cheap[min(2, len(cheap) - 1)]
     if ex >= chaos and (who := buyers(lines)): return [title, *apart(x, category, head, who, total, ex)]
-    less = len(lines) - need if total >= ENOUGH or step else 0; x['found'] = dict(ex=ex, sure=not less and total >= ENOUGH)  # for the shop book
-    out = [title, f'VERDICT: {verdict(ex, bool(less) or total < ENOUGH)}', f"FACTS: {total if total < 10000 else 'more than 10000'} for sale {'with all of that' if not less else f'with all but {less} of that, {full} with all of it'}. The cheapest: {', '.join(money(e) for e, _ in cheap[:6])}", looks]
+    less = len(lines) - need if total >= ENOUGH or step else 0; x['found'] = dict(ex=ex, sure=not less and not some and total >= ENOUGH)  # for the shop book
+    out = [title, f'VERDICT: {verdict(ex, bool(less or some) or total < ENOUGH)}', f"FACTS: {total if total < 10000 else 'more than 10000'} for sale {'with the most of that the market lets me ask for' if some else 'with all of that' if not less else f'with all but {less} of that, {full} with all of it'}. The cheapest: {', '.join(money(e) for e, _ in cheap[:6])}", looks]
     if total < FEW and ex >= chaos: out.append(f'CATCH: only {total} for sale, so that is what sellers hope for, and nobody knows what one went for')
+    if some: out.append(f'CATCH: the market is strict right now and took {some} condition{"s" * (some > 1)} less, so this is the least it is worth. Look again in an hour when it is something good')
     divine = b['divine'] or 0
-    if not less and divine and ex >= TWINS * divine:  # on Dec 29, 2026 a sword sold for 5 Divine that way: a tenth weaker ones asked 3, the ones as good asked 15 and more
+    if not less and not some and divine and ex >= TWINS * divine:  # on Dec 29, 2026 a sword sold for 5 Divine that way: a tenth weaker ones asked 3, the ones as good asked 15 and more
         strong, same = points(x, category, 1); many, twins = listed(question(category, strong, same, len(same), x['corrupted']))
-        if not twins: x['found']['sure'] = False; out[1] = f'VERDICT: {verdict(ex, True)}'; out.append('CATCH: those are up to a tenth weaker. Nobody sells one as good as this, so start clearly higher')
+        if left[0]: x['found']['sure'] = False; out[1] = f'VERDICT: {verdict(ex, True)}'; out.append('CATCH: those are up to a tenth weaker, and the market is too strict right now to ask for those as good as this')
+        elif not twins: x['found']['sure'] = False; out[1] = f'VERDICT: {verdict(ex, True)}'; out.append('CATCH: those are up to a tenth weaker. Nobody sells one as good as this, so start clearly higher')
         else:
             top, days = twins[min(2, len(twins) - 1)]
             if top > ex * 1.2:

@@ -188,3 +188,18 @@ def test_who_can_use_which_lines():
 
 def test_a_handful_of_sellers_is_no_price(asked):
     asked['answers'] = [(6, [(40, 0)] * 6)]; assert any('only 6 for sale' in l for l in appraise.judge(appraise.read(GLOVES)[0]))
+
+
+def test_a_strict_market_gets_a_shorter_question(monkeypatch, asked):
+    """Dec 30, 2026: from one minute to the next it refused every search with more than three conditions. The price is then the least, and says so."""
+    monkeypatch.undo(); asks = []
+    def search(q):
+        asks.append(q)
+        if len(asks) == 1: raise hunt.Stop('The market refused the search (400): Query is too complex.')
+        return dict(id='x', result=['a'] * 5, total=900)
+    monkeypatch.setattr(appraise, 'strict', [0]); monkeypatch.setattr(hunt, 'search', search); monkeypatch.setattr(hunt, 'in_exalted', lambda p: p['amount'])
+    monkeypatch.setattr(hunt, 'fetch', lambda ids, q: [dict(item={}, listing=dict(price=dict(amount=n), indexed='')) for n in (20, 30, 40, 50, 60)])
+    monkeypatch.setattr(prices, 'load', lambda: dict(at=9e9, divine=300, stack={'Chaos Orb': [15, 1, 'Currency']}, uniques=[]))
+    x = appraise.read(GLOVES)[0]; said = '\n'.join(appraise.judge(x)); short = asks[1]['query']
+    assert len(asks) == 2 and len(short['stats'][0]['filters']) == 3 and short['stats'][0]['type'] == 'and' and 'misc_filters' not in short['filters'] and list(short['filters']['type_filters']['filters']) == ['category']
+    assert 'OR MORE' in said and 'the least it is worth' in said and 'with all of that' not in said and x['found'] == dict(ex=40, sure=False)
