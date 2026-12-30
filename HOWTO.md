@@ -217,7 +217,7 @@ and what the filter does not know. Every step from 2 up has a beam and a sound. 
 
 ## 7c. Inside the game (a prototype)
 
-`coach.py overlay` puts the page's best parts over the game, on Windows, when the game runs in a window without a border. It has to be started by hand and `coach.py overlay --stop` ends it. One key does two things, `Insert` or the one after `--key`:
+`coach.py overlay` puts the page's best parts over the game, on Windows, when the game runs in a window without a border. It has to be started by hand and `coach.py overlay --stop` ends it. One key does two things, `End` or the one after `--key`:
 
 - **A tap** looks at the screen once and puts a price next to each choice of a list and each square of the bag that has one. The best is gold. What has no price gets none. Another tap takes them away, and after nine seconds they go by themselves.
 - **Holding it** shows the rates top left and what is next bottom left, until it is let go.

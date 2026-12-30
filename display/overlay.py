@@ -158,7 +158,7 @@ class Sheet:
 # ---------- the program ----------
 
 class Overlay:
-    def __init__(self, key='Insert', pad=False, demo=False):
+    def __init__(self, key='End', pad=False, demo=False):
         self.key, self.pad, self.demo = pc.KEYS[key.lower()], pad, demo; self.reader, self.jobs, self.layers, self.state, self.busy = Reader(), [], {}, None, False
         self.lock, self.seen, self.rect, self.paint, self.end = threading.Lock(), {}, (0, 0, 2560, 1440), paint.Paint(), False; self.level = self.gone = None
 
@@ -299,7 +299,7 @@ def say(text):
 
 def main(argv=None):
     core.utf8(); ap = argparse.ArgumentParser(prog='coach.py overlay', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--key', default='Insert'); ap.add_argument('--pad', action='store_true'); ap.add_argument('--demo', action='store_true'); ap.add_argument('--stop', action='store_true'); a = ap.parse_args(argv)
+    ap.add_argument('--key', default='End'); ap.add_argument('--pad', action='store_true'); ap.add_argument('--demo', action='store_true'); ap.add_argument('--stop', action='store_true'); a = ap.parse_args(argv)
     if not core.WINDOWS: raise SystemExit('The overlay only works in Windows so far.')
     if a.key.lower() not in pc.KEYS: raise SystemExit(f'"{a.key}" is no key for this. These are: {", ".join(pc.KEYS)}')
     if a.stop: core.write_json(STOP, {}); return print('It closes in a moment.')
