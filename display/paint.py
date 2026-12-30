@@ -127,10 +127,11 @@ class Paint:
 
     # ---------- the things on the screen ----------
 
-    def tag(self, price, coin, best=False, small=False):
-        """What one thing is worth, to stand next to it. The best one is gold."""
+    def tag(self, price, coin, best=False, small=False, shaky=False):
+        """What one thing is worth, to stand next to it. The best one is gold. shaky: hardly anybody trades it, so it is gray and has a question mark."""
+        price += '?' if shaky else ''
         size, pad, orb = (19, 5, 20) if small else (29, 11, 32); h = self.u(size * 1.42); w = self.wide(price, size, BIG); has = icon(coin, self.u(orb)); o = self.u(orb + 3) if has else 0
-        im, m = self.plate(w + o + 2 * self.u(pad), h, best); end = self.write(im, m + self.u(pad), m + round(h * .72), price, size, LEAF if best else BONE, BIG); self.place(im, has, end + self.u(3), m + (h - self.u(orb)) / 2)
+        im, m = self.plate(w + o + 2 * self.u(pad), h, best); end = self.write(im, m + self.u(pad), m + round(h * .72), price, size, LEAF if best else ASH if shaky else BONE, BIG); has = has and shaky and Image.blend(has, Image.new('RGBA', has.size), .5) or has; self.place(im, has, end + self.u(3), m + (h - self.u(orb)) / 2)
         return im, m
 
     def whisper(self, head, text='', pic=None, tone=LEAF):

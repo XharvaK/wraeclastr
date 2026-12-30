@@ -73,3 +73,11 @@ def test_the_same_picture_can_be_written_again_right_after_it_was_read(tmp_path)
         if not r.start(): pytest.skip('no text recognition here')
         for _ in range(6): Image.new('RGB', (1200, 700), 'gray').save(tmp_path / 'a.png', compress_level=1); assert r.read(tmp_path / 'a.png') == []
     finally: r.close()
+
+
+def test_a_price_nobody_trades_at_is_never_the_best(monkeypatch):
+    """Dec 30, 2026: the gold tag stood on a rune for 1 Chaos that had not been traded for hours. The gem below it was the real one."""
+    book = dict(divine=376.0, stack={'Chaos Orb': [27.3, 9999, ''], 'Warding Rune of Desperation': [27.28, .05, ''], 'Uncut Skill Gem (Level 19)': [20.89, 124.9, '']}); drawn = []
+    P = paint.Paint(); real = P.tag; monkeypatch.setattr(P, 'tag', lambda price, coin, **how: drawn.append((price, how['best'], how['shaky'])) or real(price, coin, **how)); monkeypatch.setattr(overlay, 'in_bag', lambda im, book: ([], 0, None))
+    overlay.tags(P, None, [['1x Warding Rune of Desperation', 300, 0, 500, 30], ['1x Uncut Skill Gem (Level 19)', 300, 60, 500, 90]], book)
+    assert drawn == [('1', False, True), ('20.9', True, False)]

@@ -27,6 +27,7 @@ HOLD = .3        # seconds after which a press is a hold
 STAYS = 9        # seconds the prices stay: the list under them may be gone by then
 LOW = 330        # how far above the lower edge the list ends, on a screen 1440 high: the globe with the life is below it
 SMALL = .75      # the two corners against the sizes in paint.py
+TRADED = 1       # Divine a day. Below that hardly anybody buys the thing, and its price may be anything
 STICKS = 0x00C0  # both sticks pressed, as Windows numbers the buttons of a gamepad
 
 
@@ -72,6 +73,9 @@ def rewards(lines, book):
     return out
 
 
+def shaky(name, book): return book['stack'][name][1] < TRADED
+
+
 def large(gray, where):
     """The squares under things that are larger than one: their picture covers the thin line to the next square. A piece of a sword looks like many a small thing."""
     left, top, size = where; off, out = max(2, round(size / 18)), set()
@@ -88,14 +92,14 @@ def large(gray, where):
 
 
 def in_bag(im, book):
-    """([(worth, left, top, right, bottom of its square)], what all of it is worth or 0 when a stack could not be counted, where the bag is) for a picture of the whole screen."""
+    """([(worth, left, top, right, bottom of its square, is the price shaky)], what all of it is worth or 0 when a stack could not be counted, where the bag is) for a picture of the whole screen."""
     where = bag.place(im)
     if not where: return [], 0, None
     left, top, size = where; big = large(im.convert('L'), where); full = [(r, c, cell) for r, c, cell in bag.cells(im) if (r, c) not in big and bag.filled(cell)]; out = []
     with ThreadPoolExecutor(4) as pool: found = list(pool.map(lambda x: bag.look(x[2]), full))
     for (r, c, _), f in zip(full, found):
-        if f and f[2] and f[0] in book['stack']: out.append((book['stack'][f[0]][0] * f[1], left + c * size, top + r * size, left + (c + 1) * size, top + (r + 1) * size))
-    return out, 0 if any(f and not f[2] for f in found) else sum(x[0] for x in out), where
+        if f and f[2] and f[0] in book['stack']: out.append((book['stack'][f[0]][0] * f[1], left + c * size, top + r * size, left + (c + 1) * size, top + (r + 1) * size, shaky(f[0], book)))
+    return out, 0 if any(f and not f[2] for f in found) else sum(x[0] for x in out if not x[5]), where
 
 
 def covered(lines, where):
@@ -105,14 +109,14 @@ def covered(lines, where):
 
 def tags(P, im, lines, book):
     """[(picture, its shadow, left, top)] of everything a tap shows."""
-    chaos = (book['stack'].get('Chaos Orb') or [15])[0]; out = []; listed = rewards(lines, book); best = max((x[0] for x in listed), default=0)
-    for worth, _, _, (_, x0, y0, x1, y1) in listed:
-        pic, m = P.tag(*paint.split(worth, book), best=len(listed) > 1 and worth == best); w, h = pic.width - 2 * m, pic.height - 2 * m; gap = P.u(14)
+    chaos = (book['stack'].get('Chaos Orb') or [15])[0]; out = []; listed = rewards(lines, book); best = max((x[0] for x in listed if not shaky(x[1], book)), default=0)
+    for worth, name, _, (_, x0, y0, x1, y1) in listed:
+        doubt = shaky(name, book); pic, m = P.tag(*paint.split(worth, book), best=len(listed) > 1 and worth == best and not doubt, shaky=doubt); w, h = pic.width - 2 * m, pic.height - 2 * m; gap = P.u(14)
         x = x0 - gap - w if x0 - gap - w > 0 else x1 + gap; out.append((pic, m, x, (y0 + y1 - h) / 2))
     found, total, where = in_bag(im, book)
-    for worth, x0, y0, x1, y1 in found:
+    for worth, x0, y0, x1, y1, doubt in found:
         if worth < 1: continue  # nobody picks up a tag for that
-        pic, m = P.tag(*paint.split(worth, book), best=worth >= chaos, small=True); out.append((pic, m, x1 - (pic.width - 2 * m), y1 - (pic.height - 2 * m)))
+        pic, m = P.tag(*paint.split(worth, book), best=worth >= chaos and not doubt, small=True, shaky=doubt); out.append((pic, m, x1 - (pic.width - 2 * m), y1 - (pic.height - 2 * m)))
     if total >= 1 and not covered(lines, where): pic, m = P.tag(*paint.split(total, book), best=True); out.append((pic, m, where[0], where[1] - (pic.height - 2 * m) - P.u(10)))
     return out
 
