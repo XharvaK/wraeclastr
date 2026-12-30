@@ -127,11 +127,23 @@ def about(change, names):
     return change['kind'] in ('skill', 'quality', 'socket', 'support') and bool(re.search(rf"(?:^|skill )(?:{'|'.join(map(re.escape, names))})\b", change['text'])) if names else False
 
 
+_changes = {}
+
+
+def changes_between(older, newer):
+    """What changed between two saved imports. They never change themselves, so each pair is read once."""
+    key = tuple((os.fspath(p), os.path.getmtime(p)) for p in (older, newer)) + (core.stamp(core.DB),)
+    if key not in _changes:
+        if len(_changes) > 200: _changes.clear()
+        _changes[key] = character.changes(character.load(older), character.load(newer))
+    return _changes[key]
+
+
 def journal(snaps, names=(), limit=9):
     """Latest changes across the saved imports, newest first. Pure XP gains are skipped."""
     out = []
     for older, newer in reversed(list(zip(snaps, snaps[1:]))[-12:]):
-        out += [dict(at=os.path.getmtime(newer), kind=e['kind'], text=e['text']) for e in character.changes(character.load(older), character.load(newer)) if e['kind'] != 'xp' and not about(e, names)]
+        out += [dict(at=os.path.getmtime(newer), kind=e['kind'], text=e['text']) for e in changes_between(older, newer) if e['kind'] != 'xp' and not about(e, names)]
         if len(out) >= limit: break
     out += [dict(at=d['at'], kind='death', text=f"Died in {d['where']}" if d['where'] else 'Died') for d in (gamelog.session() or {}).get('deaths', [])[-5:]]
     return sorted(out, key=lambda e: -e['at'])[:limit]

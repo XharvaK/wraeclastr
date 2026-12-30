@@ -76,10 +76,15 @@ def log():
     return _cache['log']
 
 
-def week_of(name, end=None):
-    """Its price on the 7 days up to that one, None where there is none."""
+def week(end=None):
+    """The stacks of the 7 days up to that one. Asked once for many names: every look at the log is a look at its folder."""
     d = log()
-    return [(d.get(before(end or day(), b), {}).get('stack', {}).get(name) or [None])[0] for b in range(WEEK - 1, -1, -1)]
+    return [d.get(before(end or day(), b), {}).get('stack', {}) for b in range(WEEK - 1, -1, -1)]
+
+
+def week_of(name, end=None, days=None):
+    """Its price on the 7 days up to that one, None where there is none."""
+    return [(x.get(name) or [None])[0] for x in (week(end) if days is None else days)]
 
 
 def signal(w):
@@ -94,12 +99,13 @@ def score():
     """How often each signal was right 3 days later, on every day of the log: {'buy': [right, all], 'sell': [right, all]}."""
     d, out = log(), dict(buy=[0, 0], sell=[0, 0]); days = list(d)
     if _cache.get('score'): return _cache['score']
+    weeks = {x: week(x) for x in days}
     for name, (_, vol, *_) in (d[days[-1]].get('stack', {}) if days else {}).items():
         if not vol or vol < TRADED or name in CASH: continue
         for x in days:
             then = before(x, -LATER)
             if then not in d or then == days[-1]: continue  # the last day is not over
-            w = week_of(name, x); s, after = signal(w), (d[then].get('stack', {}).get(name) or [None])[0]
+            w = week_of(name, days=weeks[x]); s, after = signal(w), (d[then].get('stack', {}).get(name) or [None])[0]
             if s and after: out[s][1] += 1; out[s][0] += after > w[-1] if s == 'buy' else after < w[-1]
     _cache['score'] = out
     return out
@@ -113,11 +119,11 @@ def signals():
     d = log()
     if prices.solo() or not d or list(d)[-1] < before(day(), 1): return None
     last = list(d)[-1]; have, today, icons = stash(), d[last], core.read_json(os.path.join(core.DATA, 'icons', 'index.json'), {})
-    ex, purse, out = today.get('exalted') or 0, max(1, have.get('Divine Orb', 0) / 3), dict(sell=[], keep=[], buy=[])
+    seven = week(last); ex, purse, out = today.get('exalted') or 0, max(1, have.get('Divine Orb', 0) / 3), dict(sell=[], keep=[], buy=[])
     for name, (price, vol, *_) in today['stack'].items():
-        s = signal(week_of(name, last)) if vol and vol >= TRADED and name not in CASH else None
+        s = signal(week_of(name, days=seven)) if vol and vol >= TRADED and name not in CASH else None
         n = have.get(name, 0); kind = {'sell': 'sell' if n else None, 'buy': 'keep' if n else 'buy' if price <= purse else None}.get(s)
-        if kind: out[kind].append(dict(name=name, n=n, divine=price, exalted=price * ex, worth=price * max(n, 1) * ex, week=round(100 * (price / week_of(name, last)[0] - 1)), price=f'{price:.1f} Divine' if price >= 1 else f'{price * ex:.0f} Exalted', volume=vol, icon=icons.get(name)))
+        if kind: out[kind].append(dict(name=name, n=n, divine=price, exalted=price * ex, worth=price * max(n, 1) * ex, week=round(100 * (price / week_of(name, days=seven)[0] - 1)), price=f'{price:.1f} Divine' if price >= 1 else f'{price * ex:.0f} Exalted', volume=vol, icon=icons.get(name)))
     chaos = today['stack'].get('Chaos Orb', [0])[0] * ex
     out['sell'] = sorted((x for x in out['sell'] if x['worth'] >= chaos), key=lambda x: -x['worth']); out['keep'].sort(key=lambda x: -x['worth']); out['buy'].sort(key=lambda x: -x['volume'])
     return dict({k: v[:SHOWN] for k, v in out.items()}, day=last, right=score(), days=len(d))

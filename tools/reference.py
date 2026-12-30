@@ -66,14 +66,18 @@ def display(i, cls):
 
 def find(name, cls):
     """Ids of the passives with this name for this class. Ascendancy passives count too."""
-    if str(name).isdigit(): return [int(name)] if int(name) in nodes() else []
+    all_ = nodes()
+    if str(name).isdigit(): return [int(name)] if int(name) in all_ else []
     low = str(name).strip().lower()
-    return [i for i in nodes() if (display(i, cls)[0] or '').strip().lower() == low]
+    return [i for i, n in all_.items() if ((n['other'].get(cls) or n)['name'] or '').strip().lower() == low]
 
 
 def usable(i, alloc, cls):
     """Can a road of this character go through that passive?"""
-    n = nodes()[i]
+    return _usable(nodes()[i], alloc, cls)
+
+
+def _usable(n, alloc, cls):
     if n['ascendancy_id'] or n['mastery'] or n['quest'] or not n['name']: return False
     if n['start']: return cls in n['start']
     lock = n['lock']
@@ -82,12 +86,12 @@ def usable(i, alloc, cls):
 
 def distances(alloc, cls):
     """({passive: points}, {passive: the one before it}) from what is allocated."""
-    alloc = set(alloc); start = alloc | {i for i, n in nodes().items() if cls in n['start']}
+    all_, ways = nodes(), adj(); alloc = set(alloc); start = alloc | {i for i, n in all_.items() if cls in n['start']}
     far, before, line = dict.fromkeys(start, 0), dict.fromkeys(start), deque(sorted(start))
     while line:
         u = line.popleft()
-        for v in sorted(adj()[u]):
-            if v in far or not usable(v, alloc, cls): continue
+        for v in sorted(ways[u]):
+            if v in far or not _usable(all_[v], alloc, cls): continue
             far[v], before[v] = far[u] + 1, u; line.append(v)
     return far, before
 

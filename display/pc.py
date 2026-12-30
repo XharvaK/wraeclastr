@@ -196,6 +196,14 @@ def place(mode, screens):
     return r - w - 24, b - h - 72, r - 24, b - 72, False
 
 
+EXTRAS = ('component_crx_cache', 'extensions_crx_cache', 'ProvenanceData', 'ProvenanceDataTensors', 'Edge Wallet', 'Edge Shopping', 'Edge Entity Extraction', 'EdgeLanguageDetectionModel', 'Speech Recognition', 'Edge Sidebar')
+
+
+def tidy():
+    """Edge downloads shopping, wallet and picture models into every folder of its own, 400 MB of them. This window shows one page and needs none."""
+    for name in EXTRAS: shutil.rmtree(os.path.join(BROWSER, name), ignore_errors=True)
+
+
 def open_window(url, mode, log=print):
     """The page in a window without tabs. The game keeps the focus: the small window goes behind everything else, the big one to its own screen."""
     exe = browser()
@@ -206,8 +214,9 @@ def open_window(url, mode, log=print):
         except (AttributeError, OSError): pass
     l, t, r, b, full = place(mode, monitors())
     before = ctypes.windll.user32.GetForegroundWindow() if core.WINDOWS else None
+    if not our_window(): tidy()
     subprocess.Popen([exe, f'--app={url}', f'--user-data-dir={BROWSER}', f'--window-position={l},{t}', f'--window-size={1280 if full else r - l},{720 if full else b - t}', *(['--start-fullscreen'] if full else []),
-                      '--no-first-run', '--no-default-browser-check', '--disable-sync', '--autoplay-policy=no-user-gesture-required',  # the sound for something new, without a click first
+                      '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-component-update', '--autoplay-policy=no-user-gesture-required',  # the sound for something new, without a click first
                       '--disable-features=msEdgeSidebarV2,Translate', '--hide-crash-restore-bubble'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **({} if core.WINDOWS else dict(start_new_session=True)))
     if core.WINDOWS: _settle(before, (l, t, r, b), full, log)
 

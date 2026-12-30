@@ -13,7 +13,7 @@ ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'db')]
 
 # Heaviest files first so they overlap cleanly with shorter ones.
-ORDER = ('test_setup.py', 'test_card.py', 'test_engine.py', 'test_server.py', 'test_facts.py', 'test_hidden.py',
+ORDER = ('test_setup.py', 'test_card.py', 'test_setup_ways.py', 'test_engine.py', 'test_server.py', 'test_facts.py', 'test_hidden.py',
          'test_market.py', 'test_patch.py', 'test_page.py', 'test_characters.py', 'test_filter.py', 'test_bag.py')
 HIDDEN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 LOW = HIDDEN | getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0)

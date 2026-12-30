@@ -1,7 +1,7 @@
 """Reads an import: the character as GGG's server hands it to Path of Building. Skills, supports, items, passives, and what changed
 between two of them. There are no sheet totals in it (Life, Spirit, resistances): totals.py and engine.py work those out.
 """
-import json, os, re, sys
+import functools, json, os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import reference  # noqa: E402
@@ -11,7 +11,8 @@ SOMETIMES = ('utilityMods', 'bondedMods')  # what a charm or flask does while it
 SLOT_NAMES = {'Weapon2': 'Weapon set 2', 'Offhand2': 'Offhand set 2', 'BodyArmour': 'Body armour', 'Helm': 'Helmet', 'Ring2': 'Second ring', 'PassiveJewels': 'Jewel'}
 
 
-def clean(s): return re.sub(r'\[([^\]|]*\|)?([^\]]*)\]', r'\2', s or '')
+@functools.lru_cache(20000)
+def clean(s): return re.sub(r'\[([^\]|]*\|)?([^\]]*)\]', r'\2', s or '')  # the same lines come again in every import and every count
 
 
 def load(path):

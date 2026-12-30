@@ -187,3 +187,21 @@ def test_one_the_player_has_open(service, monkeypatch):
     with service.hidden.borrowed() as start:
         assert start() == service.hidden.TAKEN and service.starts() == 0
         open_[0] = False; assert start() == '' and service.starts() == 1
+
+
+def test_the_window_brings_no_extras_of_edge(tmp_path, monkeypatch):
+    """Edge had put 400 MB of shopping, wallet and picture models into the folder of a window that shows one page."""
+    import pc
+    monkeypatch.setattr(pc, 'BROWSER', str(tmp_path)); started = []
+    for n in ('ProvenanceData', 'Edge Wallet', 'Default'): (tmp_path / n).mkdir(); (tmp_path / n / 'x').write_text('x')
+    monkeypatch.setattr(pc, 'browser', lambda: 'edge'); monkeypatch.setattr(pc, '_settle', lambda *a: None, raising=False); monkeypatch.setattr(pc.subprocess, 'Popen', lambda cmd, **k: started.append(cmd)); monkeypatch.setattr(pc, 'place', lambda *a: (0, 0, 9, 9, False))
+    monkeypatch.setattr(pc, 'our_window', lambda: 1); pc.open_window('http://127.0.0.1/', 'window'); assert (tmp_path / 'ProvenanceData').exists(), 'not under an open window'
+    monkeypatch.setattr(pc, 'our_window', lambda: None); pc.open_window('http://127.0.0.1/', 'window')
+    assert sorted(p.name for p in tmp_path.iterdir()) == ['Default'] and '--disable-component-update' in started[-1]
+
+
+def test_the_usual_port_is_asked_first(monkeypatch):
+    import server
+    asked = []; monkeypatch.setattr(server, 'who_is_there', lambda p: asked.append(p) or (server.HELLO if p == there else None))
+    there = server.PORT; assert server.running_port() == there and asked == [there]
+    there = server.PORT + 2; assert server.running_port() == there, 'and the others only when it is not there'
