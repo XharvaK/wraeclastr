@@ -88,3 +88,18 @@ def test_a_quest_item_has_no_price():
     book = dict(divine=374, stack={"Sevira's Third Signet": [1200.0, 3908, '']}); name = ["Sevira's Third Signet", 218, 18, 498, 46]
     assert overlay.rewards([name, ['Quest Item', 300, 66, 418, 90]], book) == [] and overlay.rewards([name, ['Stack Size: 1/10', 300, 66, 418, 90]], book)
     assert overlay.bag.TWINS.fullmatch("Sevira's First Signet") and not overlay.bag.TWINS.fullmatch('Bloodvial of Sevira')
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='the text recognition is part of Windows')
+def test_words_are_where_they_are_when_windows_sees_a_tilted_picture(tmp_path):
+    """Dec 30, 2026: crooked scenery made Windows take a screen for tilted by 7 degrees, and every tag stood a line too low."""
+    import math
+    im = Image.new('RGB', (1600, 900), 'white'); d = ImageDraw.Draw(im); font = ImageFont.truetype('arial.ttf', 40)
+    for i in range(7): d.text((200, 150 + 90 * i), f'Warding Rune of Number {"ABCDEFG"[i]} and some more words', 'black', font)
+    im.rotate(-6, fillcolor='white').save(tmp_path / 'a.png'); r = overlay.Reader()
+    try:
+        if not r.start(): pytest.skip('no text recognition here')
+        got = r.read(tmp_path / 'a.png')
+    finally: r.close()
+    first = min((l for l in got if 'Warding' in l[0]), key=lambda l: l[2]); a = math.radians(6); x, y = 200 - 800, 172 - 450  # where the first line begins, turned like the picture
+    assert abs(first[1] - (x * math.cos(a) - y * math.sin(a) + 800)) < 30 and abs(first[2] - (x * math.sin(a) + y * math.cos(a) + 450 - 20)) < 30, first

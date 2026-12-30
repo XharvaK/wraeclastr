@@ -19,9 +19,13 @@ while ($null -ne ($path = $in.ReadLine())) {
         $stream = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream((New-Object System.IO.MemoryStream (, [System.IO.File]::ReadAllBytes($path))))
         $decoder = Wait-For ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
         $bitmap = Wait-For ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
-        $said = Wait-For ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult]); $bitmap.Dispose(); $stream.Dispose(); $rows = @()
+        $said = Wait-For ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult]); $w = $bitmap.PixelWidth; $h = $bitmap.PixelHeight; $bitmap.Dispose(); $stream.Dispose(); $rows = @()
+        # crooked things in the picture make Windows take it for tilted, and then its places are those in a picture turned straight. A screen is never tilted: turn them back
+        $turn = if ($null -ne $said.TextAngle) { $said.TextAngle * [Math]::PI / 180 } else { 0 }; $cos = [Math]::Cos($turn); $sin = [Math]::Sin($turn)
         foreach ($l in $said.Lines) {
-            $r = @($l.Words | ForEach-Object { $_.BoundingRect })
+            $r = @($l.Words | ForEach-Object { $b = $_.BoundingRect; $x = $b.Left + $b.Width / 2 - $w / 2; $y = $b.Top + $b.Height / 2 - $h / 2
+                $mx = $x * $cos - $y * $sin + $w / 2; $my = $x * $sin + $y * $cos + $h / 2
+                [pscustomobject]@{ Left = $mx - $b.Width / 2; Right = $mx + $b.Width / 2; Top = $my - $b.Height / 2; Bottom = $my + $b.Height / 2 } })
             $rows += , @($l.Text, [int]($r | ForEach-Object { $_.Left } | Measure-Object -Minimum).Minimum, [int]($r | ForEach-Object { $_.Top } | Measure-Object -Minimum).Minimum, [int]($r | ForEach-Object { $_.Right } | Measure-Object -Maximum).Maximum, [int]($r | ForEach-Object { $_.Bottom } | Measure-Object -Maximum).Maximum)
         }
         $out.WriteLine((ConvertTo-Json -InputObject @($rows) -Compress -Depth 4))

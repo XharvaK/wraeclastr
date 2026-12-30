@@ -111,8 +111,10 @@ def covered(lines, where):
 def tags(P, im, lines, book):
     """[(picture, its shadow, left, top)] of everything a tap shows."""
     chaos = (book['stack'].get('Chaos Orb') or [15])[0]; out = []; listed = rewards(lines, book); best = max((x[0] for x in listed if not shaky(x[1], book)), default=0)
-    for worth, name, _, (_, x0, y0, x1, y1) in listed:
-        doubt = shaky(name, book); pic, m = P.tag(*paint.split(worth, book), best=len(listed) > 1 and worth == best and not doubt, shaky=doubt); w, h = pic.width - 2 * m, pic.height - 2 * m; gap = P.u(14)
+    ends = [l[3] for *_, l in listed if COUNT.match(l[0])]
+    for worth, name, _, (text, x0, y0, x1, y1) in listed:
+        lost = not COUNT.match(text) and any(abs(e - x1) < P.u(16) for e in ends); x0 -= P.u(34) if lost else 0  # a line of the same list whose "3x" was not read
+        doubt = lost or shaky(name, book); pic, m = P.tag(*paint.split(worth, book), best=len(listed) > 1 and worth == best and not doubt, shaky=doubt); w, h = pic.width - 2 * m, pic.height - 2 * m; gap = P.u(14)
         x = x0 - gap - w if x0 - gap - w > 0 else x1 + gap; out.append((pic, m, x, (y0 + y1 - h) / 2))
     found, total, where = in_bag(im, book)
     for worth, x0, y0, x1, y1, doubt in found:
