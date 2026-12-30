@@ -8,27 +8,33 @@
   coach.py overlay --stop         ends it
 
 One key does two things. A tap looks at the screen once and puts a price next to everything that has one: the choices of a list, and what is in the bag.
-Another tap takes the prices away. Holding it shows the rates top left and what is next bottom left, and letting go hides it all.
+With an item open it reads that instead, and says whether to wear it and what it sells for: no pointer and no copying, so it works with a gamepad.
+The prices go when the list does: with the button, the key or the click that closes it, or with another tap. Holding it shows the rates top left and what is next bottom left, and letting go hides it all.
 By itself it shows only: an item you copied, a map the coach looked at, a new level, a line from the coach, and what was sold.
 
 It is a program of its own next to the game: it reads nothing of the game's memory, changes none of its files, presses no key and clicks nothing. It looks at
-the screen once for each press by hand, as GGG's rules for tools ask, and that picture stays on this PC. The game has to run in a window without a border.
+the screen once for each press by hand, as GGG's rules for tools ask, and that picture stays on this PC. While prices stand there it asks Windows which
+buttons and keys are down, only to notice that the list was closed, and keeps nothing of it. The game has to run in a window without a border.
 """
 import argparse, ctypes, difflib, json, os, re, subprocess, sys, threading, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'tools')]
-import bag, core, now, paint, pc, prices, shop  # noqa: E402
+import bag, core, now, paint, pc, prices, shop, tooltip, verdict  # noqa: E402
 
 LOOK = core.Mine('auto', 'overlay.png')  # the last picture of the screen
+CLOSE = core.Mine('auto', 'overlay_item.png')  # the part of it with the item, larger
 STOP = core.Mine('auto', 'overlay.stop')
 HOLD = .3        # seconds after which a press is a hold
-STAYS = 9        # seconds the prices stay: the list under them may be gone by then
+STAYS = 30       # seconds the prices stay when a gamepad is in use that Windows does not show us, so nobody hears the button that closes the list
+WALK = .5        # seconds a stick or the cross is held until it is walking or scrolling, and no longer a step to the next choice
 LOW = 330        # how far above the lower edge the list ends, on a screen 1440 high: the globe with the life is below it
 SMALL = .75      # the two corners against the sizes in paint.py
 TRADED = 1       # Divine a day. Below that hardly anybody buys the thing, and its price may be anything
 STICKS = 0x00C0  # both sticks pressed, as Windows numbers the buttons of a gamepad
+CROSS = 0x000F   # its four directions
+QUIET = {*range(0x10, 0x13), *range(0xA0, 0xA6), 0x14, 0x5B, 0x5C, 0x90, 0x91, *range(0xC3, 0xDB)}  # Shift, Ctrl, Alt and the like close nothing. The last ones are a gamepad that Windows shows as keys
 
 
 # ---------- what has a price on the screen ----------
@@ -124,6 +130,15 @@ def tags(P, im, lines, book):
     return out
 
 
+def doubted(card, unread):
+    """A verdict about an item with a line that could not be read: said on the card, and never "worth nothing"."""
+    if not unread: return card
+    c = dict(card, watch=[f'Not read: {unread[0]}', *(card.get('watch') or [])][:2])
+    if c.get('word') == 'Vendor it': c.update(word='Not sure', tone='keep', price='', coin=None, note='One line is missing')
+    elif c.get('word') == 'Sell it': c['more'] = True
+    return c
+
+
 # ---------- windows that are only a picture ----------
 
 if core.WINDOWS:
@@ -132,7 +147,7 @@ if core.WINDOWS:
 
     class BLEND(ctypes.Structure): _fields_ = [('op', ctypes.c_byte), ('flags', ctypes.c_byte), ('alpha', ctypes.c_ubyte), ('format', ctypes.c_byte)]
     class HEAD(ctypes.Structure): _fields_ = [('size', wintypes.DWORD), ('w', wintypes.LONG), ('h', wintypes.LONG), ('planes', wintypes.WORD), ('bits', wintypes.WORD), ('rest', wintypes.DWORD * 6)]
-    class PAD(ctypes.Structure): _fields_ = [('packet', wintypes.DWORD), ('buttons', wintypes.WORD), ('rest', ctypes.c_byte * 10)]
+    class PAD(ctypes.Structure): _fields_ = [('packet', wintypes.DWORD), ('buttons', wintypes.WORD), ('lt', ctypes.c_ubyte), ('rt', ctypes.c_ubyte), ('lx', ctypes.c_short), ('ly', ctypes.c_short), ('rx', ctypes.c_short), ('ry', ctypes.c_short)]
     for f, back, args in ((u32.CreateWindowExW, H, [wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD] + [ctypes.c_int] * 4 + [H] * 4), (u32.ShowWindow, wintypes.BOOL, [H, ctypes.c_int]), (u32.DestroyWindow, wintypes.BOOL, [H]),
                           (u32.UpdateLayeredWindow, wintypes.BOOL, [H, H, P_(wintypes.POINT), P_(wintypes.SIZE), H, P_(wintypes.POINT), wintypes.DWORD, P_(BLEND), wintypes.DWORD]), (u32.GetDC, H, [H]), (u32.ReleaseDC, ctypes.c_int, [H, H]),
                           (u32.SetWindowPos, wintypes.BOOL, [H, H] + [ctypes.c_int] * 4 + [wintypes.UINT]), (u32.GetAsyncKeyState, ctypes.c_short, [ctypes.c_int]), (g32.CreateCompatibleDC, H, [H]), (g32.DeleteDC, wintypes.BOOL, [H]), (g32.DeleteObject, wintypes.BOOL, [H]),
@@ -167,12 +182,51 @@ class Sheet:
     def close(self): u32.DestroyWindow(self.h); g32.SelectObject(self.dc, self.old); g32.DeleteObject(self.bmp); g32.DeleteDC(self.dc)
 
 
+# ---------- when the list under the prices is gone ----------
+
+class Hands:
+    """Tells from the buttons that the list, or the item, is closed. Nobody has to look at the screen for that. A step to the next choice closes no list."""
+
+    def __init__(self, own): self.own, self.before, self.since, self.walked = own, None, None, False
+
+    def heard(self, now_, keys, pad=None):
+        """'closed', 'step' or None. keys: what is down. pad: (buttons, a trigger pulled, left stick tilted, right stick tilted) or None."""
+        buttons, trigger, left, right = pad or (0, False, False, False); step = bool(buttons & CROSS or left)
+        down = {k for k in keys if k != self.own and k not in QUIET} | {('pad', i) for i in range(16) if buttons & ~CROSS & 1 << i} | ({'trigger'} if trigger else set()) | ({'right'} if right else set())
+        new, first = down - (down if self.before is None else self.before), step and self.since is None and self.before is not None; begun, self.before = self.before is None, down
+        if not step: self.since, self.walked = None, False
+        elif first or begun: self.since = now_
+        if new: return 'closed'
+        if step and not self.walked and now_ - self.since > WALK: self.walked = True; return 'closed'
+        return 'step' if first else None
+
+
+class Pads:
+    """The gamepad, if Windows shows one. Asking for one that is not there is slow, so that happens every three seconds."""
+
+    def __init__(self):
+        self.x, self.n, self.asked = None, None, 0
+        try: self.x = ctypes.WinDLL('xinput1_4')
+        except OSError: say('no gamepad support in this Windows')
+
+    def state(self):
+        if not self.x: return None
+        s = PAD()
+        if self.n is not None and self.x.XInputGetState(self.n, ctypes.byref(s)) == 0: return s
+        self.n = None
+        if time.time() - self.asked < 3: return None
+        self.asked = time.time(); self.n = next((n for n in range(4) if self.x.XInputGetState(n, ctypes.byref(s)) == 0), None); return s if self.n is not None else None
+
+
+tilted = lambda x, y: x * x + y * y > 16000 ** 2
+
+
 # ---------- the program ----------
 
 class Overlay:
     def __init__(self, key='End', pad=False, demo=False):
         self.key, self.pad, self.demo = pc.KEYS[key.lower()], pad, demo; self.reader, self.jobs, self.layers, self.state, self.busy = Reader(), [], {}, None, False
-        self.lock, self.seen, self.rect, self.paint, self.end = threading.Lock(), {}, (0, 0, 2560, 1440), paint.Paint(), False; self.level = self.gone = None
+        self.lock, self.seen, self.rect, self.paint, self.end = threading.Lock(), {}, (0, 0, 2560, 1440), paint.Paint(), False; self.level = self.gone = self.beside = None; self.one, self.asked = threading.Lock(), 0; self.open = 0; self.pads = None  # open: a number for what the last tap saw, 0 when it is closed
 
     def put(self, name, sheets):
         """From any thread: what stands there now under that name. The window itself is made by the thread that keeps them."""
@@ -205,8 +259,8 @@ class Overlay:
     def copied(self):
         c = core.read_json(now.COPIED, {})
         if not self.fresh('copied', c.get('at')): return
-        pic, m = self.paint.verdict(c); point = wintypes.POINT(); u32.GetCursorPos(ctypes.byref(point)); l, t, r, b = self.rect; edge = self.paint.u(60)
-        self.put('item', [(pic, m, l + edge if point.x > (l + r) / 2 else r - edge - pic.width + 2 * m, t + self.paint.u(330), 14, 0)])  # on the other side than the pointer, where the game shows the item
+        pic, m = self.paint.verdict(c); point = wintypes.POINT(); u32.GetCursorPos(ctypes.byref(point)); l, t, r, b = self.rect; edge = self.paint.u(60); at = self.beside[0] if self.beside and time.time() - self.beside[1] < 45 else point.x
+        self.put('item', [(pic, m, l + edge if at > (l + r) / 2 else r - edge - pic.width + 2 * m, t + self.paint.u(330), self.stays() if self.beside and self.open else 14, 0)])  # on the other side than the pointer, where the game shows the item
 
     def whats_new(self):
         s, u = self.state or {}, self.paint.u; said, card, who = s.get('said') or {}, core.read_json(now.MAPCARD, None) or {}, s.get('character') or {}
@@ -223,19 +277,40 @@ class Overlay:
     def warm(self):
         """The pictures of all things are loaded before the first tap, which took five seconds without this."""
         from PIL import Image
-        try: bag.look(Image.effect_noise((72, 72), 60).convert('RGB')); prices.load()
+        try: bag.look(Image.effect_noise((72, 72), 60).convert('RGB')); prices.load(); tooltip.bases(); tooltip.known()
         except Exception as e: say(f'warm: {type(e).__name__}: {e}')
 
+    def item(self, im, spot):
+        """The item that is open, read closely, then the same card as for a copied one. A newer tap takes over: the older one says nothing more."""
+        self.asked = mine = self.asked + 1; close = os.fspath(CLOSE)
+        def look(pic): pic.save(close, compress_level=1); return self.reader.read(close)
+        got = tooltip.read(im, spot, look)
+        if not got: return False
+        self.beside = (self.rect[0] + spot['middle'], time.time()); say(f"read {got['base']['name']}" + (f", not clear: {'; '.join(got['unread'])}" if got['unread'] else ''))
+        def put(card, first=None): return verdict.show(doubted(card, got['unread']), first) if mine == self.asked else first
+        def judge():
+            with self.one:
+                if mine != self.asked: return
+                try: verdict.look(got['text'], put)
+                except (Exception, SystemExit) as e: say(f'item: {type(e).__name__}: {e}'); self.news('That did not work', 'Tell your coach', stays=4)
+        threading.Thread(target=judge, daemon=True).start(); return True
+
+    def stays(self): return None if self.pads and self.pads.n is not None else STAYS
+
     def tap(self, window):
-        """One look at the screen, then the prices."""
+        """One look at the screen, then the prices, unless the list was closed in the meantime."""
         if self.busy: return
-        self.busy = True
+        self.busy = True; self.open = mine = time.time()
         try:
-            start = time.time(); im = pc.picture_of(window); path = os.fspath(LOOK); im.save(path, compress_level=1); book = prices.load()
+            start = time.time(); im = pc.picture_of(window); path = os.fspath(LOOK); self.beside = None; im.save(path, compress_level=1); book = prices.load()
             if not book['stack']: return self.news('No prices yet', 'They come in a minute')
-            with ThreadPoolExecutor(1) as pool: words = pool.submit(self.reader.read, path); lines = words.result(); found = tags(self.paint, im, lines, book)
-            l, t = self.rect[:2]; self.put('tags', [(pic, m, l + x, t + y, STAYS, 0) for pic, m, x, y in found])
-            if not found: self.news('Nothing with a price here', stays=3)
+            with ThreadPoolExecutor(1) as pool: words = pool.submit(self.reader.read, path); lines = words.result(); spots = tooltip.find(lines)
+            if spots and self.item(im, spots[0]): return
+            found = tags(self.paint, im, lines, book)
+            l, t = self.rect[:2]; gems = any(re.search(r'skill level \d+\s*:', x[0], re.I) for x in lines)
+            if self.open != mine: return say('closed before the prices were there')
+            self.put('tags', [(pic, m, l + x, t + y, self.stays(), 0) for pic, m, x, y in found])
+            if not found: self.news('No prices for skill gems' if gems else 'Nothing with a price here', 'Ask your coach' if gems else '', stays=3)
             say(f'{len(found)} prices in {time.time() - start:.1f} s')
         except Exception as e: say(f'tap: {type(e).__name__}: {e}'); self.news('That did not work', 'Tell your coach', stays=4)
         finally: self.busy = False
@@ -251,16 +326,24 @@ class Overlay:
         if not self.state: return self.news('One moment', stays=2)
         self.put('look', [(*x, None, self.paint.u(50)) for x in self.glance()])
 
-    def pressed(self, xinput):
+    def pressed(self, pad):
         if u32.GetAsyncKeyState(self.key) & 0x8000: return True
-        if not (self.pad and xinput): return False
-        s = PAD(); return xinput.XInputGetState(0, ctypes.byref(s)) == 0 and s.buttons & STICKS == STICKS
+        return bool(self.pad and pad and pad.buttons & STICKS == STICKS)
+
+    def watch(self, pad):
+        """While something of a tap stands there: is what it belongs to still open?"""
+        keys = {k for k in range(1, 0xFF) if u32.GetAsyncKeyState(k) & 0x8000}; said = self.hands.heard(time.time(), keys, pad and (pad.buttons, max(pad.lt, pad.rt) > 60, tilted(pad.lx, pad.ly), tilted(pad.rx, pad.ry)))
+        if said == 'closed': self.shut()
+        elif said == 'step' and self.beside and self.layers.get('item'): self.put('item', []); self.open = 0
+
+    def shut(self):
+        """It is closed: the prices go, and the card of an item that was read from the screen."""
+        self.open = 0
+        if self.layers.get('tags'): self.put('tags', [])
+        if self.beside and self.layers.get('item'): self.put('item', [])
 
     def run(self):
-        u32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4)); xinput = None
-        if self.pad:
-            try: xinput = ctypes.WinDLL('xinput1_4')
-            except OSError: say('no gamepad support in this Windows')
+        u32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4)); self.pads = Pads(); self.hands = Hands(self.key)
         threading.Thread(target=self.reader.start, daemon=True).start(); threading.Thread(target=self.warm, daemon=True).start(); threading.Thread(target=self.follow, daemon=True).start()
         down, held, last, msg, began, looked, front = None, False, time.time(), wintypes.MSG(), time.time(), 0, None; script = self.script() if self.demo else None
         while not (os.path.exists(STOP) or self.demo and time.time() - began > 20):
@@ -274,12 +357,14 @@ class Overlay:
                 for x in (x for l in self.layers.values() for x in l): x.show(bool(front) or self.demo)
             if script: next(script, None)
             elif front:
-                on = self.pressed(xinput)
+                pad = self.pads.state(); on = self.pressed(pad)
+                if self.open: self.watch(None if on else pad)
+                else: self.hands = Hands(self.key)
                 if on and down is None: down, held = t, False
                 elif on and not held and t - down > HOLD: held = True; self.hold()
                 elif not on and down is not None:
                     if held: self.put('look', [])
-                    elif self.layers.get('tags'): self.put('tags', [])
+                    elif self.layers.get('tags') or self.beside and self.open and self.layers.get('item'): self.asked += 1; self.shut()
                     else: threading.Thread(target=self.tap, args=(front,), daemon=True).start()
                     down = None
             elif down is not None: down = None; self.put('look', [])
