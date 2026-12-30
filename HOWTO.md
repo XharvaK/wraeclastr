@@ -202,7 +202,7 @@ and what the filter does not know. Every step from 2 up has a beam and a sound. 
 
 **`least_gear = "5 chaos"`** is a higher bar for gear and uniques alone, for a player who does not want to stop for less. Orbs and everything else that stacks go on by `least`. It is stricter in other ways too, so that what shows sells the way it drops:
 
-- A unique shows when four out of five of its base bring that much. A gamble only shows when the average is a Divine Orb or more.
+- A unique shows when four out of five of its base bring that much. A gamble shows too, where one of them is worth a Divine Orb or more and the average is at least a tenth of that. It is only bright when the average is a Divine Orb itself.
 - Not identified gear needs the item level the market was asked about, and an extra socket or quality only counts on plain bases.
 - Twice as many have to be for sale for that price or more as for less.
 - Drops of a special kind and charms have to sell as well. About 60 more questions for `coach.py resale`, which keeps the answers for every bar.

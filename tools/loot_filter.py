@@ -352,7 +352,8 @@ def step_of(ex, line, divine): return 4 if ex >= divine else 3 if ex >= 5 * line
 def unique_steps(book, line, sure=False):
     """{base: step or None} for every base of a unique with a price. A unique on the ground only shows its base, so it counts what one of that base
     brings on average, and the ones that are often for sale are the ones that drop often. None: not worth a click. sure: four out of five have to bring that much, so that hardly any is
-    a disappointment. Only where a jackpot makes the average a Divine Orb or more it may be a gamble."""
+    a disappointment. A gamble shows as well, where one of them is worth a Divine Orb or more and the average is still a tenth of that. It shines bright only
+    when the average is a Divine Orb itself."""
     by, out = collections.defaultdict(list), {}
     for _, base, ex, count in book['uniques']: by[base].append((ex, max(count, 1)))
     for base, x in by.items():
@@ -360,6 +361,7 @@ def unique_steps(book, line, sure=False):
         if sure:
             good = sum(n for e, n in x if e >= .97 * line) >= .8 * sum(n for _, n in x)
             out[base] = (max(step_of(mean, line, book['divine']), 2) if good else 3) if good or mean >= max(book['divine'], line) else None
+            if out[base] is None and book['divine'] and max(e for e, _ in x) >= max(book['divine'], line) and mean >= book['divine'] / 10: out[base] = 2
             continue
         out[base] = max(step_of(mean, line, book['divine']), 2) if mean >= .97 * line else None
         if out[base] == 4 and min(e for e, _ in x) < line: out[base] = 3  # mostly junk with a jackpot in it

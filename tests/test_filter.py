@@ -286,6 +286,9 @@ def test_gear_has_a_bar_of_its_own(world, quick):
     book = dict(divine=300, uniques=[['Fine', 'Wide Belt', 80, 90], ['Dull', 'Wide Belt', 1, 10], ['Luck', 'Iron Ring', 280, 40], ['Junk', 'Iron Ring', 1, 60], ['Mage', 'Heavy Belt', 90000, 1], ['Waist', 'Heavy Belt', 1, 99], ['Cheap', 'Silk Robe', 20, 9]])
     assert lf.unique_steps(book, high, True) == {'Wide Belt': 2, 'Iron Ring': None, 'Heavy Belt': 3, 'Silk Robe': None}, 'four out of five, or a jackpot worth the gamble'
     assert lf.unique_steps(book, high)['Iron Ring'], 'without a bar of its own the average counts'
+    rare = dict(divine=300, uniques=[['Astra', 'Stellar Amulet', 400, 13], ['Dud', 'Stellar Amulet', 1, 87], ['Gnash', 'Wide Belt', 60000, 1], ['Buckle', 'Wide Belt', 1, 999], ['Sin', 'Amethyst Ring', 170, 50], ['Flame', 'Amethyst Ring', 1, 50],
+                                     ['Once', 'Iron Ring', 400, 1], ['Often', 'Iron Ring', 1, 99]])
+    assert lf.unique_steps(rare, high, True) == {'Stellar Amulet': 2, 'Wide Belt': 2, 'Amethyst Ring': None, 'Iron Ring': None}, 'a big winner behind a cheap base shows, one that hardly ever comes does not'
     text = NS + '\nShow # $type->exoticbases $tier->x !x\n\tRarity Normal Magic Rare\n\tBaseType == "Dusk Ring" "Gloam Ring"\n'
     b = resale.Bar(high); key = lambda **q: resale.key(q)
     for t, under, over in ((5, 0, 30), (4, 2, 30), (3, 8, 12)): b.d['known'][key(rarity='rare', kind='accessory.ring', tier=t, ilvl=resale.FROM)] = dict(under=under, over=over)
