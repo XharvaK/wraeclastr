@@ -34,6 +34,17 @@ def test_a_price_list_fills_the_days_nobody_played(world):
     assert trends.log()[trends.day()]['exalted'] == 300
 
 
+def test_one_odd_trade_makes_no_price(world):
+    """On Dec 31 two Regal Shards were 66 Exalted, on the same page as a Regal Orb for 0.7."""
+    book = lambda back=0: dict(at=time.time() - back * 86400, divine=300, uniques=[], stack={'Regal Shard': [33, .6, 'Currency'], 'Regal Orb': [.7, 100, 'Currency'], 'Rune': [27, .2, 'Runes'], 'Sold a lot': [27, 50, 'Runes'], 'New': [27, .2, 'Runes']})
+    for name in ('Regal Shard', 'Rune', 'Sold a lot'): fill(name, [1 / 300] * 5, last=trends.before(trends.day(), 4))
+    d = book(3); trends.steady(d); assert {n: x[0] for n, x in d['stack'].items()} == {'Regal Shard': .07, 'Regal Orb': .7, 'Rune': 1, 'Sold a lot': 27, 'New': 27}
+    trends.keep(d, dict(stack={}, uniques={})); there = trends.log()[trends.before(trends.day(), 3)]['stack']['Rune']; assert there == [.0033333, .2, .09], 'the log has both'
+    for back in (2, 1): d = book(back); trends.steady(d); trends.keep(d, dict(stack={}, uniques={}))
+    d = book(); [trends.add(trends.before(trends.day(), n), {'Rune': [1 / 300, .2, .09]}, {}) for n in range(1, 5)]; trends.steady(d); assert d['stack']['Rune'][0] == 27, 'it stayed up, so it is the price now'
+    assert d['stack']['Regal Shard'][0] == .07 and trends.signals() is not None and trends.score() is not None, 'never more than a tenth of its orb'
+
+
 def test_sell_and_keep_are_about_the_stash_and_buy_is_what_one_can_afford(world):
     fill('Chaos Orb', [.04] * 7); fill('Falling', FALL); fill('Not Mine', FALL); fill('Rising', RISE); fill('Too Dear', RISE); fill('Cheap', [x / 100 for x in RISE]); fill('Rare', [x / 100 for x in RISE], volume=2)
     core.write_json(farm.STASH, {'Falling': 3, 'Rising': 1, 'Divine Orb': 9, 'Gone': 0}); s = trends.signals()

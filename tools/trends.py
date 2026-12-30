@@ -9,7 +9,7 @@ Everything is in Divine Orbs, the one orb that holds its value. The rule was tes
 (276 things): what rose for a week mostly went on rising, what fell for a week mostly went on falling. So a high is no reason to sell and
 a low is no reason to buy. It is a small edge and no promise, score() counts on the player's own log how often it was right.
 """
-import datetime, os, re, sys, time
+import datetime, os, re, statistics, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core, farm, prices  # noqa: E402
@@ -18,6 +18,8 @@ DAYS = os.path.join(core.PLAYER, 'prices')
 WEEK, LATER = 7, 3               # days a signal looks back, days after which it is judged
 MOVE, TURN, EDGE = .15, .05, .2  # the change in a week, the one in 3 days that a buy also needs, how close to the end of the week's range
 TRADED = 50                      # Divine a day, below that a price says little
+THIN, LEAP = 1, 4                # Divine a day, below that one odd trade makes the price. How many times the usual price is such a leap
+SHARDS = {'Regal Shard': 'Regal Orb', "Artificer's Shard": "Artificer's Orb", 'Chance Shard': 'Orb of Chance', 'Transmutation Shard': 'Orb of Transmutation', 'Alchemy Shard': 'Orb of Alchemy'}  # ten make one
 CASH = ('Divine Orb', 'Chaos Orb', 'Exalted Orb')  # money, the rates are for that
 SHOWN = 3
 
@@ -35,15 +37,29 @@ def add(name, stack, uniques, over=True, **rates):
     if new != old: os.makedirs(folder(), exist_ok=True); core.write_json(path, new)
 
 
+def steady(d):
+    """Takes out what one odd trade did to a price list. What hardly trades and suddenly asks for many times its usual price gets the usual one, and
+    a shard is never worth more than a tenth of its orb. What was asked stays under 'raw': the log keeps it too, so a price that stays up counts after some days."""
+    days = [x.get('stack', {}) for name, x in log().items() if name < day(d['at'])][-WEEK:]; stack, raw = d['stack'], {}
+    for n, (ex, vol, t) in stack.items():
+        was = [x[n][-1] if len(x[n]) > 2 else x[n][0] for x in days if n in x]; usual = statistics.median(was) * d['divine'] if len(was) > 2 else 0
+        good = usual if usual and vol < THIN and ex >= LEAP * usual else ex
+        orb = stack.get(SHARDS.get(n), [0])[0]
+        if orb: good = min(good, orb / 10)
+        if good < ex: raw[n] = ex; stack[n] = [round(good, 4 if good < .01 else 2), vol, t]
+    d['raw'] = raw
+
+
 def keep(d, weeks):
     """Log a fresh price list. weeks has poe.ninja's line of the last 7 days for each thing, in percent: it fills the days nobody played."""
     one = lambda ex: float(f"{ex / d['divine']:.5g}")
-    now_ = dict(stack={n: [one(ex), vol] for n, (ex, vol, _) in d['stack'].items()}, uniques={f'{n}, {base}': [one(ex), count] for n, base, ex, count in d['uniques']})
+    raw = d.get('raw', {})
+    now_ = dict(stack={n: [one(ex), vol, *([one(raw[n])] if n in raw else [])] for n, (ex, vol, _) in d['stack'].items()}, uniques={f'{n}, {base}': [one(ex), count] for n, base, ex, count in d['uniques']})
     add(day(d['at']), now_['stack'], now_['uniques'], exalted=d['divine'])
     for back in range(1, WEEK):
         past = {kind: {} for kind in now_}
         for kind, all_ in now_.items():
-            for n, (price, _) in all_.items():
+            for n, (price, *_) in all_.items():
                 w = weeks.get(kind, {}).get(n) or []
                 if len(w) == WEEK and None not in (w[-1], w[-1 - back]) and min(w[-1], w[-1 - back]) > -100: past[kind][n] = [float(f'{price / (1 + w[-1] / 100) * (1 + w[-1 - back] / 100):.5g}'), None]
         if any(past.values()): add(before(day(d['at']), back), past['stack'], past['uniques'], over=False)
@@ -78,7 +94,7 @@ def score():
     """How often each signal was right 3 days later, on every day of the log: {'buy': [right, all], 'sell': [right, all]}."""
     d, out = log(), dict(buy=[0, 0], sell=[0, 0]); days = list(d)
     if _cache.get('score'): return _cache['score']
-    for name, (_, vol) in (d[days[-1]].get('stack', {}) if days else {}).items():
+    for name, (_, vol, *_) in (d[days[-1]].get('stack', {}) if days else {}).items():
         if not vol or vol < TRADED or name in CASH: continue
         for x in days:
             then = before(x, -LATER)
@@ -98,7 +114,7 @@ def signals():
     if prices.solo() or not d or list(d)[-1] < before(day(), 1): return None
     last = list(d)[-1]; have, today, icons = stash(), d[last], core.read_json(os.path.join(core.DATA, 'icons', 'index.json'), {})
     ex, purse, out = today.get('exalted') or 0, max(1, have.get('Divine Orb', 0) / 3), dict(sell=[], keep=[], buy=[])
-    for name, (price, vol) in today['stack'].items():
+    for name, (price, vol, *_) in today['stack'].items():
         s = signal(week_of(name, last)) if vol and vol >= TRADED and name not in CASH else None
         n = have.get(name, 0); kind = {'sell': 'sell' if n else None, 'buy': 'keep' if n else 'buy' if price <= purse else None}.get(s)
         if kind: out[kind].append(dict(name=name, n=n, divine=price, exalted=price * ex, worth=price * max(n, 1) * ex, week=round(100 * (price / week_of(name, last)[0] - 1)), price=f'{price:.1f} Divine' if price >= 1 else f'{price * ex:.0f} Exalted', volume=vol, icon=icons.get(name)))

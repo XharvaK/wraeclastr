@@ -67,9 +67,8 @@ def fetch():
                     out['uniques'].append([x['name'], x['baseType'], round(ex, 4 if ex < .01 else 2), x.get('listingCount') or 0])
                     if str(x.get('icon')).startswith('https://web.poecdn.com/'): out['pictures'][f"{x['name']}, {x['baseType']}"] = x['icon']
                     weeks['uniques'][f"{x['name']}, {x['baseType']}"] = (x.get('sparkLine') or {}).get('data')
-    core.write_json(FILE, out)
     import trends  # it reads the prices of this file
-    trends.keep(out, weeks)
+    trends.steady(out); core.write_json(FILE, out); trends.keep(out, weeks)
     return out
 
 
