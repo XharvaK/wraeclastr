@@ -88,14 +88,19 @@ def large(gray, where):
 
 
 def in_bag(im, book):
-    """([(worth, left, top, right, bottom of its square)], what all of it is worth, where the bag is) for a picture of the whole screen."""
+    """([(worth, left, top, right, bottom of its square)], what all of it is worth or 0 when a stack could not be counted, where the bag is) for a picture of the whole screen."""
     where = bag.place(im)
     if not where: return [], 0, None
     left, top, size = where; big = large(im.convert('L'), where); full = [(r, c, cell) for r, c, cell in bag.cells(im) if (r, c) not in big and bag.filled(cell)]; out = []
     with ThreadPoolExecutor(4) as pool: found = list(pool.map(lambda x: bag.look(x[2]), full))
     for (r, c, _), f in zip(full, found):
         if f and f[2] and f[0] in book['stack']: out.append((book['stack'][f[0]][0] * f[1], left + c * size, top + r * size, left + (c + 1) * size, top + (r + 1) * size))
-    return out, sum(x[0] for x in out), where
+    return out, 0 if any(f and not f[2] for f in found) else sum(x[0] for x in out), where
+
+
+def covered(lines, where):
+    """Does the text about an item lie over the bag? Then what is under it is not counted, and a sum would be too small. A number on a stack is short, such a line is not."""
+    left, top, size = where; return any(x1 - x0 > 2.2 * size and x1 > left and x0 < left + bag.WIDE * size and y1 > top and y0 < top + bag.HIGH * size for _, x0, y0, x1, y1 in lines)
 
 
 def tags(P, im, lines, book):
@@ -108,7 +113,7 @@ def tags(P, im, lines, book):
     for worth, x0, y0, x1, y1 in found:
         if worth < 1: continue  # nobody picks up a tag for that
         pic, m = P.tag(*paint.split(worth, book), best=worth >= chaos, small=True); out.append((pic, m, x1 - (pic.width - 2 * m), y1 - (pic.height - 2 * m)))
-    if total >= 1: pic, m = P.tag(*paint.split(total, book), best=True); out.append((pic, m, where[0], where[1] - (pic.height - 2 * m) - P.u(10)))
+    if total >= 1 and not covered(lines, where): pic, m = P.tag(*paint.split(total, book), best=True); out.append((pic, m, where[0], where[1] - (pic.height - 2 * m) - P.u(10)))
     return out
 
 
@@ -208,6 +213,12 @@ class Overlay:
 
     # what the key does
 
+    def warm(self):
+        """The pictures of all things are loaded before the first tap, which took five seconds without this."""
+        from PIL import Image
+        try: bag.look(Image.effect_noise((72, 72), 60).convert('RGB')); prices.load()
+        except Exception as e: say(f'warm: {type(e).__name__}: {e}')
+
     def tap(self, window):
         """One look at the screen, then the prices."""
         if self.busy: return
@@ -243,7 +254,7 @@ class Overlay:
         if self.pad:
             try: xinput = ctypes.WinDLL('xinput1_4')
             except OSError: say('no gamepad support in this Windows')
-        threading.Thread(target=self.reader.start, daemon=True).start(); threading.Thread(target=self.follow, daemon=True).start()
+        threading.Thread(target=self.reader.start, daemon=True).start(); threading.Thread(target=self.warm, daemon=True).start(); threading.Thread(target=self.follow, daemon=True).start()
         down, held, last, msg, began, looked, front = None, False, time.time(), wintypes.MSG(), time.time(), 0, None; script = self.script() if self.demo else None
         while not (os.path.exists(STOP) or self.demo and time.time() - began > 20):
             t = time.time(); dt, last = t - last, t

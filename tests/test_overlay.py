@@ -56,3 +56,20 @@ def test_it_touches_nothing_in_the_game():
     for f in ('overlay.py', 'paint.py', 'read_text.ps1'):
         with open(os.path.join(ROOT, 'display', f), encoding='utf-8') as x: text = x.read()
         assert not re.search(r'SendInput|keybd_event|mouse_event|SetCursorPos|SendKeys|ReadProcessMemory|WriteProcessMemory|SetWindowsHook|OpenProcess|PostMessage|SendMessage|XInputSetState', text), f
+
+
+def test_no_sum_when_the_text_of_an_item_hides_part_of_the_bag():
+    """Dec 30, 2026, the first real tap: 2.7 Chaos stood over a bag of which two rows were under the text about an orb."""
+    where = (1537, 879, 72); assert overlay.covered([['Unpredictably either upgrades a Normal item', 1504, 866, 2222, 892]], where)
+    assert not overlay.covered([['18', 1545, 1100, 1562, 1118], ['Orb of Chance', 1764, 780, 1960, 805], ['Pick Up  Drop', 1200, 1390, 1900, 1420]], where)
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='the text recognition is part of Windows')
+def test_the_same_picture_can_be_written_again_right_after_it_was_read(tmp_path):
+    """Dec 30, 2026: every second tap failed, because Windows still held the picture of the one before."""
+    from PIL import Image
+    r = overlay.Reader()
+    try:
+        if not r.start(): pytest.skip('no text recognition here')
+        for _ in range(6): Image.new('RGB', (1200, 700), 'gray').save(tmp_path / 'a.png', compress_level=1); assert r.read(tmp_path / 'a.png') == []
+    finally: r.close()
