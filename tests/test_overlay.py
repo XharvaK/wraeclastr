@@ -81,3 +81,10 @@ def test_a_price_nobody_trades_at_is_never_the_best(monkeypatch):
     P = paint.Paint(); real = P.tag; monkeypatch.setattr(P, 'tag', lambda price, coin, **how: drawn.append((price, how['best'], how['shaky'])) or real(price, coin, **how)); monkeypatch.setattr(overlay, 'in_bag', lambda im, book: ([], 0, None))
     overlay.tags(P, None, [['1x Warding Rune of Desperation', 300, 0, 500, 30], ['1x Uncut Skill Gem (Level 19)', 300, 60, 500, 90]], book)
     assert drawn == [('1', False, True), ('20.9', True, False)]
+
+
+def test_a_quest_item_has_no_price():
+    """Dec 30, 2026: Sevira's Third Signet is sold for 3 Divine, but the one that comes with the quest cannot be."""
+    book = dict(divine=374, stack={"Sevira's Third Signet": [1200.0, 3908, '']}); name = ["Sevira's Third Signet", 218, 18, 498, 46]
+    assert overlay.rewards([name, ['Quest Item', 300, 66, 418, 90]], book) == [] and overlay.rewards([name, ['Stack Size: 1/10', 300, 66, 418, 90]], book)
+    assert overlay.bag.TWINS.fullmatch("Sevira's First Signet") and not overlay.bag.TWINS.fullmatch('Bloodvial of Sevira')

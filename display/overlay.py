@@ -67,8 +67,9 @@ def named(text, names):
 
 def rewards(lines, book):
     """[(what it is worth in Exalted, name, how many, its line)] of the lines that name something with a price."""
-    names = {plain(k): k for k in book['stack']}; out = []
+    names = {plain(k): k for k in book['stack']}; out = []; quest = [l for l in lines if plain(l[0]) == 'quest item']
     for l in lines:
+        if any(0 < q[2] - l[2] < 5 * (l[4] - l[2]) and q[1] < l[3] and q[3] > l[1] for q in quest): continue  # the name above "Quest Item"
         if got := named(l[0], names): out.append((book['stack'][got[0]][0] * got[1], *got, l))
     return out
 

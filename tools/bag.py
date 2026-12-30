@@ -185,6 +185,9 @@ def tier(cell):
     return len(bars) if len(bars) in TIERS and max(b[1] for b in bars) - min(b[1] for b in bars) <= 2 else 0
 
 
+TWINS = re.compile(r"Sevira's (?:First|Second|Third) Signet")  # a quest item looks the same as the one that is sold for Divines
+
+
 def look(cell):
     """(name, how many, is it certain) of a cell with something in it that has a price, otherwise None."""
     got = match(cell)
@@ -201,7 +204,7 @@ def look(cell):
         if not name:  # the same picture for several: the cheapest, and it says so
             cost = prices.load()['stack']; name = min(names, key=lambda x: cost.get(x, [0])[0]); sure = False
     else: name = names[0]
-    return name, n, sure
+    return None if TWINS.fullmatch(name) else (name, n, sure)  # Dec 30, 2026: the player had the quest item, and it cannot be sold
 
 
 # ---------- the whole bag ----------
