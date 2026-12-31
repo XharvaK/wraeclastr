@@ -7,7 +7,8 @@
   coach.py overlay --demo         everything once, over whatever is on the screen, 20 seconds
   coach.py overlay --stop         ends it
 
-One key does two things. A tap looks at the screen once and puts a price next to everything that has one: the choices of a list, and what is in the bag.
+One key does two things. A tap looks at the screen once and puts a price next to everything that has one: the choices of a list, what is in the bag, and the
+Favours of a Ritual, uniques too when `coach.py bag --pictures` got their pictures.
 With an item open it reads that instead, and says whether to wear it and what it sells for: no pointer and no copying, so it works with a gamepad.
 The prices go when the list does: with the button, the key or the click that closes it, or with another tap. Holding it shows the rates top left and what is next bottom left, and letting go hides it all.
 By itself it shows only: an item you copied, a map the coach looked at, a new level, a line from the coach, and what was sold.
@@ -21,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'tools')]
-import bag, core, now, paint, pc, prices, shop, tooltip, verdict  # noqa: E402
+import bag, core, favours, now, paint, pc, prices, shop, tooltip, verdict  # noqa: E402
 
 LOOK = core.Mine('auto', 'overlay.png')  # the last picture of the screen
 CLOSE = core.Mine('auto', 'overlay_item.png')  # the part of it with the item, larger
@@ -31,6 +32,7 @@ STAYS = 30       # seconds the prices stay when a gamepad is in use that Windows
 WALK = .5        # seconds a stick or the cross is held until it is walking or scrolling, and no longer a step to the next choice
 LOW = 330        # how far above the lower edge the list ends, on a screen 1440 high: the globe with the life is below it
 SMALL = .75      # the two corners against the sizes in paint.py
+NEAR = 12        # how close the picture of a small thing has to be where a line next to it is covered. Up to that it is no piece of a large one
 TRADED = 1       # Divine a day. Below that hardly anybody buys the thing, and its price may be anything
 STICKS = 0x00C0  # both sticks pressed, as Windows numbers the buttons of a gamepad
 CROSS = 0x000F   # its four directions
@@ -102,8 +104,9 @@ def in_bag(im, book):
     """([(worth, left, top, right, bottom of its square, is the price shaky)], what all of it is worth or 0 when a stack could not be counted, where the bag is) for a picture of the whole screen."""
     where = bag.place(im)
     if not where: return [], 0, None
-    left, top, size = where; big = large(im.convert('L'), where); full = [(r, c, cell) for r, c, cell in bag.cells(im) if (r, c) not in big and bag.filled(cell)]; out = []
-    with ThreadPoolExecutor(4) as pool: found = list(pool.map(lambda x: bag.look(x[2]), full))
+    left, top, size = where; big = large(im.convert('L'), where); full = [(r, c, cell) for r, c, cell in bag.cells(im) if bag.filled(cell)]; out = []
+    def look(x): got = bag.look(x[2]); return got if x[:2] not in big or got and got[2] and bag.match(x[2])[0][0] <= NEAR else None  # an orb can reach over the line as well: Jan 1, 2027, 19 Exalted Orbs without a price
+    with ThreadPoolExecutor(4) as pool: found = list(pool.map(look, full))
     for (r, c, _), f in zip(full, found):
         if f and f[2] and f[0] in book['stack']: out.append((book['stack'][f[0]][0] * f[1], left + c * size, top + r * size, left + (c + 1) * size, top + (r + 1) * size, shaky(f[0], book)))
     return out, 0 if any(f and not f[2] for f in found) else sum(x[0] for x in out if not x[5]), where
@@ -127,6 +130,14 @@ def tags(P, im, lines, book):
         if worth < 1: continue  # nobody picks up a tag for that
         pic, m = P.tag(*paint.split(worth, book), best=worth >= chaos and not doubt, small=True, shaky=doubt); out.append((pic, m, x1 - (pic.width - 2 * m), y1 - (pic.height - 2 * m)))
     if total >= 1 and not covered(lines, where): pic, m = P.tag(*paint.split(total, book), best=True); out.append((pic, m, where[0], where[1] - (pic.height - 2 * m) - P.u(10)))
+    return out
+
+
+def favour_tags(P, found, book):
+    """The same for the Favours of a Ritual, on the lower right corner of each. Also what is worth less than an Exalted Orb, so that no tag means: not known."""
+    chaos = (book['stack'].get('Chaos Orb') or [15])[0]; best = max((x[1] for x in found if not x[2]), default=0); out = []
+    for name, worth, doubt, _, _, x1, y1 in found:
+        pic, m = P.tag(*paint.split(worth, book), best=worth == best >= chaos and not doubt, small=True, shaky=doubt); out.append((pic, m, x1 - (pic.width - 2 * m), y1 - (pic.height - 2 * m)))
     return out
 
 
@@ -187,7 +198,7 @@ class Sheet:
 class Hands:
     """Tells from the buttons that the list, or the item, is closed. Nobody has to look at the screen for that. A step to the next choice closes no list."""
 
-    def __init__(self, own): self.own, self.before, self.since, self.walked = own, None, None, False
+    def __init__(self, own): self.own, self.before, self.since, self.walked, self.scrolls = own, None, None, False, True  # scrolls: does the list move when the stick is held? A window full of squares does not
 
     def heard(self, now_, keys, pad=None):
         """'closed', 'step' or None. keys: what is down. pad: (buttons, a trigger pulled, left stick tilted, right stick tilted) or None."""
@@ -197,7 +208,7 @@ class Hands:
         if not step: self.since, self.walked = None, False
         elif first or begun: self.since = now_
         if new: return 'closed'
-        if step and not self.walked and now_ - self.since > WALK: self.walked = True; return 'closed'
+        if step and not self.walked and now_ - self.since > WALK: self.walked = True; return 'closed' if self.scrolls else 'step'
         return 'step' if first else None
 
 
@@ -226,7 +237,7 @@ tilted = lambda x, y: x * x + y * y > 16000 ** 2
 class Overlay:
     def __init__(self, key='End', pad=False, demo=False):
         self.key, self.pad, self.demo = pc.KEYS[key.lower()], pad, demo; self.reader, self.jobs, self.layers, self.state, self.busy = Reader(), [], {}, None, False
-        self.lock, self.seen, self.rect, self.paint, self.end = threading.Lock(), {}, (0, 0, 2560, 1440), paint.Paint(), False; self.level = self.gone = self.beside = None; self.one, self.asked = threading.Lock(), 0; self.open = 0; self.pads = None  # open: a number for what the last tap saw, 0 when it is closed
+        self.lock, self.seen, self.rect, self.paint, self.end = threading.Lock(), {}, (0, 0, 2560, 1440), paint.Paint(), False; self.level = self.gone = self.beside = None; self.one, self.asked = threading.Lock(), 0; self.open = 0; self.pads, self.still, self.hands = None, False, Hands(self.key)  # still: is the item that was read the one that is open now? open: a number for what the last tap saw, 0 when it is closed
 
     def put(self, name, sheets):
         """From any thread: what stands there now under that name. The window itself is made by the thread that keeps them."""
@@ -260,7 +271,7 @@ class Overlay:
         c = core.read_json(now.COPIED, {})
         if not self.fresh('copied', c.get('at')): return
         pic, m = self.paint.verdict(c); point = wintypes.POINT(); u32.GetCursorPos(ctypes.byref(point)); l, t, r, b = self.rect; edge = self.paint.u(60); at = self.beside[0] if self.beside and time.time() - self.beside[1] < 45 else point.x
-        self.put('item', [(pic, m, l + edge if at > (l + r) / 2 else r - edge - pic.width + 2 * m, t + self.paint.u(330), self.stays() if self.beside and self.open else 14, 0)])  # on the other side than the pointer, where the game shows the item
+        self.put('item', [(pic, m, l + edge if at > (l + r) / 2 else r - edge - pic.width + 2 * m, t + self.paint.u(330), self.stays() if self.beside and self.open and self.still else 14, 0)])  # on the other side than the pointer, where the game shows the item
 
     def whats_new(self):
         s, u = self.state or {}, self.paint.u; said, card, who = s.get('said') or {}, core.read_json(now.MAPCARD, None) or {}, s.get('character') or {}
@@ -277,7 +288,7 @@ class Overlay:
     def warm(self):
         """The pictures of all things are loaded before the first tap, which took five seconds without this."""
         from PIL import Image
-        try: bag.look(Image.effect_noise((72, 72), 60).convert('RGB')); prices.load(); tooltip.bases(); tooltip.known()
+        try: bag.look(Image.effect_noise((72, 72), 60).convert('RGB')); prices.load(); tooltip.bases(); tooltip.known(); favours.known()
         except Exception as e: say(f'warm: {type(e).__name__}: {e}')
 
     def item(self, im, spot):
@@ -286,7 +297,7 @@ class Overlay:
         def look(pic): pic.save(close, compress_level=1); return self.reader.read(close)
         got = tooltip.read(im, spot, look)
         if not got: return False
-        self.beside = (self.rect[0] + spot['middle'], time.time()); say(f"read {got['base']['name']}" + (f", not clear: {'; '.join(got['unread'])}" if got['unread'] else ''))
+        self.beside, self.still = (self.rect[0] + spot['middle'], time.time()), True; say(f"read {got['base']['name']}" + (f", not clear: {'; '.join(got['unread'])}" if got['unread'] else ''))
         def put(card, first=None): return verdict.show(doubted(card, got['unread']), first) if mine == self.asked else first
         def judge():
             with self.one:
@@ -304,13 +315,15 @@ class Overlay:
         try:
             start = time.time(); im = pc.picture_of(window); path = os.fspath(LOOK); self.beside = None; im.save(path, compress_level=1); book = prices.load()
             if not book['stack']: return self.news('No prices yet', 'They come in a minute')
-            with ThreadPoolExecutor(1) as pool: words = pool.submit(self.reader.read, path); lines = words.result(); spots = tooltip.find(lines)
-            if spots and self.item(im, spots[0]): return
-            found = tags(self.paint, im, lines, book)
+            with ThreadPoolExecutor(2) as pool: words, ritual = pool.submit(self.reader.read, path), pool.submit(favours.read, im, book); lines = words.result(); spots = tooltip.find(lines); offered = ritual.result()
+            self.hands.scrolls = offered is None; opened = bool(spots) and self.item(im, spots[0])
+            if opened and offered is None: return
+            found = ([] if opened else tags(self.paint, im, lines, book)) + favour_tags(self.paint, offered or [], book)  # with a Favour open: its card, and the prices of the others next to it
             l, t = self.rect[:2]; gems = any(re.search(r'skill level \d+\s*:', x[0], re.I) for x in lines)
             if self.open != mine: return say('closed before the prices were there')
             self.put('tags', [(pic, m, l + x, t + y, self.stays(), 0) for pic, m, x, y in found])
-            if not found: self.news('No prices for skill gems' if gems else 'Nothing with a price here', 'Ask your coach' if gems else '', stays=3)
+            if offered is not None and not favours.known(): self.news('Uniques have no pictures yet', 'Ask your coach')
+            elif not found and not opened: self.news('No prices for skill gems' if gems else 'Nothing with a price here', 'Ask your coach' if gems else '', stays=3)
             say(f'{len(found)} prices in {time.time() - start:.1f} s')
         except Exception as e: say(f'tap: {type(e).__name__}: {e}'); self.news('That did not work', 'Tell your coach', stays=4)
         finally: self.busy = False
@@ -334,7 +347,9 @@ class Overlay:
         """While something of a tap stands there: is what it belongs to still open?"""
         keys = {k for k in range(1, 0xFF) if u32.GetAsyncKeyState(k) & 0x8000}; said = self.hands.heard(time.time(), keys, pad and (pad.buttons, max(pad.lt, pad.rt) > 60, tilted(pad.lx, pad.ly), tilted(pad.rx, pad.ry)))
         if said == 'closed': self.shut()
-        elif said == 'step' and self.beside and self.layers.get('item'): self.put('item', []); self.open = 0
+        elif said == 'step' and self.beside and self.layers.get('item'):
+            self.put('item', []); self.still = False
+            if not self.layers.get('tags'): self.open = 0  # the prices of a Ritual stay, for the next one
 
     def shut(self):
         """It is closed: the prices go, and the card of an item that was read from the screen."""
@@ -343,7 +358,7 @@ class Overlay:
         if self.beside and self.layers.get('item'): self.put('item', [])
 
     def run(self):
-        u32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4)); self.pads = Pads(); self.hands = Hands(self.key)
+        u32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4)); self.pads = Pads()
         threading.Thread(target=self.reader.start, daemon=True).start(); threading.Thread(target=self.warm, daemon=True).start(); threading.Thread(target=self.follow, daemon=True).start()
         down, held, last, msg, began, looked, front = None, False, time.time(), wintypes.MSG(), time.time(), 0, None; script = self.script() if self.demo else None
         while not (os.path.exists(STOP) or self.demo and time.time() - began > 20):

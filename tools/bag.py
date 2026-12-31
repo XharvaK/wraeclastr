@@ -2,7 +2,8 @@
 """What is in the bag, and what is it worth? One press of a key in the game, one look at the screen, and the page says it.
 
   coach.py bag --key Home      which key it is. --key off switches it off
-  coach.py bag --pictures      gets the pictures of the items (about 640 small ones, 3 MB, from poe.ninja). Again after a new league
+  coach.py bag --pictures      gets the pictures of the items (about 640 small ones, 3 MB, from poe.ninja, and for the Favours of a Ritual
+                               about 510 uniques, 10 MB, from the game's own server). Again after a new league
   coach.py bag file.png        the same with a picture of the whole screen that is there already
 
 GGG's rules for tools allow one look at the screen for each key that is pressed by hand (https://www.pathofexile.com/developer/docs), so nothing here
@@ -326,7 +327,9 @@ def show(found, strange=(), fresh=True):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='coach.py bag', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('picture', nargs='?'); ap.add_argument('--key'); ap.add_argument('--pictures', action='store_true'); a = ap.parse_args(argv); core.utf8()
-    if a.pictures: pictures()
+    if a.pictures:
+        import favours
+        pictures(); favours.pictures()
     if a.key is not None:
         if not core.WINDOWS: raise SystemExit('The key for the bag only works in Windows so far.')
         s = core.settings(); core.save_settings({**s, 'bag': {**s['bag'], 'key': '' if a.key.lower() in ('off', 'no', 'none', '') else a.key}})

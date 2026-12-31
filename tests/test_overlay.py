@@ -103,3 +103,11 @@ def test_words_are_where_they_are_when_windows_sees_a_tilted_picture(tmp_path):
     finally: r.close()
     first = min((l for l in got if 'Warding' in l[0]), key=lambda l: l[2]); a = math.radians(6); x, y = 200 - 800, 172 - 450  # where the first line begins, turned like the picture
     assert abs(first[1] - (x * math.cos(a) - y * math.sin(a) + 800)) < 30 and abs(first[2] - (x * math.sin(a) + y * math.cos(a) + 450 - 20)) < 30, first
+
+
+def test_an_orb_that_reaches_over_the_line_still_counts(monkeypatch):
+    """Jan 1, 2027: 19 Exalted Orbs without a price, because their picture touches the line to the square below."""
+    im = Image.new('RGB', (2560, 1440)); book = dict(stack={'Exalted Orb': [1, 900, 'Currency']})
+    monkeypatch.setattr(overlay.bag, 'place', lambda im: (1537, 879, 72)); monkeypatch.setattr(overlay.bag, 'cells', lambda im: [(0, 0, 'orb'), (2, 0, 'piece')]); monkeypatch.setattr(overlay.bag, 'filled', lambda c: True); monkeypatch.setattr(overlay, 'large', lambda gray, where: {(0, 0), (2, 0)})
+    monkeypatch.setattr(overlay.bag, 'look', lambda c: ('Exalted Orb', 19, True)); monkeypatch.setattr(overlay.bag, 'match', lambda c: [(11 if c == 'orb' else 16, ['Exalted Orb'], '')])
+    out, total, _ = overlay.in_bag(im, book); assert [x[0] for x in out] == [19] and total == 19
