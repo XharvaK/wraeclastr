@@ -5,7 +5,7 @@
   coach.py filter --dry     only says what would be in it
   coach.py filter --set own_gear no      what the player said, without opening a file. Also: strictness 0 to 6 or auto, only_mine yes or no,
                                          least "1 chaos", least_gear "5 chaos", hide "Belts", show "Sapphire Ring", name "...", asked no (wants none)
-  coach.py filter --set hide Runes       every rune that brings less than "least"
+  coach.py filter --set hide Runes       every rune that brings less than "least". The word Essences does the same for those
   coach.py filter --unset hide "Belts"   takes that back
   coach.py filter --get     downloads NeverSink's filter again (7 files, about 2 MB, from github.com/NeverSinkDev/NeverSink-Filter-for-PoE2)
 
@@ -37,7 +37,7 @@ TOP, GOOD, QUIET = looks.look('yours', 3), looks.look('yours', 2), looks.look('y
 FINE = [x for x in looks.look('yours', 1, icon=False) if not x.startswith('SetTextColor')]  # letters in the colour of its rarity
 MINE, MINE_QUIET, TODO = GOOD, QUIET, looks.look('yours', 1)
 ORBS = 'Stackable Currency'  # under "show" in the profile: every orb
-RUNES = 'Runes'  # under "hide" in the profile: every rune that brings less than "least", by the prices of the day the filter is written
+KINDS = ('Runes', 'Essences')  # words for "hide" in the profile: every one of that kind that brings less than "least", by the prices of the day the filter is written
 LOUD, WELL = 40, 8  # what sells, by its price in Exalted
 SELLS, SELLS_UNIQUE = ({LOUD: looks.look(f, 3), WELL: looks.look(f, 2, '')} for f in ('orb', 'unique'))
 
@@ -374,7 +374,7 @@ def ground(n, names_known, text, book=None):
     out, mine, look = [], core.profile()['filter'], looks.look
     book = book or made_with(); line, said = resale.least(book); high, asks = resale.least(book, gear=True); sure = bool(mine['least_gear']); bar = resale.Bar(high, sure=sure); d = bar.everything(); maps = f'AreaLevel >= {SPAN}'
     if book.get('league') != prices.league(): book = dict(stack={}, uniques=[], divine=0)
-    if RUNES in mine['hide']: mine = dict(mine, hide=[*mine['hide'], *(k for k, v in book['stack'].items() if v[2] == RUNES and k not in mine['show'])])
+    kinds = {k for k in KINDS if k in mine['hide']}; mine = dict(mine, hide=[*mine['hide'], *(k for k, v in book['stack'].items() if v[2] in kinds and k not in mine['show'])])
     add = lambda *x: out.append(block(*x))
     real = lambda x: sorted(b for b in x if b in names_known)
     def bases(show, why, conditions, x, lines=()):
