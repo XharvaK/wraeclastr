@@ -185,7 +185,7 @@ PROFILE_SHAPE = {
              'protect': ([], 'words of a line that new gear must not take away, for example "Freeze Duration"')},
     'waystones': {'watch': ([], 'words in a waystone that this build cannot stand')},
     'filter': {'strictness': ('auto', 'auto follows your act, or a number from 0 (soft) to 6 (very strict)'),
-               'show': ([], 'base types that always show, for example "Sapphire Ring". "Stackable Currency" means every orb and shard, also what is worth nothing'),
+               'show': ([], 'base types that always show, for example "Sapphire Ring". "Normal Utility Belt" shows only the white ones. "Stackable Currency" means every orb and shard, also what is worth nothing'),
                'hide': ([], 'item classes that never show unless unique, for example "Belts". "Runes" means every rune that brings less than "least"'),
                'own_gear': (True, 'false when this character buys its gear: in maps the filter then lights up none for it'),
                'only_mine': (False, 'true hides gear for other classes: all of it in the acts, rare gear in maps unless it is valuable'),

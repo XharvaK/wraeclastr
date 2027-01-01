@@ -320,3 +320,15 @@ def test_runes_and_essences_hide_until_they_sell(world):
             return lf.first(lf.blocks_of(lf.ground(NEED, NAMES | {name}, NS, book=b) + '\n' + lf.paint(NS, 1)), BaseType=name, Class=kind, AreaLevel=80, StackSize=1)[0]
         world['filter']['hide'] = [word]; assert shows(70) and not shows(3) and not shows(.5), word
         world['filter']['hide'] = []; assert shows(3), word
+
+
+def test_only_the_white_ones_of_a_base(world):
+    """Jan 1, 2027: people buy white Utility Belts for their Orbs of Chance, while belts as such stay hidden."""
+    answers(world, []); item = dict(BaseType='Heavy Belt', Class='Belts', AreaLevel=80); world['filter']['hide'] = ['Belts']; names = NAMES | {'Belts'}
+    shows = lambda blocks, rarity: (lambda b: bool(b and b[0]))(lf.first(lf.blocks_of(blocks), Rarity=rarity, **item))
+    made = lambda: (lf.ground(NEED, names, NS), lf.layer(NEED, dict(unique={lf.LOUD: [], lf.WELL: []}, gem={}, stack={lf.LOUD: [], lf.WELL: []}), names))
+    for x in made(): assert not shows(x, 'Normal')
+    world['filter']['show'] = ['Normal Heavy Belt']
+    for x in made():
+        assert shows(x, 'Normal') and not shows(x, 'Magic') and not shows(x, 'Rare')
+        look = lf.first(lf.blocks_of(x), Rarity='Normal', **item)[3]; assert not any('Sound' in l or 'PlayEffect' in l for l in look)
