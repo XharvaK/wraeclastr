@@ -23,6 +23,7 @@ LAST = core.Mine('auto', 'bag.png')
 N = 32          # a cell and a picture are compared at this size
 SURE, APART = 17, 4   # how far off a match may be, and how much worse the next one has to be. With less between them the two have a duel
 NEARER = 1.4          # by how much one has to win it
+NEAR = 12             # how close the picture has to be where a line next to the square is covered. Up to that it is no piece of a larger thing
 BLUE = (1, 1, 28)     # the ground under a thing in the bag
 WIDE, HIGH = 12, 5
 TIERS = {2: 'Greater ', 3: 'Perfect '}
@@ -279,22 +280,57 @@ def filled(cell):
     return sum(blue(cell.getpixel((round(w * x), round(h * y)))) for x, y in ((.94, .05), (.94, .5), (.94, .94), (.5, .96), (.06, .94), (.05, .5), (.5, .04))) >= 2
 
 
+def whole(gray, where):
+    """[the squares of it] for each thing that is larger than one: its picture covers the thin line to the next square."""
+    left, top, size = where; off, out = max(2, round(size / 18)), []
+    for r in range(HIGH):
+        for c in range(WIDE):
+            for down in (0, 1):
+                if r + down >= HIGH or c + 1 - down >= WIDE: continue
+                seen = 0
+                for k in range(1, 16):
+                    x, y = (round(left + c * size + size * k / 16), round(top + (r + 1) * size)) if down else (round(left + (c + 1) * size), round(top + r * size + size * k / 16))
+                    at = lambda d: gray.getpixel((x, y + d) if down else (x + d, y)); seen += max(at(-1), at(0), at(1)) > max(at(-off), at(off)) + 4
+                if seen > 11: continue
+                both = {(r, c), (r + down, c + 1 - down)}; out = [g for g in out if not g & both] + [both.union(*(g for g in out if g & both))]
+    return out
+
+
+def seen(im):
+    """([(row, column, cell, what look() says)] of every square with something in it, whole() without the orbs) for a picture of the whole screen. A piece
+    of a helmet looks like many a small thing: Jan 1, 2027, two helmets were Bloodvials for 1.2 Divine. An orb can reach over the line as well, so a
+    square under something larger counts when its picture is very close."""
+    p = place(im)
+    if not p: return [], []
+    groups = whole(im.convert('L'), p); big = set().union(*groups); full = [x for x in cells(im) if filled(x[2])]
+    def one(x):
+        if x[:2] not in big: return look(x[2])
+        got = match(x[2])[0][0] <= NEAR and look(x[2]); return got if got and got[2] else None
+    with ThreadPoolExecutor(4) as pool: found = [(*x, got) for x, got in zip(full, pool.map(one, full))]
+    orbs = {x[:2] for x in found if x[3]}; return found, [g - orbs for g in groups]
+
+
 def small(cell):
-    """The cell as a picture that fits into the page's data."""
+    """The cell, or a larger thing, as a square picture that fits into the page's data."""
     import base64, io
+    from PIL import Image
+    if cell.width != cell.height: s = max(cell.size); square = Image.new('RGB', (s, s), BLUE); square.paste(cell, ((s - cell.width) // 2, (s - cell.height) // 2)); cell = square
     out = io.BytesIO(); cell.resize((72, 72)).save(out, 'WEBP', quality=80); return 'data:image/webp;base64,' + base64.b64encode(out.getvalue()).decode()
 
 
 def read(im, strange=None):
-    """[(name, how many, is it certain)] of everything in the bag that has a price, the same things put together, and ('', cells, True) for those with
-    something else in them: into the list strange go pictures of the first eight. The screen's picture stays until the next one."""
+    """[(name, how many, is it certain)] of everything in the bag that has a price, the same things put together, and ('', how many, True) for
+    everything else: into the list strange go pictures of the first eight. The screen's picture stays until the next one."""
     os.makedirs(os.path.dirname(os.fspath(LAST)), exist_ok=True); im.crop((im.width // 2, round(im.height * .55), im.width, im.height)).save(os.fspath(LAST))  # the corner with the bag, not the chat
-    got = {}
-    for _, _, cell in cells(im):
-        if filled(cell):
-            found = look(cell) or ('', 1, True)
-            if not found[0] and strange is not None and len(strange) < 8: strange.append(small(cell))
-            n, sure = got.get(found[0], (0, True)); got[found[0]] = n + found[1], sure and found[2]
+    got, (found, groups), had = {}, seen(im), set()
+    for r, c, cell, f in found:
+        if (r, c) in had: continue
+        if not f:
+            f, mine = ('', 1, True), next((g for g in groups if (r, c) in g), {(r, c)}); had |= mine
+            if strange is not None and len(strange) < 8:
+                if len(mine) > 1: left, top, size = place(im); rows, cols = zip(*mine); cell = im.crop([round(v) for v in (left + min(cols) * size + 1, top + min(rows) * size + 1, left + (max(cols) + 1) * size, top + (max(rows) + 1) * size)])
+                strange.append(small(cell))
+        n, sure = got.get(f[0], (0, True)); got[f[0]] = n + f[1], sure and f[2]
     return [(name, n, sure) for name, (n, sure) in got.items()]
 
 
@@ -310,7 +346,7 @@ def show(found, strange=(), fresh=True):
     """The card on the page, best first. What is worth a Chaos Orb or more gets a large picture there. strange: small pictures of what has no price."""
     p = prices.load(); rows = sorted(((p['stack'][name][0] * n, name, n, sure) for name, n, sure in found if name in p['stack']), reverse=True)
     if not known()['files']: return say('No pictures yet', ['Ask your coach to get the pictures of the items.'])
-    other = sum(n for name, n, _ in found if name not in p['stack']); rest = [f"{'One square' if other == 1 else f'{other} squares'} with something I have no price for"] if other else []
+    other = sum(n for name, n, _ in found if name not in p['stack']); rest = [f"{'One thing' if other == 1 else f'{other} things'} I have no price for"] if other else []
     if not rows: return say('Nothing with a price', rest or ['No orbs, runes or the like in sight. Is the bag open?'] + ([] if core.settings()['you']['input'] == 'gamepad' else ['Keep the pointer off your items, what it shows covers the bag']))
     line = lambda r: f"{r[2]} x {r[1]}: {'' if r[3] else 'at least '}{money(r[0], p['divine'])}"
     new = diary.note_bag(found) if fresh else None

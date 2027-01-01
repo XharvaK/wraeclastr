@@ -32,7 +32,6 @@ STAYS = 30       # seconds the prices stay when a gamepad is in use that Windows
 WALK = .5        # seconds a stick or the cross is held until it is walking or scrolling, and no longer a step to the next choice
 LOW = 330        # how far above the lower edge the list ends, on a screen 1440 high: the globe with the life is below it
 SMALL = .75      # the two corners against the sizes in paint.py
-NEAR = 12        # how close the picture of a small thing has to be where a line next to it is covered. Up to that it is no piece of a large one
 TRADED = 1       # Divine a day. Below that hardly anybody buys the thing, and its price may be anything
 STICKS = 0x00C0  # both sticks pressed, as Windows numbers the buttons of a gamepad
 CROSS = 0x000F   # its four directions
@@ -85,31 +84,14 @@ def rewards(lines, book):
 def shaky(name, book): return book['stack'][name][1] < TRADED
 
 
-def large(gray, where):
-    """The squares under things that are larger than one: their picture covers the thin line to the next square. A piece of a sword looks like many a small thing."""
-    left, top, size = where; off, out = max(2, round(size / 18)), set()
-    for r in range(bag.HIGH):
-        for c in range(bag.WIDE):
-            for down in (0, 1):
-                if r + down >= bag.HIGH or c + 1 - down >= bag.WIDE: continue
-                seen = 0
-                for k in range(1, 16):
-                    x, y = (round(left + c * size + size * k / 16), round(top + (r + 1) * size)) if down else (round(left + (c + 1) * size), round(top + r * size + size * k / 16))
-                    at = lambda d: gray.getpixel((x, y + d) if down else (x + d, y)); seen += max(at(-1), at(0), at(1)) > max(at(-off), at(off)) + 4
-                if seen <= 11: out |= {(r, c), (r + down, c + 1 - down)}
-    return out
-
-
 def in_bag(im, book):
     """([(worth, left, top, right, bottom of its square, is the price shaky)], what all of it is worth or 0 when a stack could not be counted, where the bag is) for a picture of the whole screen."""
     where = bag.place(im)
     if not where: return [], 0, None
-    left, top, size = where; big = large(im.convert('L'), where); full = [(r, c, cell) for r, c, cell in bag.cells(im) if bag.filled(cell)]; out = []
-    def look(x): got = bag.look(x[2]); return got if x[:2] not in big or got and got[2] and bag.match(x[2])[0][0] <= NEAR else None  # an orb can reach over the line as well: Jan 1, 2027, 19 Exalted Orbs without a price
-    with ThreadPoolExecutor(4) as pool: found = list(pool.map(look, full))
-    for (r, c, _), f in zip(full, found):
+    left, top, size = where; found, _ = bag.seen(im); out = []
+    for r, c, _, f in found:
         if f and f[2] and f[0] in book['stack']: out.append((book['stack'][f[0]][0] * f[1], left + c * size, top + r * size, left + (c + 1) * size, top + (r + 1) * size, shaky(f[0], book)))
-    return out, 0 if any(f and not f[2] for f in found) else sum(x[0] for x in out if not x[5]), where
+    return out, 0 if any(f and not f[2] for *_, f in found) else sum(x[0] for x in out if not x[5]), where
 
 
 def covered(lines, where):

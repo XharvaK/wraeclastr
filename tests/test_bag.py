@@ -81,7 +81,17 @@ def test_no_bag_on_the_screen(pictures):
 def test_an_empty_cell_and_a_strange_thing_are_nothing(pictures):
     other, round_ = Image.effect_noise((108, 108), 90).convert('RGBA'), Image.new('L', (108, 108)); ImageDraw.Draw(round_).ellipse((14, 14, 94, 94), fill=255); other.putalpha(round_)
     assert bag.read(screen({**pictures, 'x': other}, {(0, 0): ('x', 0, 0)})) == [('', 1, True)]
-    bag.show([('', 3, True), ('Orb of Tests', 2, True)]); assert core.read_json(now.BAG, {})['lines'] == ['2 x Orb of Tests: 2.0 Exalted', '3 squares with something I have no price for']
+    bag.show([('', 3, True), ('Orb of Tests', 2, True)]); assert core.read_json(now.BAG, {})['lines'] == ['2 x Orb of Tests: 2.0 Exalted', '3 things I have no price for']
+
+
+def test_a_piece_of_a_helmet_is_no_small_thing(pictures):
+    """Jan 1, 2027: a corner of each of two helmets was a Bloodvial, together 1.2 Divine that were not there."""
+    im = screen(pictures, {(0, 0): ('a', 4, 0)}); big = Image.new('RGB', (142, 142), (70, 70, 74)); im.paste(big, (1537 + 72 * 5 + 1, 879 + 72 + 1)); p = pictures['b'].resize((70, 70), Image.BOX)
+    im.paste(Image.new('RGB', (70, 70), (0, 0, 28)), (1537 + 72 * 5 + 2, 879 + 72 + 2)); im.paste(p, (1537 + 72 * 5 + 1, 879 + 72 + 1), p)  # a corner that looks like a rune, a bit off
+    odd = []; was = bag.match; bag.match = lambda c: [(v + 5, *x) for v, *x in was(c)]  # as far off as the helmets were
+    try: got = bag.read(im, odd)
+    finally: bag.match = was
+    assert sorted(got) == [('', 1, True), ('Orb of Tests', 4, True)] and len(odd) == 1, got
 
 
 def test_many_kinds_fit_on_the_card(pictures, monkeypatch):

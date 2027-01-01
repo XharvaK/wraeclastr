@@ -35,7 +35,7 @@ def test_a_piece_of_a_sword_is_no_small_thing():
     for r in range(6): d.line((700, 400 + r * size, 700 + 12 * size, 400 + r * size), fill=40)
     d.ellipse((710, 410, 762, 462), fill=150)  # an orb inside its own square
     d.polygon([(860, 480), (980, 480), (980, 740), (860, 740)], fill=120)  # two wide, over the lines between
-    big = overlay.large(im, where); assert (0, 0) not in big and {(2, 2), (2, 3), (3, 2), (3, 3)} <= big and (0, 5) not in big
+    big = set().union(*overlay.bag.whole(im, where)); assert (0, 0) not in big and {(2, 2), (2, 3), (3, 2), (3, 3)} <= big and (0, 5) not in big
 
 
 @pytest.mark.skipif(not paint._font(), reason='this PC has no Sitka')
@@ -108,6 +108,6 @@ def test_words_are_where_they_are_when_windows_sees_a_tilted_picture(tmp_path):
 def test_an_orb_that_reaches_over_the_line_still_counts(monkeypatch):
     """Jan 1, 2027: 19 Exalted Orbs without a price, because their picture touches the line to the square below."""
     im = Image.new('RGB', (2560, 1440)); book = dict(stack={'Exalted Orb': [1, 900, 'Currency']})
-    monkeypatch.setattr(overlay.bag, 'place', lambda im: (1537, 879, 72)); monkeypatch.setattr(overlay.bag, 'cells', lambda im: [(0, 0, 'orb'), (2, 0, 'piece')]); monkeypatch.setattr(overlay.bag, 'filled', lambda c: True); monkeypatch.setattr(overlay, 'large', lambda gray, where: {(0, 0), (2, 0)})
+    monkeypatch.setattr(overlay.bag, 'place', lambda im: (1537, 879, 72)); monkeypatch.setattr(overlay.bag, 'cells', lambda im: [(0, 0, 'orb'), (2, 0, 'piece')]); monkeypatch.setattr(overlay.bag, 'filled', lambda c: True); monkeypatch.setattr(overlay.bag, 'whole', lambda gray, where: [{(0, 0), (2, 0)}])
     monkeypatch.setattr(overlay.bag, 'look', lambda c: ('Exalted Orb', 19, True)); monkeypatch.setattr(overlay.bag, 'match', lambda c: [(11 if c == 'orb' else 16, ['Exalted Orb'], '')])
     out, total, _ = overlay.in_bag(im, book); assert [x[0] for x in out] == [19] and total == 19
