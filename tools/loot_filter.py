@@ -7,6 +7,7 @@
                                          least "1 chaos", least_gear "5 chaos", hide "Belts", show "Sapphire Ring", name "...", asked no (wants none)
   coach.py filter --set hide Runes       every rune that brings less than "least". The word Essences does the same for those
   coach.py filter --set show "Normal Utility Belt"   only the white ones, small and without a sound, also when their class is hidden
+  coach.py filter --set show "Unique Tablet"   every orange one of a class or a base, also when most of them bring less than "least_gear". "Rare Tablet" the yellow ones
   coach.py filter --unset hide "Belts"   takes that back
   coach.py filter --get     downloads NeverSink's filter again (7 files, about 2 MB, from github.com/NeverSinkDev/NeverSink-Filter-for-PoE2)
 
@@ -37,7 +38,7 @@ BARE = 12   # up to that level half of the slots are empty, so a plain piece of 
 TOP, GOOD, QUIET = looks.look('yours', 3), looks.look('yours', 2), looks.look('yours', 2, '')
 FINE = [x for x in looks.look('yours', 1, icon=False) if not x.startswith('SetTextColor')]  # letters in the colour of its rarity
 MINE, MINE_QUIET, TODO = GOOD, QUIET, looks.look('yours', 1)
-WHITE = 'Normal '  # before a base under "show" in the profile: only the white ones of it, and quietly
+ONLY = {'Normal': ('plain', 1), 'Rare': ('rare', 2), 'Unique': ('unique', 2)}  # before a base or a class under "show" in the profile: only the white, yellow or orange ones of it, and how they look
 ORBS = 'Stackable Currency'  # under "show" in the profile: every orb
 KINDS = ('Runes', 'Essences')  # words for "hide" in the profile: every one of that kind that brings less than "least", by the prices of the day the filter is written
 LOUD, WELL = 40, 8  # what sells, by its price in Exalted
@@ -248,7 +249,11 @@ def money(known_, loud, tiered, d=None):
 
 # ---------- the layer ----------
 
-def whites(): return [x[len(WHITE):] for x in core.profile()['filter']['show'] if x.startswith(WHITE)]
+def only(add, rarity, names_known, classes):
+    """The blocks for "Normal Utility Belt", "Rare Tablet" and the like under "show" in the profile."""
+    x = sorted(x.partition(' ')[2] for x in core.profile()['filter']['show'] if x.startswith(rarity + ' '))
+    for word, these in (('Class', [k for k in x if k in classes and k in names_known]), ('BaseType', [k for k in x if k not in classes and k in names_known])):
+        if these: add(True, 'only these of their kind, because the build profile says so', [f'Rarity {rarity}', f'{word} == {names(these)}'], looks.look(*ONLY[rarity]))
 
 
 def layer(n, sells, names_known, classes_known=None):
@@ -260,12 +265,13 @@ def layer(n, sells, names_known, classes_known=None):
     def bases(show, why, conditions, x, look):
         if real(x): add(show, why, [*conditions, f'BaseType == {names(real(x))}'], look)
     bases(True, 'always shown, because the build profile says so', [], [x for x in mine['show'] if x != ORBS], TODO)
-    bases(True, 'the white ones show, because the build profile says so', ['Rarity Normal'], whites(), looks.look('plain', 1))
+    for r in ('Normal', 'Rare'): only(add, r, names_known, classes_known)
     hide_classes = [k for k in mine['hide'] if k in classes_known and k in names_known]
     hide_bases = [k for k in mine['hide'] if k not in classes_known and k in names_known]
     if hide_classes: add(False, 'never shown, because the build profile says so', ['Rarity Normal Magic Rare', f'Class == {names(hide_classes)}'])
     if hide_bases: bases(False, 'never shown, because the build profile says so', ['Rarity Normal Magic Rare'], hide_bases, ())
     for step in (LOUD, WELL): bases(True, f'uniques that sell for {step} Exalted or more', ['Rarity Unique'], sells['unique'][step], SELLS_UNIQUE[step])
+    only(add, 'Unique', names_known, classes_known)
     bases(True, 'uniques that bring little', ['Rarity Unique'], sells['unique'].get(0, []), looks.look('unique', 1))
     for kind, levels in sorted(sells['gem'].items()):
         for k in sorted(levels): add(True, 'an uncut gem that sells very well', [f'GemLevel {k}', f'BaseType "Uncut {kind} Gem"'], looks.look('socket', 3))
@@ -393,11 +399,12 @@ def ground(n, names_known, text, book=None):
     hide_gear_bases, hide_other_bases = [x for x in hide_bases if x in gear_names], [x for x in hide_bases if x not in gear_names]
     top = lambda kinds: [b['name'] for b in gear.bases().values() if (b.get('level') or 0) >= resale.HIGH and class_of(b) in kinds]  # the best bases
     bases(True, 'always shown, because the build profile says so', [], [x for x in mine['show'] if x not in book['stack'] and x != ORBS], look('yours', 1))
-    bases(True, 'the white ones show, because the build profile says so', ['Rarity Normal'], whites(), look('plain', 1))
+    for r in ('Normal', 'Rare'): only(add, r, names_known, all_classes)
     # uniques
     steps = unique_steps(book, high, sure)
     if not sure: add(True, 'a unique with something no price list knows', ['Rarity Unique', 'HasVaalUniqueMod True'], look('unique', 2)); add(True, 'a unique with something no price list knows', ['Rarity Unique', 'TwiceCorrupted True'], look('unique', 2))
     for s in (4, 3, 2): bases(True, f'uniques, step {s}', ['Rarity Unique'], [b for b, x in steps.items() if x == s], look('unique', s))
+    only(add, 'Unique', names_known, all_classes)
     bases(False, f'uniques that bring less than {asks}', [maps, 'Rarity Unique'], [b for b, x in steps.items() if x is None])
     if hide_classes: add(False, 'never shown, because the build profile says so', ['Rarity Normal Magic Rare', f'Class == {names(hide_classes)}'])
     if hide_gear_bases: bases(False, 'never shown, because the build profile says so', ['Rarity Normal Magic Rare'], hide_gear_bases)

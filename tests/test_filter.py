@@ -332,3 +332,16 @@ def test_only_the_white_ones_of_a_base(world):
     for x in made():
         assert shows(x, 'Normal') and not shows(x, 'Magic') and not shows(x, 'Rare')
         look = lf.first(lf.blocks_of(x), Rarity='Normal', **item)[3]; assert not any('Sound' in l or 'PlayEffect' in l for l in look)
+
+
+def test_every_yellow_and_orange_one_of_a_class(world):
+    """Jan 1, 2027: a Wraeclast Besieged asked 2 Exalted on average and 17 Chaos with its best lines, and the filter hid every one of them."""
+    answers(world, []); world['filter']['least_gear'] = '5 chaos'; names, text = NAMES | {'Breach Tablet', 'Abyss Tablet', 'Tablet'}, NS + '\nShow # $type->fragments->generic $tier->b !fragments_b\n\tClass == "Tablet"\n\tSetFontSize 40\n'
+    b = prices.load(); b = {**b, 'uniques': [*b['uniques'], ['Wraeclast Besieged', 'Breach Tablet', 2, 15796], ['Unforeseen Consequences', 'Abyss Tablet', 510, 2709]]}
+    def first(rarity, base='Breach Tablet'): return lf.first(lf.blocks_of(lf.ground(NEED, names, text, book=b) + '\n' + lf.paint(text, 1)), Rarity=rarity, BaseType=base, Class='Tablet', AreaLevel=80)
+    assert not first('Unique')[0]; blue, dear = first('Magic'), first('Unique', 'Abyss Tablet')
+    for wish in ('Tablet', 'Breach Tablet'):
+        world['filter']['show'] = [f'Rare {wish}', f'Unique {wish}']
+        for r, f in (('Rare', 'rare'), ('Unique', 'unique')): it = first(r); assert it[0] and it[3] == lf.looks.look(f, 2), (wish, r)
+        assert first('Magic') == blue and first('Unique', 'Abyss Tablet') == dear, 'the others stay, and a dear one keeps its light'
+    acts = lf.layer(NEED, dict(unique={lf.LOUD: [], lf.WELL: []}, gem={}, stack={lf.LOUD: [], lf.WELL: []}), names); assert 'Breach Tablet' in acts

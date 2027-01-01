@@ -129,6 +129,17 @@ def test_no_question_for_what_has_a_price(asked):
     assert 'IDENTIFY' in appraise.judge(appraise.read(GLOVES + '--------\nUnidentified\n')[0])[1]
 
 
+def test_a_cheap_unique_with_a_top_roll_is_asked_about(asked, monkeypatch):
+    """Jan 1, 2027: 2 Exalted on the list, and "not worth a listing" for one that sold for 17 Chaos."""
+    monkeypatch.setattr(prices, 'load', lambda: dict(at=9e9, divine=300, stack={'Chaos Orb': [15, 1, 'Currency']}, uniques=[['Wraeclast Besieged', 'Breach Tablet', 2, 15796]]))
+    text = lambda rares, pack: f"""Item Class: Tablet\nRarity: Unique\nWraeclast Besieged\nBreach Tablet\n--------\n{{ Unique Modifier }}\nBreaches in Map have {pack}% increased Pack Size
+{{ Unique Modifier }}\nUnstable Breaches in Map spawn {rares}(2-5) additional Rare Monsters when Stabilised\n"""
+    assert 'NOT WORTH' in appraise.judge(appraise.read(text(4, '3(-20-10)'))[0])[1] and not asked['all'], 'no question for a middling one'
+    assert 'Ctrl+Alt+C' in appraise.judge(appraise.read(text(5, 3).replace('(2-5)', ''))[0])[-1] and not asked['all'], 'without the ranges nobody can tell, so it says so'
+    asked['answers'] = [(900, [(255, 0)] * 3)]; card = appraise.judge(appraise.read(text(5, '3(-20-10)'))[0])
+    assert 'ASK 17 Chaos' in card[1] and [f['id'] for f in asked['all'][0]['query']['stats'][0]['filters']] == ['explicit.stat_1210760818', 'explicit.stat_3762913035']
+
+
 def test_a_pause_of_the_market_says_what_is_left(asked, monkeypatch, tmp_path, capsys):
     def stop(q): raise hunt.Stop('A pause.')
     monkeypatch.setattr(appraise, 'listed', stop); p = tmp_path / 'x.txt'; p.write_text(OMENS + GLOVES + VERTEX, encoding='utf-8'); appraise.main([str(p)])

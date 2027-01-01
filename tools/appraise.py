@@ -38,7 +38,7 @@ KEYS = ('Djinn Barya', 'Inscribed Ultimatum')  # what opens a trial. On Dec 29, 
 # ---------- reading ----------
 
 def read(text):
-    """[one dict for each item]: kind, rarity, name, base, stack, corrupted, lines [dict(text, tier, low, wide, where)] and it, the shape of an import."""
+    """[one dict for each item]: kind, rarity, name, base, stack, corrupted, lines [dict(text, tier, low, wide, best, where)] and it, the shape of an import."""
     return [one(t) for t in re.split(r'(?m)^(?=Item Class:)', text.replace('\r', '')) if t.startswith('Item Class:')]
 
 
@@ -61,7 +61,7 @@ def one(text):
             m = RANGE.search(l); plain = re.sub(r'\s*(?:— Unscalable Value|\((?:implicit|crafted|fractured|desecrated)\))$', '', RANGE.sub(r'\1', l))
             if market.bare(plain) not in market.book() and market.bare(market.turned(plain)) not in market.book(): continue
             tier = re.search(r'Tier: (\d+)', head or '')
-            out['lines'].append(dict(text=plain, tier=int(tier[1]) if tier else None, low=low_of(l), wide=bool(m and m[2] != m[3]), where='implicit' if 'Implicit' in (head or '') or l.endswith('(implicit)') else 'explicit'))
+            out['lines'].append(dict(text=plain, tier=int(tier[1]) if tier else None, low=low_of(l), wide=bool(m and m[2] != m[3]), best=bool(m and m[2] != m[3] and float(m[1]) >= max(float(m[2]), float(m[3]))), where='implicit' if 'Implicit' in (head or '') or l.endswith('(implicit)') else 'explicit'))
         head = None
     said_ = lambda w: [dict(description=x['text']) for x in out['lines'] if x['where'] == w]
     out['it'] = dict(name=out['name'], typeLine=out['base'], baseType=out['base'], rarity=rarity, properties=props, implicitMods=said_('implicit'), explicitMods=said_('explicit'), sockets=[dict(type='rune')] * out['sockets'])
@@ -257,8 +257,8 @@ def unique(x, b):
     anvil = None if x['corrupted'] else prices.forged(b, x['name'], x['base'])
     more = [f'CATCH: runeforged ones ask {money(anvil[0])}, {anvil[1]} for sale. The Verisium Anvil shows what it costs'] if anvil else []
     luck = max(((e, name) for name, base, e, _ in b['uniques'] if base == x['base'] and name != x['name'] and b['divine'] and e >= b['divine']), default=None)
-    if ex < chaos: return [f'VERDICT: {verdict(ex)}', fact, *([f'CATCH: this base can also be {luck[1]}, {money(luck[0])}, and only that one is worth the sound'] if luck else []), *more]
-    category = gear.base_category(gear.base_of(x['it'])) if gear.base_of(x['it']) else None; rolls = []
+    if ex < chaos and not any(l['best'] for l in x['lines']): return [f'VERDICT: {verdict(ex)}', fact, *([] if RANGE.search(x['text']) else ['CATCH: that is what most of them bring. Copied with Ctrl+Alt+C, how well this one rolled counts too']), *([f'CATCH: this base can also be {luck[1]}, {money(luck[0])}, and only that one is worth the sound'] if luck else []), *more]
+    category = 'map.tablet' if x['kind'] == 'Tablet' else gear.base_category(gear.base_of(x['it'])) if gear.base_of(x['it']) else None; rolls = []
     for l in x['lines'] if category else []:
         ids = market.ids_of(l['text'], category); m = [float(k) for k in re.findall(r'\d+(?:\.\d+)?', l['text'])]
         if l['where'] != 'explicit' or not ids or ids[0][1] < 0 or 'reduced' in l['text']: continue
