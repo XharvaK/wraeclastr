@@ -88,7 +88,7 @@ def points(x, category, share=SHARE):
         if v['physical dps'] >= .7 * v['dps']: head['pdps'] = round(v['physical dps'] * share)
         crit = next((float(p['values'][0][0].rstrip('%')) for p in it['properties'] if p['name'] == 'Critical Hit Chance'), 0)  # no damage number has it in it, and it makes the price of a weapon many times over
         if crit and any(CRIT.search(l['text']) and (not l['tier'] or l['tier'] <= GOOD) for l in x['lines'] if l['where'] == 'explicit'): head['crit'] = round(crit * share, 1)
-    own = [l for l in x['lines'] if worth.OWN.match(tables.pattern(l['text']))]
+    own = [l for l in x['lines'] if worth.OWN.match(tables.pattern(l['text']))] if (gear.base_of(it) or {}).get('armour') else []  # Energy Shield on an amulet is in no head: there it is a line like any other
     for word in ('armour', 'evasion', 'energy shield', 'runic ward') if any(not l['tier'] or l['tier'] <= GOOD for l in own) else ():  # with nothing on it that raises them they are only those of the base
         n = market.has(it, word, category) if market.printed_on(word, category) else 0
         if n: head[market.PRINTED[word][0]] = round(n * share)

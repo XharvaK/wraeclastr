@@ -67,6 +67,28 @@ def test_only_what_buyers_look_for_is_asked():
     assert [w for w, _, _ in lines] == ['30 Elemental Resistance', 'Adds 14 to 23 Physical Damage to Attacks', '+2 to Level of all Melee Skills']
 
 
+AMULET = '''Item Class: Amulets
+Rarity: Rare
+Test Scarab
+Lapis Amulet
+--------
+Item Level: 79
+--------
++11 to Intelligence (implicit)
+--------
+48% increased Evasion Rating
++88 to maximum Energy Shield
+44% increased maximum Energy Shield
++345 to Armour
+'''
+
+
+def test_energy_shield_on_an_amulet_counts():
+    """On Jan 1, 2027 an amulet with 88 Energy Shield was held against all that have its Mana, because only the head of armour was looked at."""
+    head, lines = appraise.points(appraise.read(AMULET)[0], 'accessory.amulet')
+    assert not head and [w for w, _, _ in lines] == ['48% increased Evasion Rating', '+88 to maximum Energy Shield', '44% increased maximum Energy Shield', '+345 to Armour']
+
+
 SWORD = '''Item Class: Two Hand Swords
 Rarity: Rare
 Test Saw
