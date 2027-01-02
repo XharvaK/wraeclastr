@@ -204,8 +204,8 @@ and what the filter does not know. Every step from 2 up has a beam and a sound. 
 
 - A unique shows when four out of five of its base bring that much. A gamble shows too, where one of them is worth a Divine Orb or more and the average is at least a tenth of that. It is only bright when the average is a Divine Orb itself.
   What one name brings by its rolls no price list tells: on Jan 1, 2027 a Wraeclast Besieged asked 2 Exalted, and 17 Chaos with its best lines. `--set show "Unique Tablet"` shows such ones all the same, for a class or for one base. "Rare Tablet" does it for the yellow ones and gives them yellow letters.
-  `--set show Uniques` shows every orange one. Those that bring less than `least_gear` come small, with a small mark on the map and without a sound:
-  a vendor gives a Chance Shard for each, and ten of them are an Orb of Chance. `--set show "Perfect Essence"` shows every one of those, also with `hide Essences`.
+  `--set show Uniques` shows every orange one. Those that bring less than `least_gear` come small, with a small mark on the map. A soft sound says that one
+  of that base can still bring `least`, so look at its price. Without a sound it is small change: a vendor gives a Chance Shard for each, and ten of them are an Orb of Chance. `--set show "Perfect Essence"` shows every one of those, also with `hide Essences`.
 - Not identified gear needs the item level the market was asked about, and an extra socket or quality only counts on plain bases.
 - Twice as many have to be for sale for that price or more as for less.
 - Drops of a special kind and charms have to sell as well. About 60 more questions for `coach.py resale`, which keeps the answers for every bar.

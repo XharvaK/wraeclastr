@@ -28,16 +28,17 @@ INK, WHITE = (14, 10, 6), (255, 255, 255)
 GAME = {'jackpot': 6, 'great': 1, 'coin': 2, 'yours': 8, 'map': 4}  # the game's own sound, when the file is not there
 VOLUME = {'jackpot': 300, 'great': 260, 'coin': 190, 'yours': 260, 'map': 150}
 STEP = {4: 'jackpot', 3: 'great', 2: 'coin'}
+SOFT = 90  # the choir from far away: small, but look at its price before it goes to a vendor
 
 
 def file_of(sound): return f'wraeclastr_{sound}.mp3'
 def rgb(c, a=255): return ' '.join(map(str, (*c, a)))
 def dim(c, k): return tuple(round(x * k) for x in c)
-def noise(sound): return [f'PlayAlertSound {GAME[sound]} {VOLUME[sound]}', f'CustomAlertSoundOptional "{file_of(sound)}" {VOLUME[sound]}'] if sound else []
+def noise(sound, volume=None): return [f'PlayAlertSound {GAME[sound]} {volume or VOLUME[sound]}', f'CustomAlertSoundOptional "{file_of(sound)}" {volume or VOLUME[sound]}'] if sound else []
 
 
-def look(family, step, sound=None, icon=True, frame=True):
-    """The lines of one look. sound: a name of SOUNDS, '' for none, None for the one of its step."""
+def look(family, step, sound=None, icon=True, frame=True, volume=None):
+    """The lines of one look. sound: a name of SOUNDS, '' for none, None for the one of its step. volume: None for the usual one of that sound."""
     hue, shape, letters, deep, dark, strong = FAMILIES[family]; letters = SHADE.get((family, step), letters)
     text, back, edge, size, beam, mark = {4: (strong, WHITE, letters, 45, 'Red', f'0 Red {shape}'), 3: (INK, letters, WHITE, 45, hue, f'0 {hue} {shape}'), 2: (letters, deep, letters, 42, hue, f'1 {hue} {shape}'),
                                           1: (letters, dark, dim(letters, .45), 37, None, f'2 {hue} {shape}'), 0: (dim(letters, .72), dark, dark, 32, None, None)}[step]
@@ -45,7 +46,7 @@ def look(family, step, sound=None, icon=True, frame=True):
     out = [f'SetFontSize {size}', f'SetTextColor {rgb(text)}', f'SetBackgroundColor {rgb(back, 255 if step > 1 else 225 if step else 190)}']
     if frame: out.append(f'SetBorderColor {rgb(edge, 255 if step else 190)}')
     if sound is None: sound = STEP.get(step) if family != 'yours' else 'yours' if step > 1 else ''
-    return out + noise(sound) + ([f'PlayEffect {beam}'] if beam else []) + ([f'MinimapIcon {mark}'] if mark and icon else [])
+    return out + noise(sound, volume) + ([f'PlayEffect {beam}'] if beam else []) + ([f'MinimapIcon {mark}'] if mark and icon else [])
 
 
 # ---------- NeverSink's blocks in these colours ----------

@@ -8,7 +8,7 @@
   coach.py filter --set hide Runes       every rune that brings less than "least". The word Essences does the same for those
   coach.py filter --set show "Normal Utility Belt"   only the white ones, small and without a sound, also when their class is hidden
   coach.py filter --set show "Unique Tablet"   every orange one of a class or a base, also when most of them bring less than "least_gear". "Rare Tablet" the yellow ones
-  coach.py filter --set show Uniques       every orange one, the cheap ones small and without a sound: each gives a Chance Shard at a vendor
+  coach.py filter --set show Uniques       every orange one, the cheap ones small: with a soft sound when one of that base can bring "least", without one it is a Chance Shard at a vendor
   coach.py filter --set show "Perfect Essence"   every one of them, whatever it brings, also when "hide Essences" is set. "Greater Essence" the same way
   coach.py filter --unset hide "Belts"   takes that back
   coach.py filter --get     downloads NeverSink's filter again (7 files, about 2 MB, from github.com/NeverSinkDev/NeverSink-Filter-for-PoE2)
@@ -410,7 +410,11 @@ def ground(n, names_known, text, book=None):
     for s in (4, 3, 2): bases(True, f'uniques, step {s}', ['Rarity Unique'], [b for b, x in steps.items() if x == s], look('unique', s))
     only(add, 'Unique', names_known, all_classes)
     little = [b for b, x in steps.items() if x is None]
-    if UNIQUES in mine['show']: little += [x for show, head, conditions, _ in blocks_of(text) if not show and 'uniques' in head for x in based('\n'.join(conditions)) if x not in steps]; bases(True, f'uniques that bring less than {asks}, a Chance Shard each', [maps, 'Rarity Unique'], little, look('unique', 1))
+    if UNIQUES in mine['show']:
+        little += [x for show, head, conditions, _ in blocks_of(text) if not show and 'uniques' in head for x in based('\n'.join(conditions)) if x not in steps]
+        some = {base for _, base, ex, _ in book['uniques'] if ex >= .97 * line}  # one of that base brings as much as an orb that is worth picking up
+        bases(True, f'uniques under {asks}, but one of that base can bring {said}', [maps, 'Rarity Unique'], [b for b in little if b in some], look('unique', 1, 'coin', volume=looks.SOFT))
+        bases(True, f'uniques that bring less than {said}, a Chance Shard each', [maps, 'Rarity Unique'], [b for b in little if b not in some], look('unique', 1))
     else: bases(False, f'uniques that bring less than {asks}', [maps, 'Rarity Unique'], little)
     if hide_classes: add(False, 'never shown, because the build profile says so', ['Rarity Normal Magic Rare', f'Class == {names(hide_classes)}'])
     if hide_gear_bases: bases(False, 'never shown, because the build profile says so', ['Rarity Normal Magic Rare'], hide_gear_bases)

@@ -357,6 +357,9 @@ def test_every_unique_for_its_chance_shard(world):
     world['filter']['show'] = ['Uniques']
     for base, cls in (('Breach Tablet', 'Tablet'), ('Rawhide Belt', 'Belts'), ('Rusted Cuirass', 'Body Armours')):
         it = first(base, cls); assert it[0] and it[3] == lf.looks.look('unique', 1) and not any('Sound' in x and 'Disable' not in x or 'PlayEffect' in x for x in it[3]), base
+    world['filter']['least'] = '1 chaos'; chaos = b['stack']['Chaos Orb'][0]; b = {**b, 'uniques': [*b['uniques'], ['A Better Belt', 'Rawhide Belt', 1.2 * chaos, 30]]}  # seldom, but one of that base brings a Chaos Orb
+    it = first('Rawhide Belt', 'Belts'); assert it[0] and it[3] == lf.looks.look('unique', 1, 'coin', volume=lf.looks.SOFT) and f'PlayAlertSound 2 {lf.looks.SOFT}' in it[3] and 'SetFontSize 37' in it[3]
+    assert first('Breach Tablet')[3] == lf.looks.look('unique', 1), 'the others stay silent'
     assert first('Abyss Tablet') == dear and not first('Rawhide Belt', 'Belts', 'Rare')[0], 'a dear one keeps its light, and the yellow belts stay hidden'
     assert '"Uniques"' not in lf.ground(NEED, names, NS, book=b) + lf.layer(NEED, dict(unique={lf.LOUD: [], lf.WELL: []}, gem={}, stack={lf.LOUD: [], lf.WELL: []}), names), 'the word is no base: the game would refuse the filter'
 
