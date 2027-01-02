@@ -97,8 +97,12 @@ hand for a day and says why. `player/auto/timer.log` and `player/auto/status.txt
 | `coach.py card support "Skill" "Support"` | that one: what it brings, in the place of which, and what is in the way |
 | `coach.py card gem "Skill" 19` | whether that gem level is worth it: line-by-line changes, measured damage and defence, requirements, uncut gem and price age |
 | `coach.py card item boots "line" "line" --base "Name"` | wear, stash or sell, against what is worn in that slot. Text copied from the game (Ctrl+Alt+C) can go in as it is. `--sockets 2`: it has two empty ones, count them with the runes that are worn now |
+| `coach.py card craft "Gold Ring"` | does that craft pay with the prices of today, when to stop, when to add the second orb. Without a name: every craft it knows |
 
 - The first card about something takes some seconds, the same question again none. `--again` measures anew.
+- **Crafts:** the odds are in `db/crafts.json` and stay until a patch changes them, the card warns when the game is at another patch. They are measured by players, the game does not publish them.
+  The prices are asked on the day and kept for 6 hours. A craft is worth it when its chances times half of what the cheap ones ask are at least twice the cost of a try.
+  Asked again after an hour or more, the card also says how many of the cheapest were gone. `coach.py craft "Gold Ring" --rolled 30 --hits 4` notes a batch, and the odds follow that count. A hit is any line the card names.
 - COUNTED AS TRUE is what the numbers took for granted. When it is not so for this player, say it in `[fight] switches`: `"-conditionEnemyShocked"` keeps one off for good.
 - **Skills of items:** when something of the character blinds, a belt that strikes back for example, the enemy counts as blinded, and only for as long as that item is on. It is worked out again for every item that is tried. Every other skill an item brings is taken out once: the card and the hunt say what it is worth, or "NOT counted" when no number has it, with the damage it deals alone where Path of Building knows that. Most of them are of that kind: it has the damage of many, but no number for what they do besides. Then judge it yourself. `"-conditionEnemyBlinded"` keeps the blind out.
 - Type the lines of an item as they are printed. Without `--base` the base of the worn piece counts, and the card says so. The value on the market is not known to it.

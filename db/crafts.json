@@ -1,0 +1,64 @@
+{
+ "about": "Crafts for profit and their odds, for coach.py craft. p is the chance of a line after the first orb, then is the chance that the second orb adds the line of that sale. Prices are never in here, the tool asks the market for them.",
+ "patch": "1.0.1",
+ "odds": "the weights of the lines are measured by players (poe2db.tw), the game does not publish them. Counted for item level 80 on Jan 2, 2027",
+ "crafts": [
+  {
+   "name": "Gold Ring", "one": "ring", "title": "one Greater Orb of Transmutation on a white Gold Ring, item level 68 or more",
+   "base": {"type": "Gold Ring", "category": "accessory.ring", "level": 68, "each": 1},
+   "orbs": {"Greater Orb of Transmutation": 1}, "second": {"Greater Orb of Augmentation": 1},
+   "lines": [
+    {"say": "15 to 16% all Elemental Resistances", "side": "suffix", "p": 0.01245, "sells": "all", "then": {"rarity+all": 0.0328, "fire+all": 0.0164}},
+    {"say": "16 to 19% Rarity of Items Found", "side": "prefix", "p": 0.01556, "sells": "rarity", "then": {"rarity+res": 0.0963, "rarity+all": 0.0474, "rarity+rarity": 0.0296}},
+    {"say": "12 to 14% all Elemental Resistances", "side": "suffix", "p": 0.01245, "then": {"rarity+all": 0.0328, "fire+all": 0.0164}},
+    {"say": "15 to 18% Rarity of Items Found", "side": "suffix", "p": 0.01556, "then": {"rarity+rarity": 0.0328}},
+    {"say": "36% or more Fire, Cold or Lightning Resistance", "side": "suffix", "p": 0.04669, "then": {"rarity+res": 0.0328}},
+    {"say": "20% or more Chaos Resistance", "side": "suffix", "p": 0.00389, "then": {"rarity+res": 0.0328}},
+    {"say": "flat Fire Damage that starts at 20 or more", "side": "prefix", "p": 0.00778, "then": {"fire+all": 0.0474}}
+   ],
+   "sales": {
+    "rarity+res": {"say": "16% Rarity with 36% of one resistance or 20% Chaos", "watch": true, "all": [["explicit.stat_3917489142", 16]], "any": [["explicit.stat_3372524247", 36], ["explicit.stat_4220027924", 36], ["explicit.stat_1671376347", 36], ["explicit.stat_2923486259", 20]]},
+    "all": {"say": "15% all Elemental Resistances alone", "watch": true, "all": [["explicit.stat_2901986750", 15], ["pseudo.pseudo_number_of_empty_prefix_mods", 1]]},
+    "rarity": {"say": "16% Rarity as a prefix alone", "all": [["explicit.stat_3917489142", 16], ["pseudo.pseudo_number_of_empty_suffix_mods", 1]]},
+    "rarity+all": {"say": "16% Rarity with 12% all Elemental Resistances", "all": [["explicit.stat_3917489142", 16], ["explicit.stat_2901986750", 12]]},
+    "rarity+rarity": {"say": "Rarity on both sides, 31% or more", "all": [["explicit.stat_3917489142", 31]]},
+    "fire+all": {"say": "flat Fire Damage from 20 with 12% all Elemental Resistances", "all": [["explicit.stat_1573130764", 28], ["explicit.stat_2901986750", 12]]}
+   },
+   "rarity": "magic",
+   "after": "Every other ring is a miss. Three identified blue ones make a new one at the Forgemaster's Bench.",
+   "names": "In the name, a word before \"Gold Ring\" means a prefix, \"of something\" after it a suffix."
+  },
+  {
+   "name": "Energy Shield helmet", "one": "helmet", "title": "a white Ancestral Tiara, item level 80, made into a yellow one with much Energy Shield",
+   "base": {"type": "Ancestral Tiara", "category": "armour.helmet", "level": 80, "each": 4.85},
+   "orbs": {"Greater Orb of Transmutation": 4.85, "Greater Orb of Augmentation": 4.85, "Greater Essence of Enhancement": 0.38, "Greater Essence of Insulation": 0.62, "Greater Exalted Orb": 2, "Preserved Rib": 1},
+   "on_hit": {"Armourer's Scrap": 20, "Greater Iron Rune": 1},
+   "lines": [
+    {"say": "450 Energy Shield or more", "p": 0.1371, "sells": "450"},
+    {"say": "400 to 449 Energy Shield", "p": 0.217, "sells": "400"}
+   ],
+   "sales": {
+    "450": {"say": "450 Energy Shield", "watch": true, "head": {"es": 450}},
+    "400": {"say": "400 Energy Shield", "head": {"es": 400}}
+   },
+   "rarity": "rare",
+   "steps": ["Greater Transmutation and Greater Augmentation on white ones, until one has 68% or more increased Energy Shield or a high flat one as a prefix", "Greater Essence of Enhancement when the increased one is missing, otherwise a Greater Essence for a resistance", "Two Greater Exalted Orbs, then a Preserved Rib and the best of three at the Well of Souls. That is all six lines", "Only on a good one: 20% quality and a Greater Iron Rune"]
+  },
+  {
+   "name": "Energy Shield gloves", "one": "pair", "title": "white Sirenscale Gloves, item level 80, made into yellow ones with much Energy Shield",
+   "base": {"type": "Sirenscale Gloves", "category": "armour.gloves", "level": 80, "each": 6.64},
+   "orbs": {"Greater Orb of Transmutation": 6.64, "Greater Orb of Augmentation": 6.64, "Greater Essence of Enhancement": 0.24, "Greater Essence of Insulation": 0.76, "Greater Exalted Orb": 2, "Preserved Rib": 1},
+   "on_hit": {"Armourer's Scrap": 20, "Greater Iron Rune": 1},
+   "lines": [
+    {"say": "250 Energy Shield or more", "p": 0.2145, "sells": "250"},
+    {"say": "225 to 249 Energy Shield", "p": 0.1835, "sells": "225"}
+   ],
+   "sales": {
+    "250": {"say": "250 Energy Shield", "watch": true, "head": {"es": 250}},
+    "225": {"say": "225 Energy Shield", "head": {"es": 225}}
+   },
+   "rarity": "rare",
+   "steps": ["Greater Transmutation and Greater Augmentation on white ones, until one has 68% or more increased Energy Shield or a high flat one as a prefix", "Greater Essence of Enhancement when the increased one is missing, otherwise a Greater Essence for a resistance", "Two Greater Exalted Orbs, then a Preserved Rib and the best of three at the Well of Souls. That is all six lines", "Only on a good one: 20% quality and a Greater Iron Rune"]
+  }
+ ]
+}

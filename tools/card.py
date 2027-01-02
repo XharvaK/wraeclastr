@@ -9,6 +9,7 @@ has to say it. Made for the assistant with the smallest head as well: nothing ha
   coach.py card gem "Skill" 19                   is that gem level worth it? What changes, requirements, uncut gem and price
   coach.py card item boots "+30 to maximum Life" "35% increased Movement Speed" --base "Iron Greaves"
                                                  wear, stash or sell? Type every line as it is printed on the item
+  coach.py card craft "Gold Ring"                does that craft pay with the prices of today, and when to stop?
 
 Lines of a card: VERDICT, FACTS (measured by Path of Building against the character of now), COSTS, CATCH, RULE OF THE GAME (checked: say it like
 that), COUNTED AS TRUE (does that hold for this player?), NOT SURE, NEXT, MORE. Say the verdict and one or two facts, and never a number that is not on the card. "Path of Building has no
@@ -713,8 +714,9 @@ def standing(s):
 def main(argv=None):
     core.utf8()
     ap = argparse.ArgumentParser(prog='coach.py card', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('what', choices=('now', 'passive', 'support', 'item', 'gem')); ap.add_argument('words', nargs='*'); ap.add_argument('--again', action='store_true')
+    ap.add_argument('what', choices=('now', 'passive', 'support', 'item', 'gem', 'craft')); ap.add_argument('words', nargs='*'); ap.add_argument('--again', action='store_true')
     ap.add_argument('--base'); ap.add_argument('--quality', type=int); ap.add_argument('--level', type=int, help='the level the item asks for'); ap.add_argument('--name'); ap.add_argument('--unique', action='store_true'); ap.add_argument('--sockets', type=int, default=0, help='how many empty rune sockets the item has')
+    if (sys.argv[1:] if argv is None else argv)[:1] == ['craft']: import craft; return craft.main((sys.argv[1:] if argv is None else argv)[1:])
     words = list(sys.argv[1:] if argv is None else argv); own = [x for a in ap._actions for x in a.option_strings]
     a = ap.parse_args([x if x.split('=')[0] in own or not x.startswith('-') else ' ' + x for x in words]); a.words = [x.strip() for x in a.words]  # a line of an item may start with a minus
     if not core.ready(): raise SystemExit(core.not_ready())

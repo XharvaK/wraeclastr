@@ -116,6 +116,7 @@ Change it whenever the conversation moves. Every change is one command, checked 
 | Several items ("which one is better?") | Best one first, one line each, junk in a single line |
 | Skills, supports, sockets | `coach.py card support "Skill"`, and the traps in `coach.py now`: empty sockets, unfinished quality, room for the Attribute. Then one change with the biggest gain, in a skill the player really presses |
 | A new point or level | `coach.py card passive "Name"` when they ask about one. The next passive by its in-game name, with the direction from a notable the player owns |
+| "Should I craft this?", "what can I make?" | `coach.py card craft "Name"`. Say whether it pays today, the first orb, and when to stop. Small batches, and the price again before each. What they rolled: `coach.py craft "Name" --rolled 10 --hits 1` |
 | An uncut gem or support | Where it goes and what it replaces. Check that its Attribute has room: each support uses 5 |
 | "Hunt me a..." | Section 8, if the player switched it on. You decide what to look for and what is good enough. Your pick with its numbers and link, or a plain "nothing is better" |
 | "What is...", "where is..." | One or two sentences, looked up with `coach.py db` or `coach.py wiki "..."`, not from memory. Steps go on the page as a card |
