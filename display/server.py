@@ -400,7 +400,7 @@ def keep_going():
             if who != dressed and imports.newest(): dressed = who; look_at_filter()
             if imports.newest(): look_at_rates()
             if (seen := len(gamelog._state['events'])) != written: written = seen; diary.runs()
-            if time.time() - priced > 1800 and pc.game_open(): priced = time.time(); look_at_the_shop()
+            if time.time() - priced > shop.pause() and pc.game_open(): priced = time.time(); look_at_the_shop()
             if time.time() - looked > 600: looked = time.time(); check_market()  # seldom, those calls are missing for the next hunt
         except (Exception, SystemExit) as e: log(f'keep_going: {type(e).__name__}: {e}')
     with engine_lock: engine.stop(sync.ask_quit)

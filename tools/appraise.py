@@ -137,6 +137,7 @@ PICTURES = {}  # {base: its picture}, from the listings that were read, for the 
 
 
 left, strict, itself = [0], [0], ['']  # itself: the name of the rare item that is being priced. Listed already, it is no rival of its own
+last = [None]  # the newest question with what came back, so that the shop book can ask the same again and see which listings are gone
 
 
 def short(q):
@@ -155,21 +156,22 @@ def short(q):
 
 def listed(q):
     """(how many there are, [(Exalted, days it has waited)] of the ten cheapest). left[0]: how many conditions had to be left out of the question."""
-    left[0] = 0
+    left[0], last[0] = 0, None
     if time.time() < strict[0]: q, left[0] = short(q)
     try: d = hunt.search(q)
     except hunt.Stop as e:
         if left[0] or 'too complex' not in str(e): raise
         strict[0] = time.time() + STRICT; q, left[0] = short(q); d = hunt.search(q)
-    ids = (d.get('result') or [])[:10]; out, own = [], 0
+    ids = (d.get('result') or [])[:10]; out, own, kept = [], 0, []
     for r in hunt.fetch(ids, d['id']) if ids else []:
         if itself[0] and r.get('item', {}).get('name') == itself[0]: own += 1; continue
         if r.get('item', {}).get('icon') and r['item'].get('rarity') != 'Unique': PICTURES[r['item'].get('baseType')] = r['item']['icon']
         ex = hunt.in_exalted(r['listing'].get('price') or {}); at = r['listing'].get('indexed') or ''
         try: days = (time.time() - time.mktime(time.strptime(at[:19], '%Y-%m-%dT%H:%M:%S')) + time.timezone) / 86400
         except ValueError: days = 0
-        if ex: out.append((ex, max(days, 0)))
-    return max((d.get('total') or 0) - own, 0), sorted(out)
+        if ex: out.append((ex, max(days, 0))); kept.append([r.get('id'), round(ex, 1)])
+    n = max((d.get('total') or 0) - own, 0); last[0] = dict(q=q, query=d['id'], ids=sorted(kept, key=lambda x: x[1]), total=n, strict=bool(left[0]))
+    return n, sorted(out)
 
 
 # ---------- the answer ----------
@@ -189,7 +191,7 @@ def verdict(ex, least=False):
 
 def judge(x):
     """The card of one item, as lines."""
-    itself[0] = x['name'] if x['rarity'] == 'Rare' else ''; b = prices.load(); title = f"{x['name']}{', ' + x['base'] if x['base'] != x['name'] else ''}"
+    itself[0] = x['name'] if x['rarity'] == 'Rare' else ''; x['asked'] = None; b = prices.load(); title = f"{x['name']}{', ' + x['base'] if x['base'] != x['name'] else ''}"
     if x['name'] in b['stack'] and x['rarity'] not in ('Rare', 'Magic', 'Unique'):
         ex, vol, _ = b['stack'][x['name']]; n = x['stack']
         return [title, f"VERDICT: SELL ON THE EXCHANGE, {money(ex * n)}{f' for {n}' if n > 1 else ''}", f'FACTS: {ex:g} Exalted each, {vol:.0f} Divine traded a day' + (', so it may take a while' if vol < 20 else '')]
@@ -213,7 +215,7 @@ def judge(x):
     if not cheap: return [title, 'VERDICT: NO PRICE, nobody sells anything like it. Start high and go down', f'FACTS: {looks}']
     chaos = (b['stack'].get('Chaos Orb') or [15])[0]; ex, days = cheap[min(2, len(cheap) - 1)]
     if ex >= chaos and (who := buyers(lines)): return [title, *apart(x, category, head, who, total, ex)]
-    less = len(lines) - need if total >= ENOUGH or step else 0; x['found'] = dict(ex=ex, sure=not less and not some and total >= ENOUGH)  # for the shop book
+    less = len(lines) - need if total >= ENOUGH or step else 0; x['found'], x['asked'] = dict(ex=ex, sure=not less and not some and total >= ENOUGH), last[0]  # for the shop book
     out = [title, f'VERDICT: {verdict(ex, bool(less or some) or total < ENOUGH)}', f"FACTS: {total if total < 10000 else 'more than 10000'} for sale {'with the most of that the market lets me ask for' if some else 'with all of that' if not less else f'with all but {less} of that, {full} with all of it'}. The cheapest: {', '.join(money(e) for e, _ in cheap[:6])}", looks]
     if total < FEW and ex >= chaos: out.append(f'CATCH: only {total} for sale, so that is what sellers hope for, and nobody knows what one went for')
     if some: out.append(f'CATCH: the market is strict right now and took {some} condition{"s" * (some > 1)} less, so this is the least it is worth. Look again in an hour when it is something good')
@@ -225,7 +227,7 @@ def judge(x):
         else:
             top, days = twins[min(2, len(twins) - 1)]
             if top > ex * 1.2:
-                x['found'] = dict(ex=top, sure=many >= ENOUGH); out[1] = f'VERDICT: {verdict(top, many < ENOUGH)}'
+                x['found'], x['asked'] = dict(ex=top, sure=many >= ENOUGH), last[0]; out[1] = f'VERDICT: {verdict(top, many < ENOUGH)}'
                 out[2] = f"FACTS: {many} for sale are at least as good in everything. The cheapest: {', '.join(money(e) for e, _ in twins[:6])}"; out[3] = counted(strong); out.append(f'CATCH: up to a tenth weaker ones start at {money(ex)}, so go down slowly when nobody comes, and never below that'); ex = top
     if x['base'] in seldom() and lines: out, ex, days = on_its_base(x, out, question(category, head, lines, len(lines), x['corrupted'], type=x['base']), ex, days)
     if days >= 2 and ex >= 15: out.append(f'CATCH: the one at {money(ex)} has waited for {days:.0f} days, so less than that sells faster')
@@ -247,7 +249,7 @@ def on_its_base(x, out, q, ex, days):
         return [*out, f"CATCH: that is the price on any base. Nobody sells one like it on a {x['base']}, which is a special one, so start clearly higher"], ex, days
     here, waits = own[0 if n < FEW else 2]  # in a handful the third one is only a hope
     if here <= ex * 1.2: return out, ex, days
-    x['found'] = dict(ex=here, sure=n >= ENOUGH and not left[0])
+    x['found'], x['asked'] = dict(ex=here, sure=n >= ENOUGH and not left[0]), last[0]
     facts = f"FACTS: {n} for sale on the same base, a {x['base']}{' with all of that' if not left[0] else ''}. The cheapest: {', '.join(money(e) for e, _ in own[:6])}"
     few = [f'CATCH: only {n} for sale, so that is what sellers hope for, and nobody knows what one went for'] if n < FEW else []
     return [out[0], f'VERDICT: {verdict(here, n < ENOUGH)}', facts, *out[3:4], f"CATCH: it is the base that makes it dear, the same lines on any other start at {plain}", *few], here, waits
@@ -269,7 +271,7 @@ def trial(x):
     """A key to a trial: only those of the very same level say what it brings."""
     total, cheap = listed(dict(query=dict(status=dict(option='securable'), type=x['base'], filters=dict(type_filters=dict(filters=dict(ilvl=dict(min=x['area'], max=x['area'])))), stats=[dict(type='and', filters=[])]), sort=dict(price='asc')))
     if not cheap: return ['VERDICT: NO PRICE, nobody sells one of that level. Start high and go down']
-    ex = cheap[min(2, len(cheap) - 1)][0]; x['found'] = dict(ex=ex, sure=total >= ENOUGH)
+    ex = cheap[min(2, len(cheap) - 1)][0]; x['found'], x['asked'] = dict(ex=ex, sure=total >= ENOUGH), last[0]
     return [f'VERDICT: {verdict(ex, total < ENOUGH)}', f"FACTS: {total if total < 10000 else 'more than 10000'} of that level for sale. The cheapest: {', '.join(money(e) for e, _ in cheap[:6])}"]
 
 
@@ -290,7 +292,7 @@ def unique(x, b):
     if not rolls: return [f'VERDICT: {verdict(ex)}', fact, *more]
     total, cheap = listed(question(category, {}, rolls, len(rolls), x['corrupted'], name=x['name'], type=x['base']))
     if not cheap: return [f'VERDICT: {verdict(ex, True)}', fact + '. Nobody sells one that rolled as well in everything', *more]
-    here = cheap[min(2, len(cheap) - 1)][0]; x['found'] = dict(ex=here, sure=total >= ENOUGH); out = [f'VERDICT: {verdict(here, total < ENOUGH)}', fact, f"{total} rolled at least as well in everything. The cheapest: {', '.join(money(e) for e, _ in cheap[:6])}"]
+    here = cheap[min(2, len(cheap) - 1)][0]; x['found'], x['asked'] = dict(ex=here, sure=total >= ENOUGH), last[0]; out = [f'VERDICT: {verdict(here, total < ENOUGH)}', fact, f"{total} rolled at least as well in everything. The cheapest: {', '.join(money(e) for e, _ in cheap[:6])}"]
     if not .5 < here / ex < 2: out.append('CATCH: the price list and the market are far apart. Look at the listings before you decide')
     return out + more
 

@@ -626,6 +626,12 @@ def wished():
     return f"{core.name().upper()} CLICKED \"FIND ONE\" FOR: {w['slot']}. Start with  {core.CMD} hunt {w['slot']}  and do what it says. Found something you would buy yourself? {core.CMD} hunt show <id> --why \"...\"  puts it on the page. Nothing worth it is a good answer too: say so in one sentence."
 
 
+def shop_news():
+    """What the looks at the market say about the player's shop, each word once."""
+    import shop
+    told = shop.verdicts(); return 'THE SHOP BOOK HAS A WORD ON A PRICE. Tell the player, one line each, and what to do:\n  ' + '\n  '.join(told) if told else None
+
+
 def watch():
     """Wait without a word until something needs the player. The newest watcher wins."""
     me, end = f'{os.getpid()}-{time.time():.0f}', time.time() + 12 * 3600
@@ -637,6 +643,7 @@ def watch():
         write_json(WATCH, {'id': me, 'beat': time.time()})
         if roster.switched(): return print(f"{core.name()} plays another character now: {core.settings()['you']['playing']}. Do not write a message. Run  {core.CMD} start , read the HANDOFF.md it names, then start the watcher again.")
         if told := wished(): return print(told + '\n' + AGAIN)
+        if told := shop_news(): return print(told + '\n' + AGAIN)
         stamp = os.path.getmtime(core.answers()) if os.path.exists(core.answers()) else 0
         if stamp != live:
             _, reason = imports.save()

@@ -242,7 +242,9 @@ Nothing beats the gear? Say so and show nothing. That is a good answer, and a we
 - They died and tell you what it was: `coach.py diary --died frozen`, `hit`, `swarm` or `ground`, then the card. "Which maps pay best?": `coach.py diary --days 7`.
 - An item nobody asked a price or a slot for: `coach.py verdict <file>` has both answers. A player who sends many: offer `coach.py verdict --copy on` once, then copying it in the game is enough.
 - They list something: `coach.py shop add <file> "2 divine"`, with the text of the item when you have it. "Sold!": `coach.py shop sold "Name"`. "What is in my shop?": `coach.py shop`.
+- **The three looks.** `shop add` asks the market at once. "TOO CHEAP" in its answer comes before everything else: tell the player to take it down or raise it now. Otherwise say when the next look is, and leave the price alone until the third one, eight hours after the first. Your watcher wakes you with the word of the looks: one line, the new price, and how many like it went.
 - **Naming a price.** A price that is too low costs the player money, and nobody can take it back. So:
+  - No number, not even a rough one, before `coach.py sell` has answered with all lines of the item. Until then it is "do not list it yet". On Jan 2, 2027 an amulet was told at 2 Divine after a question with two of its lines. It was gone in minutes, and those as good as it asked 9.
   - Always `coach.py sell`, on the day itself. Never a price from yesterday, from memory or from a similar item.
   - Say the price from the VERDICT, never the lower one in the CATCH. That one belongs to weaker items. A sword was once named at 5 Divine that way, and those as good asked 15 and more.
   - "OR MORE" means that hardly anybody sells one like it: start high, look again after two days, and go down in small steps.
