@@ -186,6 +186,25 @@ def test_what_is_dear_is_held_against_those_every_bit_as_good(asked):
     x = item(); asked['answers'] = [weak, (9, [(950, 0)] * 4)]; appraise.judge(x); assert x['found'] == dict(ex=900, sure=True)
 
 
+def test_a_special_base_is_held_against_its_own_kind(asked, monkeypatch):
+    """Jan 2, 2027: a Grasping Ring was told at 1 Divine, like any ring. Those on the same base asked 9, 20 and 55."""
+    item = lambda: appraise.read(GLOVES)[0]; monkeypatch.setattr(appraise, 'seldom', lambda: ['Embroidered Gloves']); plain = (900, [(40, 0)] * 6)
+    x = item(); asked['answers'] = [plain, (17, [(2700, 0), (3000, 0), (6000, 0)])]; card = appraise.judge(x); q = asked['all'][-1]['query']
+    assert x['found'] == dict(ex=6000, sure=True) and q['type'] == 'Embroidered Gloves' and q['stats'][0]['value'] == dict(min=3) and card[1] == f'VERDICT: ASK {appraise.money(6000)}' and any(appraise.money(40) in l and 'any other' in l for l in card)
+    x = item(); asked['answers'] = [plain, (5, [(2700, 0), (3000, 0), (6000, 0)])]; card = appraise.judge(x); assert x['found']['ex'] == 2700 and any('only 5 for sale' in l for l in card), 'of a handful the cheapest counts'
+    x = item(); asked['answers'] = [plain, (0, [])]; card = appraise.judge(x); assert 'OR MORE' in card[1] and 'start clearly higher' in card[-1] and not x['found']['sure']
+    x = item(); asked['answers'] = [plain, (500, [(30, 0)] * 6)]; assert appraise.judge(x)[1] == f'VERDICT: ASK {appraise.money(40)}', 'a base that changes nothing changes nothing'
+    monkeypatch.setattr(appraise, 'seldom', lambda: []); asked['answers'] = [plain]; appraise.judge(item())  # and no question is spent on a plain one
+
+
+def test_what_is_listed_already_is_no_rival_of_its_own(monkeypatch, asked):
+    """Jan 2, 2027: Empyrean Coil stood in the shop for 10 Divine, and the only one as good asked 10 Divine: itself."""
+    monkeypatch.undo(); monkeypatch.setattr(appraise, 'strict', [0]); monkeypatch.setattr(hunt, 'search', lambda q: dict(id='x', result=['a', 'b', 'c'], total=3)); monkeypatch.setattr(hunt, 'in_exalted', lambda p: p['amount'])
+    monkeypatch.setattr(hunt, 'fetch', lambda ids, q: [dict(item=dict(name=n), listing=dict(price=dict(amount=a), indexed='')) for n, a in (('Gale Hold', 10), ('Loath Grip', 30), ('', 40))])
+    monkeypatch.setattr(appraise, 'itself', ['Gale Hold']); n, rows = appraise.listed({}); assert n == 2 and [e for e, _ in rows] == [30, 40]
+    monkeypatch.setattr(appraise, 'itself', ['']); assert appraise.listed({})[0] == 3, 'a magic one has no name, and uniques share theirs'
+
+
 JEWEL = '''Item Class: Jewels
 Rarity: Rare
 Viper Scar

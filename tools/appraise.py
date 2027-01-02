@@ -5,7 +5,7 @@
 
 What stacks and what every unique costs comes from the price list. For gear it asks the market: who sells one that has all of the good lines of
 this one, at most a tenth weaker? When there are many, nobody pays more than the cheapest of them ask. When there are hardly any, it asks again with one
-good line less, and that price is the least to start from. From a quarter of a Divine on it asks once more, for those that are every bit as good. Two to six questions for an item, and the market allows 14 in five minutes, hunts included.
+good line less, and that price is the least to start from. From a quarter of a Divine on it asks once more, for those that are every bit as good, and on a special base once for those on the same one. Two to eight questions for an item, and the market allows 14 in five minutes, hunts included.
 All of it is what sellers ask, not what buyers paid. It lists nothing and buys nothing.
 """
 import json, os, re, sys, time
@@ -136,7 +136,7 @@ def question(category, head, lines, need, corrupted=False, **more):
 PICTURES = {}  # {base: its picture}, from the listings that were read, for the page
 
 
-left, strict = [0], [0]
+left, strict, itself = [0], [0], ['']  # itself: the name of the rare item that is being priced. Listed already, it is no rival of its own
 
 
 def short(q):
@@ -161,14 +161,15 @@ def listed(q):
     except hunt.Stop as e:
         if left[0] or 'too complex' not in str(e): raise
         strict[0] = time.time() + STRICT; q, left[0] = short(q); d = hunt.search(q)
-    ids = (d.get('result') or [])[:10]; out = []
+    ids = (d.get('result') or [])[:10]; out, own = [], 0
     for r in hunt.fetch(ids, d['id']) if ids else []:
+        if itself[0] and r.get('item', {}).get('name') == itself[0]: own += 1; continue
         if r.get('item', {}).get('icon') and r['item'].get('rarity') != 'Unique': PICTURES[r['item'].get('baseType')] = r['item']['icon']
         ex = hunt.in_exalted(r['listing'].get('price') or {}); at = r['listing'].get('indexed') or ''
         try: days = (time.time() - time.mktime(time.strptime(at[:19], '%Y-%m-%dT%H:%M:%S')) + time.timezone) / 86400
         except ValueError: days = 0
         if ex: out.append((ex, max(days, 0)))
-    return d.get('total') or 0, sorted(out)
+    return max((d.get('total') or 0) - own, 0), sorted(out)
 
 
 # ---------- the answer ----------
@@ -188,7 +189,7 @@ def verdict(ex, least=False):
 
 def judge(x):
     """The card of one item, as lines."""
-    b = prices.load(); title = f"{x['name']}{', ' + x['base'] if x['base'] != x['name'] else ''}"
+    itself[0] = x['name'] if x['rarity'] == 'Rare' else ''; b = prices.load(); title = f"{x['name']}{', ' + x['base'] if x['base'] != x['name'] else ''}"
     if x['name'] in b['stack'] and x['rarity'] not in ('Rare', 'Magic', 'Unique'):
         ex, vol, _ = b['stack'][x['name']]; n = x['stack']
         return [title, f"VERDICT: SELL ON THE EXCHANGE, {money(ex * n)}{f' for {n}' if n > 1 else ''}", f'FACTS: {ex:g} Exalted each, {vol:.0f} Divine traded a day' + (', so it may take a while' if vol < 20 else '')]
@@ -226,8 +227,30 @@ def judge(x):
             if top > ex * 1.2:
                 x['found'] = dict(ex=top, sure=many >= ENOUGH); out[1] = f'VERDICT: {verdict(top, many < ENOUGH)}'
                 out[2] = f"FACTS: {many} for sale are at least as good in everything. The cheapest: {', '.join(money(e) for e, _ in twins[:6])}"; out[3] = counted(strong); out.append(f'CATCH: up to a tenth weaker ones start at {money(ex)}, so go down slowly when nobody comes, and never below that'); ex = top
+    if x['base'] in seldom() and lines: out, ex, days = on_its_base(x, out, question(category, head, lines, len(lines), x['corrupted'], type=x['base']), ex, days)
     if days >= 2 and ex >= 15: out.append(f'CATCH: the one at {money(ex)} has waited for {days:.0f} days, so less than that sells faster')
     return out
+
+
+def seldom():
+    """The bases that bring something no other has, as the loot filter knows them."""
+    try: import loot_filter; return loot_filter.special_bases()
+    except (Exception, SystemExit): return []  # without the filter's file the price is that of a plain base, as before
+
+
+def on_its_base(x, out, q, ex, days):
+    """The card again, with what the same lines cost on the same base. On Jan 2, 2027 a Grasping Ring was told at 1 Divine, like any ring with its
+    resistances, while the ones on that base asked 9, 20 and 55."""
+    n, own = listed(q); plain = money(ex)
+    if not own:
+        x['found'] = dict(ex=ex, sure=False); out[1] = f'VERDICT: {verdict(ex, True)}'
+        return [*out, f"CATCH: that is the price on any base. Nobody sells one like it on a {x['base']}, which is a special one, so start clearly higher"], ex, days
+    here, waits = own[0 if n < FEW else 2]  # in a handful the third one is only a hope
+    if here <= ex * 1.2: return out, ex, days
+    x['found'] = dict(ex=here, sure=n >= ENOUGH and not left[0])
+    facts = f"FACTS: {n} for sale on the same base, a {x['base']}{' with all of that' if not left[0] else ''}. The cheapest: {', '.join(money(e) for e, _ in own[:6])}"
+    few = [f'CATCH: only {n} for sale, so that is what sellers hope for, and nobody knows what one went for'] if n < FEW else []
+    return [out[0], f'VERDICT: {verdict(here, n < ENOUGH)}', facts, *out[3:4], f"CATCH: it is the base that makes it dear, the same lines on any other start at {plain}", *few], here, waits
 
 
 def apart(x, category, head, who, total, hope):

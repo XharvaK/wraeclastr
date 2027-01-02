@@ -253,6 +253,7 @@ and what the filter does not know. Every step from 2 up has a beam and a sound. 
 - **What an item sells for:** `coach.py sell items.txt` reads what the game copies with Ctrl+Alt+C, one item or many, or takes it from the input. What stacks and cheap uniques come from the price list, that costs no question. A cheap unique with a line at the very top of its range is asked about all the same.
   For gear it asks who sells one with all of the good lines, at most a tenth weaker: totals of Life, Mana, resistances and Attributes, lines of tier 4 or better, damage and defences in the head. The answer is the third cheapest of them.
   From a quarter of a Divine on it asks once more, for those that are at least as good in everything, and names their price when it is higher.
+  A special base, like the Grasping Ring out of the Genesis Tree, is held against its own kind as well, and that price counts when it is higher. An item that is listed already is no rival of its own.
   Lines that no single character uses together, Plant Skills and Quarterstaves on one jewel, are priced for each of the two buyers alone, and what sellers of the same odd mix ask is only named as a hope. With fewer than ten for sale it says so.
   When fewer than four are for sale it asks again with one good line less, and says "or more". A clean item is only held against clean ones, a corrupted unique may have lost the line that makes it dear.
   Two to six questions for each item, 14 in five minutes together with the hunts. All of it is what sellers ask, not what buyers paid.
