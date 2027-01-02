@@ -35,7 +35,6 @@ AGAIN = 2 * 86400       # after that long the question itself is made new, the m
 KEPT = 6                # looks that stay in the book
 NEAR, UNDER = 1.1, .95  # the player's price is fine up to that far above what it should be. And that much under the cheapest one that nobody bought
 ODD = .25               # of the next one: a single listing that far below the others has a reason nobody sees, so it is passed over. Two are a price
-HIGH = 3                # a start is at most that much above the cheapest one that is not odd: all of them can be bought with one click
 QUICK, LIFT = 3600, 1.25  # sold within that time was too cheap, and the next of that kind starts that much higher
 
 
@@ -155,7 +154,7 @@ def real(asks):
 def start(x):
     """Where to begin: the middle of the ten cheapest as good as this, but not far above the cheapest. None without a first look."""
     looks = x.get('looks') or []; asks = [ex for _, ex in looks[0].get('ids') or []] if looks else []
-    return min(asks[len(asks) // 2], 1.5 * asks[min(2, len(asks) - 1)], HIGH * real(asks)[0]) * lift(x) if asks else None
+    return min(asks[len(asks) // 2], 1.5 * asks[min(2, len(asks) - 1)], appraise.HIGH * real(asks)[0]) * lift(x) if asks else None
 
 
 def weigh(x):

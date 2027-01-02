@@ -134,6 +134,13 @@ def test_strong_armour_and_resistances_are_two_things(asked):
     assert 'ASK' in appraise.judge(appraise.read(head('{ Prefix Modifier "Plated" (Tier: 4) }\n+127(99-127) to Armour', fire))[0])[1] and 'WORTH A LISTING' in appraise.judge(appraise.read(head(fire))[0])[1]
 
 
+def test_three_big_resistances_sell_alone(asked):
+    """Jan 2, 2027: a belt with Fire 25, Cold 35 and Lightning 30 was "not worth a listing", unasked, while those as good started at 4 Chaos."""
+    belt = lambda fire: appraise.read(f'Item Class: Belts\nRarity: Rare\nTest Girdle\nDouble Belt\n--------\nItem Level: 79\n--------\n+{fire}% to Fire Resistance\n+35% to Cold Resistance\n+30% to Lightning Resistance\n')[0]
+    asked['answers'] = [(7446, [(58, 0), (60, 0), (61, 0)])]; assert 'ASK 4 Chaos' in appraise.judge(belt(25))[1] and [f['value']['min'] for f in asked['all'][0]['query']['stats'][0]['filters']] == [22, 32, 27]
+    asked['answers'] = []; assert 'NOT WORTH A LISTING' in appraise.judge(belt(8))[1], 'two middling ones do not'
+
+
 def test_nothing_like_it(asked): asked['answers'] = [(0, []), (0, [])]; assert 'nobody sells anything like it' in appraise.judge(appraise.read(GLOVES)[0])[1]
 
 
@@ -240,6 +247,15 @@ def test_who_can_use_which_lines():
 
 def test_a_handful_of_sellers_is_no_price(asked):
     asked['answers'] = [(6, [(40, 0)] * 6)]; assert any('only 6 for sale' in l for l in appraise.judge(appraise.read(GLOVES)[0]))
+
+
+def test_a_handful_with_an_odd_mix_is_priced_by_those_with_one_line_less(asked):
+    """Jan 2, 2027: "ask 22 Divine" for a ring, because four with the same five lines asked 5 Chaos, 20, 22 and 25 Divine. Nobody pays for the mix."""
+    hope = (4, [(75, 0), (6000, 0), (6600, 0), (7500, 0)]); less = (900, [(8, 0), (9, 0), (10, 0), (12, 0)]); x = appraise.read(GLOVES)[0]
+    asked['answers'] = [hope, hope, less]; card = appraise.judge(x); assert 'ASK 2 Chaos' in card[1] and '900 for sale have all but one' in card[2] and 'hope for 22 Divine' in card[-1], card
+    assert x['found'] == dict(ex=30, sure=False) and asked['all'][-1]['query']['stats'][0]['value']['min'] == len(asked['all'][-1]['query']['stats'][0]['filters']) - 1
+    asked['answers'] = [hope, hope, (900, [(2, 0)] * 4)]; assert 'ASK 1 Chaos' in appraise.judge(appraise.read(GLOVES)[0])[1], 'the few hope for Divines, so it is no junk'
+    asked['answers'] = [hope, hope, (900, [(3000, 0)] * 4)]; assert 'ASK 22 Divine' in appraise.judge(appraise.read(GLOVES)[0])[1], 'those with one line less are dear too'
 
 
 def test_a_strict_market_gets_a_shorter_question(monkeypatch, asked):

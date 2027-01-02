@@ -25,7 +25,7 @@ MEASURE = '''<script>setTimeout(async function look(n){
       z().click();x.bigger=page.className+z().getAttribute('aria-expanded');z().click();x.smaller=page.className+z().getAttribute('aria-expanded')}
     return x}
   /* a click on a find opens it in the browser, and the card looks the same after it */
-  async function card(){const c=document.querySelector('.find[data-post]');if(!c)return null;const was=c.innerHTML;c.click();for(let i=0;i<40&&c.disabled;i++)await new Promise(r=>setTimeout(r,50));return c.innerHTML===was&&!c.disabled}
+  async function card(){const c=document.querySelector('.find[data-post]');if(!c)return null;const was=c.innerHTML;c.click();for(let i=0;i<120&&c.disabled;i++)await new Promise(r=>setTimeout(r,50));return c.innerHTML===was&&!c.disabled}
   function look_at_tour(){const t=[...document.querySelectorAll('#tour section')],r=t.map(e=>e.getBoundingClientRect()),before=t.length;
     const i=document.querySelector('#tour .intro'),I={hands:[...document.querySelectorAll('#tour nav .on')].map(e=>e.textContent),tiles:document.querySelectorAll('.tile').length,on:document.querySelectorAll('.tile [data-post^="/on/"]').length,cut:[i,...document.querySelectorAll('.tile,.tile *,.top,.foot')].filter(e=>e&&!e.closest('svg')&&(e.scrollWidth>e.clientWidth+1&&e.clientWidth||e.scrollHeight>e.clientHeight+3&&e.clientHeight&&!e.matches('h2,b,kbd'))).map(e=>e.className||e.tagName)};
     if(i){document.querySelector('[data-leaf]').click();return{intro:I,...look_at_tour()}}

@@ -22,6 +22,8 @@ STRICT = 3600     # seconds it is taken to stay that strict
 TWINS = .25       # of a Divine: from there on it also asks what those that are every bit as good cost
 GOOD = 4          # a line of that tier or better counts as one buyers look at
 # the least of a total that somebody pays for
+ALONE = 75        # that much Elemental Resistance in all sells by itself, and then each of them is asked for
+HIGH = 3          # a start is at most that much above the cheapest offers, each of them can be bought with one click
 LEAST = {'life': 50, 'mana': 80, 'elemental': 25, 'chaos': 13, 'movement': 20, 'strength': 20, 'dexterity': 20, 'intelligence': 20, 'spirit': 15}
 DULL = re.compile(r'per enemy killed|Light Radius|Stun Threshold|Attribute Requirements|Life Regeneration|Thorns|Stun Buildup|Freeze Buildup|Ignite|Shock|Bleed|Poison|Recharge Rate of|Charges', re.I)
 HEAD = ('Armour', 'Evasion Rating', 'Energy Shield', 'Runic Ward', 'Block chance', 'Spirit', 'Physical Damage', 'Fire Damage', 'Cold Damage', 'Lightning Damage', 'Chaos Damage', 'Elemental Damage', 'Critical Hit Chance', 'Attacks per Second', 'Quality')
@@ -203,6 +205,7 @@ def judge(x):
     head, lines = points(x, category); good = [w for w, _, _ in lines]
     counted = lambda h: 'Counted as good: ' + ('; '.join(good) or 'none of its lines') + (f". In the head at least {', '.join(f'{n} {k}' for k, n in h.items())}" if h else '')
     looks = counted(head)
+    if len(lines) + bool(head) < 2 and market.has(x['it'], 'elemental', category) >= ALONE: lines = each(x, category) or lines
     if len(lines) + bool(head) < 2 and not any(k in head for k in ('dps', 'rune_sockets')): return [title, 'VERDICT: NOT WORTH A LISTING, it has less than two things that buyers look for. A vendor or a Salvage Bench', f'FACTS: {looks}. The market was not asked.']
     full, some = None, 0
     for step in range(STEPS):
@@ -229,9 +232,28 @@ def judge(x):
             if top > ex * 1.2:
                 x['found'], x['asked'] = dict(ex=top, sure=many >= ENOUGH), last[0]; out[1] = f'VERDICT: {verdict(top, many < ENOUGH)}'
                 out[2] = f"FACTS: {many} for sale are at least as good in everything. The cheapest: {', '.join(money(e) for e, _ in twins[:6])}"; out[3] = counted(strong); out.append(f'CATCH: up to a tenth weaker ones start at {money(ex)}, so go down slowly when nobody comes, and never below that'); ex = top
+    if total < FEW and not less and not some and len(lines) > 2 and divine and ex >= TWINS * divine: out, ex, days = handful(x, out, question(category, head, lines, len(lines) - 1, x['corrupted']), ex, days)
     if x['base'] in seldom() and lines: out, ex, days = on_its_base(x, out, question(category, head, lines, len(lines), x['corrupted'], type=x['base']), ex, days)
     if days >= 2 and ex >= 15: out.append(f'CATCH: the one at {money(ex)} has waited for {days:.0f} days, so less than that sells faster')
     return out
+
+
+def each(x, category):
+    """Fire, Cold and Lightning Resistance one by one. Buyers look for a belt with all three: on Jan 2, 2027 those asked 3 Chaos and more, while 81% of
+    any two asked 3 Exalted."""
+    return [(l['text'], ids[0][0], round(float(n[1]) * SHARE)) for l in x['lines'] if l['where'] == 'explicit' and (n := re.match(r'\+(\d+)(?:\([^)]*\))?% to (?:Fire|Cold|Lightning) Resistance$', l['text'])) and (ids := market.ids_of(l['text'], category))]
+
+
+def handful(x, out, q, ex, days):
+    """The card again, when only a few sell one with all of its lines: those with one line less say what there is to pay. On Jan 2, 2027 a ring was to ask
+    22 Divine because three others with the same odd mix did. Any four of its five lines asked a few Exalted."""
+    n, cheap = listed(q)
+    if len(cheap) < ENOUGH: return out, ex, days
+    near, waits = cheap[min(2, len(cheap) - 1)]; top = max(HIGH * near, (prices.load()['stack'].get('Chaos Orb') or [15])[0])  # a place in the shop costs nothing, and now and then somebody wants just that mix
+    if left[0] or ex <= top: return out, ex, days
+    x['found'], x['asked'] = dict(ex=top, sure=False), last[0]
+    return [out[0], f'VERDICT: {verdict(top)}', f"FACTS: {n if n < 10000 else 'more than 10000'} for sale have all but one of its lines. The cheapest: {', '.join(money(e) for e, _ in cheap[:6])}", *out[3:4],
+            f'CATCH: the few with all of it hope for {money(ex)}. Start with this and watch it, it is at most {HIGH} times what the others ask'], top, 0
 
 
 def seldom():
