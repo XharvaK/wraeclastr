@@ -345,3 +345,25 @@ def test_every_yellow_and_orange_one_of_a_class(world):
         for r, f in (('Rare', 'rare'), ('Unique', 'unique')): it = first(r); assert it[0] and it[3] == lf.looks.look(f, 2), (wish, r)
         assert first('Magic') == blue and first('Unique', 'Abyss Tablet') == dear, 'the others stay, and a dear one keeps its light'
     acts = lf.layer(NEED, dict(unique={lf.LOUD: [], lf.WELL: []}, gem={}, stack={lf.LOUD: [], lf.WELL: []}), names); assert 'Breach Tablet' in acts
+
+
+def test_every_unique_for_its_chance_shard(world):
+    """Jan 2, 2027: a player turns every unique into a Chance Shard, so the cheap ones have to show, and quietly."""
+    answers(world, []); world['filter']['least_gear'] = '5 chaos'; names = NAMES | {'Breach Tablet', 'Abyss Tablet', 'Tablet', 'Rawhide Belt', 'Belts'}; world['filter']['hide'] = ['Belts']
+    text = NS + '\nHide # %H4 $type->uniques $tier->hideable !uniques_c\n\tRarity Unique\n\tBaseType == "Rusted Cuirass"\n'; names |= {'Rusted Cuirass'}  # the stricter ones hide some without a price
+    b = prices.load(); b = {**b, 'uniques': [*b['uniques'], ['Wraeclast Besieged', 'Breach Tablet', 2, 15796], ['Unforeseen Consequences', 'Abyss Tablet', 510, 2709], ['Bijouborne', 'Rawhide Belt', 1, 9000]]}
+    def first(base, cls='Tablet', rarity='Unique'): return lf.first(lf.blocks_of(lf.ground(NEED, names, text, book=b)), Rarity=rarity, BaseType=base, Class=cls, AreaLevel=80)
+    dear = first('Abyss Tablet'); assert dear[0] and not first('Breach Tablet')[0] and not first('Rawhide Belt', 'Belts')[0]
+    world['filter']['show'] = ['Uniques']
+    for base, cls in (('Breach Tablet', 'Tablet'), ('Rawhide Belt', 'Belts'), ('Rusted Cuirass', 'Body Armours')):
+        it = first(base, cls); assert it[0] and it[3] == lf.looks.look('unique', 1) and not any('Sound' in x and 'Disable' not in x or 'PlayEffect' in x for x in it[3]), base
+    assert first('Abyss Tablet') == dear and not first('Rawhide Belt', 'Belts', 'Rare')[0], 'a dear one keeps its light, and the yellow belts stay hidden'
+    assert '"Uniques"' not in lf.ground(NEED, names, NS, book=b) + lf.layer(NEED, dict(unique={lf.LOUD: [], lf.WELL: []}, gem={}, stack={lf.LOUD: [], lf.WELL: []}), names), 'the word is no base: the game would refuse the filter'
+
+
+def test_every_perfect_essence(world):
+    """Jan 2, 2027: "I want to see all perfect essences", while the other cheap ones stay away."""
+    answers(world, []); names = NAMES | {'Perfect Essence of Ice', 'Greater Essence of Ice'}; b = prices.load(); b = {**b, 'stack': {**b['stack'], 'Perfect Essence of Ice': [.01, 5, 'Essences'], 'Greater Essence of Ice': [.01, 5, 'Essences']}}
+    first = lambda name: lf.first(lf.blocks_of(lf.ground(NEED, names, NS, book=b)), Rarity='Normal', BaseType=name, Class='Stackable Currency', AreaLevel=80, StackSize=1)
+    world['filter']['hide'] = ['Essences']; assert not first('Perfect Essence of Ice')[0] and not first('Greater Essence of Ice')[0]
+    world['filter']['show'] = ['Perfect Essence']; it = first('Perfect Essence of Ice'); assert it[0] and it[3] == lf.looks.look('orb', 1) and not first('Greater Essence of Ice')[0]
