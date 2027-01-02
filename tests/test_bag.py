@@ -94,6 +94,14 @@ def test_a_piece_of_a_helmet_is_no_small_thing(pictures):
     assert sorted(got) == [('', 1, True), ('Orb of Tests', 4, True)] and len(odd) == 1, got
 
 
+def test_a_ring_that_looks_a_little_like_two_things_is_neither(pictures, monkeypatch):
+    """Jan 2, 2027: a plain Iron Ring was The Triskelion Reforged for 45 Exalted, and half a belt a Shattered Triskelion."""
+    cell = screen(pictures, {(0, 0): ('a', 4, 0)}).crop((1538, 880, 1608, 950)); right = bag.match(cell); monkeypatch.setattr(bag, 'duel', lambda *a: 9)
+    def off(first, second): monkeypatch.setattr(bag, 'match', lambda c: [(first, *right[0][1:]), (second, *right[1][1:])]); return bag.look(cell)
+    assert off(17, 17) is None and off(16, 17) is None
+    assert off(16, 22)[1:] == (4, True) and off(14, 15)[1:] == (4, True)  # alone it may be far off, and close by the duel decides
+
+
 def test_many_kinds_fit_on_the_card(pictures, monkeypatch):
     monkeypatch.setitem(BOOK, 'stack', {**BOOK['stack'], **{f'T{n}': [n + 1.0] for n in range(12)}}); bag.show([(f'T{n}', 1, True) for n in range(12)]); b = core.read_json(now.BAG, {})
     assert len(b['lines']) == 7 and b['lines'][-1] == '6 more kinds, together 21 Exalted'

@@ -23,6 +23,7 @@ LAST = core.Mine('auto', 'bag.png')
 N = 32          # a cell and a picture are compared at this size
 SURE, APART = 17, 4   # how far off a match may be, and how much worse the next one has to be. With less between them the two have a duel
 NEARER = 1.4          # by how much one has to win it
+FAINT = 14            # from further off than that there is no duel: Jan 2, 2027, a plain ring (17, the next 17) was The Triskelion Reforged for 45 Exalted, and a right one (16) had the next at 22
 NEAR = 12             # how close the picture has to be where a line next to the square is covered. Up to that it is no piece of a larger thing
 BLUE = (1, 1, 28)     # the ground under a thing in the bag
 WIDE, HIGH = 12, 5
@@ -195,6 +196,7 @@ def look(cell):
     got = match(cell)
     if not got or got[0][0] > SURE: return None
     close = [g for g in got if g[0] - got[0][0] < APART]
+    if got[0][0] > FAINT and len(close) > 1: return None  # gear without a price looks a little like many things
     best = next((a for a in close if all(duel(cell, a[2], b[2]) >= NEARER for b in close if b is not a)), None)
     if not best: return None
     names, sure, n = best[1], True, number(cell)
