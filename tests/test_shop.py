@@ -54,16 +54,16 @@ def dear(market, monkeypatch):
     """A market that answers with listings: on[id] is what one of them asks now."""
     on = {f'i{n}': 300 * n for n in (1, 9, 10, 12, 14, 15, 16, 18, 20, 30)}; asked = []
     def listed(q):
-        asked.append(q); rows = sorted(on.items(), key=lambda x: x[1])[:10]; appraise.last[0] = dict(q='the question', query='x', ids=[[i, ex] for i, ex in rows], total=40); return 40, [(ex, 0) for _, ex in rows]
+        asked.append(q); rows = sorted(on.items(), key=lambda x: x[1])[:10]; appraise.last[0] = dict(q='the question', query='x', ids=[[i, ex] for i, ex in rows], total=out['many']); return 40, [(ex, 0) for _, ex in rows]
     def judge(x): _, cheap = listed('full'); x.update(found=dict(ex=cheap[2][0], sure=True), asked=appraise.last[0]); return []
     monkeypatch.setattr(appraise, 'listed', listed); monkeypatch.setattr(appraise, 'judge', judge); monkeypatch.setattr(core, 'ready', lambda: True)
     monkeypatch.setattr(hunt, 'fetch', lambda ids, q: [dict(id=i, listing=dict(price=dict(amount=on[i], currency='exalted'))) for i in ids if i in on]); monkeypatch.setattr(hunt, 'in_exalted', lambda p: p['amount'] * {'divine': 300, 'chaos': 15}.get(p['currency'], 1))
-    return dict(market, on=on, asked=asked)
+    out = dict(market, on=on, asked=asked, many=19); return out
 
 
 def test_what_is_far_too_cheap_is_said_at_once(dear, capsys):
     """Jan 2, 2027: an amulet was listed for 2 Divine and gone in minutes. Those as good as it asked 9 to 15."""
-    shop.main(['add', dear['file'], '2 divine']); out = capsys.readouterr().out; assert 'GALE HOLD IS TOO CHEAP' in out and 'Start at 15 Divine' in out, 'in the middle, not at the one for 1 Divine that nobody can have'
+    dear['many'] = 19; shop.main(['add', dear['file'], '2 divine']); out = capsys.readouterr().out; assert 'GALE HOLD IS TOO CHEAP' in out and 'Start at 15 Divine' in out, 'in the middle, not at the one for 1 Divine that nobody can have'
     shop.ask('Gale Hold', '14 divine'); assert not shop.nudges() and shop.verdicts() == [] and shop.pause() == 600 and shop.due() is None
     later(1); assert shop.due() is None; later(1.1); assert shop.due()['name'] == 'Gale Hold', 'the second look comes after two hours'
 
@@ -90,6 +90,12 @@ def test_nobody_bought_any_and_all_were_bought(dear):
     assert shop.weigh(x)['ex'] == 4500 and 'could bring more' in shop.nudges()[0]['a'], 'they went for up to 30, half of them for 15 and more'
 
 
+def test_where_many_are_for_sale_the_price_is_known(dear):
+    """Jan 2, 2027: a blue Gold Ring at 45 Chaos was to go up to 6 Divine, with 107 like it for sale from 2.5, 3, 3 and 3. It had waited for two hours."""
+    dear['many'] = 107; shop.add(dear['file'], '2 divine'); x = shop.check(shop.due()); assert shop.start(x) == 3000 and 'too cheap' in shop.nudges()[0]['a']
+    later(2.1); assert shop.due() and not shop.nudges(), 'nobody took it in two hours, so it is not too cheap'
+
+
 def test_what_went_within_the_hour_lifts_the_next_one(dear):
     shop.add(dear['file'], '2 divine'); assert 'too cheap' in shop.close('Gale Hold'); shop.add(dear['file'], '2 divine'); x = shop.check(shop.due())
     assert shop.start(x) == 4500 * 1.25 and shop.tag(4500 * 1.25) == '19 Divine'; later(5); assert 'too cheap' not in shop.close('Gale Hold') and shop.lift(x) == 1.25
@@ -98,7 +104,8 @@ def test_what_went_within_the_hour_lifts_the_next_one(dear):
 
 def test_the_coach_is_not_woken_for_small_change(dear):
     dear['on'].clear(); dear['on'].update(a=20, b=21, c=22); shop.add(dear['file'], '1 chaos'); shop.check(shop.due()); later(40); shop.check(shop.due()); assert shop.nudges() and shop.verdicts() == []
-    shop.ask('Gale Hold', '9 chaos'); later(3); shop.ask('Gale Hold', '8 chaos'); assert 'too cheap' not in shop.close('Gale Hold'), 'a lower price after a while that sells at once was right'
+    shop.ask('Gale Hold', '9 chaos'); later(3); shop.ask('Gale Hold', '8 chaos'); assert 'too cheap' not in shop.close('Gale Hold'), 'a lower price that sells at once was right'
+    shop.add(dear['file'], '1 chaos'); later(3); shop.ask('Gale Hold', '9 chaos'); assert 'too cheap' in shop.close('Gale Hold'), 'a higher one that sells at once was still too low'
 
 
 def test_a_name_alone_is_kept_but_never_asked_about(market):

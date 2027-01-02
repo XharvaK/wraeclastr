@@ -126,9 +126,9 @@ def buyers(lines):
     return out if len(out) > 1 else []
 
 
-def question(category, head, lines, need, corrupted=False, **more):
+def question(category, head, lines, need, corrupted=False, rarity='nonunique', **more):
     """One search. Something clean is only held against clean ones: corrupted ones cost next to nothing and may have lost the line that counts."""
-    f = {} if 'name' in more else dict(type_filters=dict(filters=dict(category=dict(option=category), rarity=dict(option='nonunique'))))
+    f = {} if 'name' in more else dict(type_filters=dict(filters=dict(category=dict(option=category), rarity=dict(option=rarity))))
     if not corrupted: f['misc_filters'] = dict(filters=dict(corrupted=dict(option='false')))
     if head: f['equipment_filters'] = dict(filters={k: dict(min=n) for k, n in head.items()})
     stats = [dict(type='count', filters=[dict(id=i, **({'value': dict(min=n)} if n is not None else {})) for _, i, n in lines], value=dict(min=need))] if lines else [dict(type='and', filters=[])]
@@ -202,16 +202,17 @@ def judge(x):
     if x['rarity'] == 'Unique': return [title, *unique(x, b)]
     base = gear.base_of(x['it']); category = gear.base_category(base) if base else None
     if not category or x['rarity'] not in ('Rare', 'Magic'): return [title, f"VERDICT: NO PRICE. {x['kind']} of that kind cannot be looked up."]
-    head, lines = points(x, category); good = [w for w, _, _ in lines]
+    blue = x['rarity'] == 'Magic' and category.startswith(('accessory', 'armour', 'weapon')); own = dict(rarity='magic', type=base['name']) if blue else {}  # bought to be made into more, for its base and its free places
+    head, lines = points(x, category); lines = blue and not head and by_line(x, category) or lines; good = [w for w, _, _ in lines]
     counted = lambda h: 'Counted as good: ' + ('; '.join(good) or 'none of its lines') + (f". In the head at least {', '.join(f'{n} {k}' for k, n in h.items())}" if h else '')
     looks = counted(head)
     if len(lines) + bool(head) < 2 and market.has(x['it'], 'elemental', category) >= ALONE: lines = each(x, category) or lines
-    if len(lines) + bool(head) < 2 and not any(k in head for k in ('dps', 'rune_sockets')): return [title, 'VERDICT: NOT WORTH A LISTING, it has less than two things that buyers look for. A vendor or a Salvage Bench', f'FACTS: {looks}. The market was not asked.']
+    if len(lines) + bool(head) < 2 and not any(k in head for k in ('dps', 'rune_sockets')) and not (blue and any(l['tier'] and l['tier'] <= 2 and l['where'] == 'explicit' for l in x['lines'])): return [title, 'VERDICT: NOT WORTH A LISTING, it has less than two things that buyers look for. A vendor or a Salvage Bench', f'FACTS: {looks}. The market was not asked.']
     full, some = None, 0
     for step in range(STEPS):
         need = len(lines) - step
         if step and need < 2: break
-        total, cheap = listed(question(category, head, lines, max(need, 0), x['corrupted']))
+        total, cheap = listed(question(category, head, lines, max(need, 0), x['corrupted'], **own))
         if full is None: full = total
         if some := left[0]: need = len(lines); break  # the lines that were asked are the first ones, one less would be the same question
         if total >= ENOUGH: break
@@ -223,7 +224,7 @@ def judge(x):
     if total < FEW and ex >= chaos: out.append(f'CATCH: only {total} for sale, so that is what sellers hope for, and nobody knows what one went for')
     if some: out.append(f'CATCH: the market is strict right now and took {some} condition{"s" * (some > 1)} less, so this is the least it is worth. Look again in an hour when it is something good')
     divine = b['divine'] or 0
-    if not less and not some and divine and ex >= TWINS * divine:  # on Dec 29, 2026 a sword sold for 5 Divine that way: a tenth weaker ones asked 3, the ones as good asked 15 and more
+    if not blue and not less and not some and divine and ex >= TWINS * divine:  # on Dec 29, 2026 a sword sold for 5 Divine that way: a tenth weaker ones asked 3, the ones as good asked 15 and more
         strong, same = points(x, category, 1); many, twins = listed(question(category, strong, same, len(same), x['corrupted']))
         if left[0]: x['found']['sure'] = False; out[1] = f'VERDICT: {verdict(ex, True)}'; out.append('CATCH: those are up to a tenth weaker, and the market is too strict right now to ask for those as good as this')
         elif not twins: x['found']['sure'] = False; out[1] = f'VERDICT: {verdict(ex, True)}'; out.append('CATCH: those are up to a tenth weaker. Nobody sells one as good as this, so start clearly higher')
@@ -232,7 +233,7 @@ def judge(x):
             if top > ex * 1.2:
                 x['found'], x['asked'] = dict(ex=top, sure=many >= ENOUGH), last[0]; out[1] = f'VERDICT: {verdict(top, many < ENOUGH)}'
                 out[2] = f"FACTS: {many} for sale are at least as good in everything. The cheapest: {', '.join(money(e) for e, _ in twins[:6])}"; out[3] = counted(strong); out.append(f'CATCH: up to a tenth weaker ones start at {money(ex)}, so go down slowly when nobody comes, and never below that'); ex = top
-    if total < FEW and not less and not some and len(lines) > 2 and divine and ex >= TWINS * divine: out, ex, days = handful(x, out, question(category, head, lines, len(lines) - 1, x['corrupted']), ex, days)
+    if total < FEW and not less and not some and len(lines) > 2 and divine and ex >= TWINS * divine: out, ex, days = handful(x, out, question(category, head, lines, len(lines) - 1, x['corrupted'], **own), ex, days)
     if x['base'] in seldom() and lines: out, ex, days = on_its_base(x, out, question(category, head, lines, len(lines), x['corrupted'], type=x['base']), ex, days)
     if days >= 2 and ex >= 15: out.append(f'CATCH: the one at {money(ex)} has waited for {days:.0f} days, so less than that sells faster')
     return out
@@ -242,6 +243,12 @@ def each(x, category):
     """Fire, Cold and Lightning Resistance one by one. Buyers look for a belt with all three: on Jan 2, 2027 those asked 3 Chaos and more, while 81% of
     any two asked 3 Exalted."""
     return [(l['text'], ids[0][0], round(float(n[1]) * SHARE)) for l in x['lines'] if l['where'] == 'explicit' and (n := re.match(r'\+(\d+)(?:\([^)]*\))?% to (?:Fire|Cold|Lightning) Resistance$', l['text'])) and (ids := market.ids_of(l['text'], category))]
+
+
+def by_line(x, category):
+    """Every good line of a blue item for itself, as low as its tier goes. On Jan 2, 2027 a Gold Ring with Life and all Resistances was "too dear" at 45
+    Chaos, because any yellow ring with as much costs 1 Exalted. Blue ones on that base asked 3 Divine."""
+    return [(l['text'], ids[0][0], l['low']) for l in x['lines'] if l['where'] == 'explicit' and l['low'] is not None and (not l['tier'] or l['tier'] <= GOOD) and (ids := market.ids_of(l['text'], category)) and ids[0][1] > 0]
 
 
 def handful(x, out, q, ex, days):

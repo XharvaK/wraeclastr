@@ -141,6 +141,15 @@ def test_three_big_resistances_sell_alone(asked):
     asked['answers'] = []; assert 'NOT WORTH A LISTING' in appraise.judge(belt(8))[1], 'two middling ones do not'
 
 
+def test_a_blue_ring_is_held_against_blue_ones_on_its_base(asked):
+    """Jan 2, 2027: the page said "too dear, similar ones 1 Exalted" about one for 45 Chaos. Blue ones like it asked 3 Divine."""
+    ring = """Item Class: Rings\nRarity: Magic\nRobust Gold Ring of the Rainbow\n--------\nItem Level: 79\n--------\n{ Implicit Modifier }\n7(6-15)% increased Rarity of Items found\n--------
+{ Prefix Modifier "Robust" (Tier: 3) \u2014 Life }\n+96(80-99) to maximum Life\n{ Suffix Modifier "of the Rainbow" (Tier: 1) \u2014 Elemental, Fire, Cold, Lightning, Resistance }\n+16(15-16)% to all Elemental Resistances\n"""
+    asked['answers'] = [(93, [(900, 0)] * 6)]; assert 'ASK 3 Divine' in appraise.judge(appraise.read(ring)[0])[1]; q = asked['all'][0]['query']
+    assert q['type'] == 'Gold Ring' and q['filters']['type_filters']['filters']['rarity'] == dict(option='magic') and sorted(f['value']['min'] for f in q['stats'][0]['filters']) == [15, 80]
+    alone = ring.replace('{ Prefix Modifier "Robust" (Tier: 3) \u2014 Life }\n+96(80-99) to maximum Life\n', ''); asked['answers'] = [(50, [(600, 0)] * 6)]; assert 'ASK 2 Divine' in appraise.judge(appraise.read(alone)[0])[1], 'one line of the best tier is enough'
+
+
 def test_nothing_like_it(asked): asked['answers'] = [(0, []), (0, [])]; assert 'nobody sells anything like it' in appraise.judge(appraise.read(GLOVES)[0])[1]
 
 

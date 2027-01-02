@@ -35,6 +35,7 @@ AGAIN = 2 * 86400       # after that long the question itself is made new, the m
 KEPT = 6                # looks that stay in the book
 NEAR, UNDER = 1.1, .95  # the player's price is fine up to that far above what it should be. And that much under the cheapest one that nobody bought
 ODD = .25               # of the next one: a single listing that far below the others has a reason nobody sees, so it is passed over. Two are a price
+MANY = 30               # with that many as good for sale the price is known, and the one that asks more waits behind all of them
 QUICK, LIFT = 3600, 1.25  # sold within that time was too cheap, and the next of that kind starts that much higher
 
 
@@ -74,7 +75,7 @@ def add(what, price, at=None):
 
 
 def ask(name, price):
-    rows = book(); x = find(rows, name); old = said(x['asks']); x.update(asks=read_price(price), changed=time.time()); save(rows)
+    rows = book(); x = find(rows, name); old = said(x['asks']); was = worth(x['asks']); x.update(asks=read_price(price), changed=time.time()); x['down'] = worth(x['asks']) < was; save(rows)
     return f"{x['name']}: {old} before, {said(x['asks'])} now."
 
 
@@ -143,7 +144,10 @@ def lift(x):
     return 1 + (LIFT - 1) * sum(quick(r) for r in mine)
 
 
-def quick(x): return x['gone']['at'] - x['since'] < QUICK  # from the first price on: who goes down after the looks and sells at once has done it right
+def quick(x):
+    """Did it go at once? Who goes down after the looks and sells at once has done it right, so a lower price teaches nothing. A higher one does: on
+    Jan 2, 2027 a ring went up from 1 to 5 Divine and was gone in half an hour."""
+    return not x.get('down') and x['gone']['at'] - x['changed'] < QUICK
 
 
 def real(asks):
@@ -154,6 +158,7 @@ def real(asks):
 def start(x):
     """Where to begin: the middle of the ten cheapest as good as this, but not far above the cheapest. None without a first look."""
     looks = x.get('looks') or []; asks = [ex for _, ex in looks[0].get('ids') or []] if looks else []
+    if asks and (looks[0].get('total') or 0) >= MANY: return asks[min(2, len(asks) - 1)]
     return min(asks[len(asks) // 2], 1.5 * asks[min(2, len(asks) - 1)], appraise.HIGH * real(asks)[0]) * lift(x) if asks else None
 
 
@@ -179,8 +184,8 @@ def nudge(x):
     s = x.get('seen') or {}; mine = worth(x['asks']); waited = time.time() - x['changed']; looks = x.get('looks') or []
     if not s.get('ex') or not mine or time.time() - s['at'] > 2 * 86400: return None
     say = lambda what, a, b, ex: dict(key=f"head:shop:{x['name']}:{what}", a=a, b=b, ex=ex); w = weigh(x)
-    if watched(x):  # the price is meant to be high now, so only too low is news
-        if not w and mine * MORE < start(x): return say(tag(start(x)), f"{x['name']} is too cheap", f"You ask {said(x['asks'])}. Start at {tag(start(x))}, it is watched from there", start(x))
+    if watched(x):  # the price is meant to be high now, so only too low is news. What nobody took in two hours is not too low
+        if not w and waited < LOOKS[1] and mine * MORE < start(x): return say(tag(start(x)), f"{x['name']} is too cheap", f"You ask {said(x['asks'])}. Start at {tag(start(x))}, it is watched from there", start(x))
         return say(tag(w['ex']), f"{x['name']} could bring more", seen_going(x, w), w['ex']) if w and w['sold'] > 1 and mine * MORE < w['ex'] else None
     if w and looks[0].get('ids') and (looks[0].get('ex') or 0) >= DEAR * divine():
         if mine * MORE < w['ex']: return say(tag(w['ex']), f"{x['name']} could bring more", seen_going(x, w), w['ex'])
