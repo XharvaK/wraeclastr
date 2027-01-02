@@ -370,3 +370,33 @@ def test_every_perfect_essence(world):
     first = lambda name: lf.first(lf.blocks_of(lf.ground(NEED, names, NS, book=b)), Rarity='Normal', BaseType=name, Class='Stackable Currency', AreaLevel=80, StackSize=1)
     world['filter']['hide'] = ['Essences']; assert not first('Perfect Essence of Ice')[0] and not first('Greater Essence of Ice')[0]
     world['filter']['show'] = ['Perfect Essence']; it = first('Perfect Essence of Ice'); assert it[0] and it[3] == lf.looks.look('orb', 1) and not first('Greater Essence of Ice')[0]
+
+
+def test_a_white_one_with_a_socket_too_many(world):
+    """Jan 2, 2027: two sockets on a white Ancestral Tiara asked 50 Divine, and the filter hid it, because most helmets with two sockets are worth nothing."""
+    answers(world, [("'sockets'", 'armour.helmet')]); world['filter']['least_gear'] = '5 chaos'; names = NAMES | {'Helmets', 'Ancestral Tiara', 'Iron Crown'}
+    text = NS + '\nShow # %D9 $type->exotic->exceptional $tier->oversockt1s2 !exotics_artifacthigh\n\tCorrupted False\n\tSockets >= 2\n\tRarity Normal Magic Rare\n\tClass == "Helmets"\n\tBaseType == "Ancestral Tiara"\n'
+    first = lambda base='Ancestral Tiara', holes=2, level=82, rarity='Normal': lf.first(lf.blocks_of(lf.ground(NEED, names, text)), Rarity=rarity, BaseType=base, Class='Helmets', AreaLevel=80, ItemLevel=level, Sockets=holes)
+    assert first()[0] and first()[3] == lf.looks.look('plain', 3) and first(level=79)[0] and first(level=79)[3] == lf.looks.look('plain', 2), 'the level of the piece decides how loud'
+    for x in (first(holes=1), first(base='Iron Crown'), first(rarity='Rare')): assert not x or not x[0] or 'seldom' not in x[1]
+
+
+def test_a_base_the_player_crafts_on(world):
+    """Jan 2, 2027: a white Gold Ring is worth one cheap orb, so it has to show, although nobody pays 5 Chaos for it as it drops."""
+    answers(world, [("'type'",), ("'category'",)]); world['filter']['least_gear'] = '5 chaos'; names = NAMES | {'Gold Ring', 'Rings'}
+    first = lambda rarity='Normal', tier=0, base='Gold Ring', **k: lf.first(lf.blocks_of(lf.ground(NEED, names, NS)), Rarity=rarity, BaseType=base, Class='Rings', AreaLevel=80, UnidentifiedItemTier=tier, **k) or (False, '', [], [])
+    assert not first()[0] and not first('Magic', 5)[0]
+    world['filter']['craft'] = ['Gold Ring']; soft = lf.looks.look('plain', 1, 'coin', volume=lf.looks.SOFT)
+    assert first()[0] and first()[3] == soft and first('Magic', 3)[3] == soft and first('Magic', 4)[3] == lf.looks.look('plain', 2)
+    assert not first('Rare')[0] and not first(Corrupted=True)[0], 'a yellow one has to sell by itself, and a corrupted one takes no orb'
+    assert 'yours to craft on' in lf.layer(NEED, dict(unique={lf.LOUD: [], lf.WELL: []}, gem={}, stack={lf.LOUD: [], lf.WELL: []}), names)
+
+
+def test_small_change_of_one_kind(world):
+    """Jan 2, 2027: "so i dont grab trash": a Wolf Idol of 1 Exalted stays away, one of 6 shows, and a stack that brings a Chaos Orb does too."""
+    answers(world, []); names = NAMES | {'Wolf Idol', 'Boar Idol'}; b = prices.load(); b = {**b, 'stack': {**b['stack'], 'Wolf Idol': [1, 50, 'Idols'], 'Boar Idol': [6, 50, 'Idols']}}; world['filter']['least'] = '10 exalted'
+    def first(name, n=1): return lf.first(lf.blocks_of(lf.ground(NEED, names, NS, book=b)), Rarity='Normal', BaseType=name, Class='Augment', AreaLevel=80, StackSize=n)
+    assert first('Wolf Idol')[0]
+    world['filter']['hide'] = ['Idols under 3 exalted']
+    assert not first('Wolf Idol')[0] and first('Boar Idol')[0] and first('Wolf Idol', 10)[0]
+    world['filter']['show'] = ['Wolf Idol']; assert first('Wolf Idol')[0], 'what the player asked for shows'

@@ -8,6 +8,7 @@
   coach.py filter --set hide Runes       every rune that brings less than "least". The word Essences does the same for those
   coach.py filter --set show "Normal Utility Belt"   only the white ones, small and without a sound, also when their class is hidden
   coach.py filter --set show "Unique Tablet"   every orange one of a class or a base, also when most of them bring less than "least_gear". "Rare Tablet" the yellow ones
+  coach.py filter --set craft "Gold Ring"      a base the player crafts on: white and blue ones show with a soft sound, blue ones of tier 4 and 5 with the usual one
   coach.py filter --set show Uniques       every orange one, the cheap ones small: with a soft sound when one of that base can bring "least", without one it is a Chance Shard at a vendor
   coach.py filter --set show "Perfect Essence"   every one of them, whatever it brings, also when "hide Essences" is set. "Greater Essence" the same way
   coach.py filter --unset hide "Belts"   takes that back
@@ -43,7 +44,7 @@ MINE, MINE_QUIET, TODO = GOOD, QUIET, looks.look('yours', 1)
 ONLY = {'Normal': ('plain', 1), 'Rare': ('rare', 2), 'Unique': ('unique', 2)}  # before a base or a class under "show" in the profile: only the white, yellow or orange ones of it, and how they look
 ORBS = 'Stackable Currency'  # under "show" in the profile: every orb
 UNIQUES = 'Uniques'  # under "show" in the profile: every unique. Jan 2, 2027: a player turns them into Chance Shards, ten of them are an Orb of Chance
-KINDS = ('Runes', 'Essences')  # words for "hide" in the profile: every one of that kind that brings less than "least", by the prices of the day the filter is written
+KINDS = {'Runes': 'Runes', 'Essences': 'Essences', 'Idols': 'Idols', 'Soul Cores': 'SoulCores', 'Lineage Supports': 'LineageSupportGems', 'Liquids': 'Delirium', 'Flux': 'Expedition', 'Omens': 'Ritual'}  # words for "hide" in the profile: every one of that kind that brings less than "least", by the prices of the day the filter is written. "Idols under 3 exalted" draws the line lower
 LOUD, WELL = 40, 8  # what sells, by its price in Exalted
 SELLS, SELLS_UNIQUE = ({LOUD: looks.look(f, 3), WELL: looks.look(f, 2, '')} for f in ('orb', 'unique'))
 
@@ -135,6 +136,15 @@ def rated(text):
     return loud, tiered
 
 
+def crumbs(hide, book):
+    """The names that "Idols under 3 exalted" and the like mean with the prices of this book. A stack of them that brings "least" shows all the same."""
+    worth = {'ex': 1, 'exalted': 1, 'chaos': (book['stack'].get('Chaos Orb') or [0])[0], 'divine': book['divine']}; out = set()
+    for x in hide:
+        m = re.fullmatch(rf"({'|'.join(KINDS)}) under ([\d.]+) *(ex|exalted|chaos|divine)s?", x, re.I)
+        if m: kind = next(v for k, v in KINDS.items() if k.lower() == m[1].lower()); out |= {k for k, v in book['stack'].items() if v[2] == kind and v[0] < float(m[2]) * worth[m[3].lower()]}
+    return out
+
+
 def orbs_hidden(text):
     """The currency that NeverSink's filter hides, when the profile wants to see every orb."""
     if ORBS not in core.profile()['filter']['show']: return set()
@@ -153,6 +163,13 @@ def rated_bases(text):
             for b in based(p) if level else (): plain[b].add(int(level[1]))
         elif '$type->exoticbases' in head: odd |= based(p)
     return {b: sorted(x) for b, x in sorted(plain.items())}, sorted(odd)
+
+
+def seldom(text):
+    """The conditions of white pieces with a socket or a quality hardly any has, on the bases NeverSink's filter rates highest. A question about a whole
+    group does not find them: on Jan 2, 2027 a white Ancestral Tiara of item level 82 with two sockets asked 50 Divine, and stayed hidden, because thousands of
+    other helmets with two sockets ask next to nothing."""
+    return [[c for c in conditions if not c.startswith(('Rarity', 'ItemLevel'))] for _, head, conditions, _ in blocks_of(text) if re.search(r'\$tier->over(sockt1|qual1q1)', head)]
 
 
 def special_bases(text=None):
@@ -269,6 +286,7 @@ def layer(n, sells, names_known, classes_known=None):
         if real(x): add(show, why, [*conditions, f'BaseType == {names(real(x))}'], look)
     bases(True, 'always shown, because the build profile says so', [], [x for x in mine['show'] if x not in (ORBS, UNIQUES)], TODO)
     for r in ('Normal', 'Rare'): only(add, r, names_known, classes_known)
+    bases(True, 'yours to craft on', ['Corrupted False', 'Mirrored False', 'Rarity Normal Magic'], mine['craft'], TODO)
     hide_classes = [k for k in mine['hide'] if k in classes_known and k in names_known]
     hide_bases = [k for k in mine['hide'] if k not in classes_known and k in names_known]
     if hide_classes: add(False, 'never shown, because the build profile says so', ['Rarity Normal Magic Rare', f'Class == {names(hide_classes)}'])
@@ -390,7 +408,8 @@ def ground(n, names_known, text, book=None):
     book = book or made_with(); line, said = resale.least(book); high, asks = resale.least(book, gear=True); sure = bool(mine['least_gear']); bar = resale.Bar(high, sure=sure); d = bar.everything(); maps = f'AreaLevel >= {SPAN}'
     if book.get('league') != prices.league(): book = dict(stack={}, uniques=[], divine=0)
     wished = [k for k in book['stack'] if k.startswith(tuple(f'{x} of ' for x in mine['show']))]; mine = dict(mine, show=[*mine['show'], *wished])  # "Perfect Essence" means every one of them
-    kinds = {k for k in KINDS if k in mine['hide']}; mine = dict(mine, hide=[*mine['hide'], *(k for k, v in book['stack'].items() if v[2] in kinds and k not in mine['show'])])
+    kinds = {KINDS[k] for k in KINDS if k in mine['hide']}; mine = dict(mine, hide=[*mine['hide'], *(k for k, v in book['stack'].items() if v[2] in kinds and k not in mine['show'])])
+    small = crumbs(mine['hide'], book) - set(mine['show'])
     add = lambda *x: out.append(block(*x))
     real = lambda x: sorted(b for b in x if b in names_known)
     def bases(show, why, conditions, x, lines=()):
@@ -440,6 +459,8 @@ def ground(n, names_known, text, book=None):
         kinds = [r.capitalize() for r in ('magic', 'rare') if d['jewels'].get((b, r))]
         if kinds: bases(True, 'jewels that sell', [f"Rarity {' '.join(kinds)}"], [b], look('rare', 2))
     # plain ones to craft on: a socket or quality more than usual, and what NeverSink's filter rates by its price
+    for x in seldom(text):
+        for l, s in ((82, 3), (resale.FROM, 2)): add(True, 'seldom: a socket or quality hardly any has, on a base crafters look for', [*x, 'Mirrored False', 'Rarity Normal', f'ItemLevel >= {l}'], look('plain', s))
     whole = ['Corrupted False', 'Mirrored False']; kinds_of = (('Normal', 'plain'),) if sure else (('Rare', 'rare'), ('Normal Magic', 'plain'))
     for k, (_, holes, kinds) in resale.SOCKETS.items():
         if d['sockets'][k] is False: continue
@@ -454,6 +475,8 @@ def ground(n, names_known, text, book=None):
         if l is not None: by[l].append(b)
     for l, x in sorted(by.items(), reverse=True): bases(True, 'plain bases people craft on', [*whole, *([f'ItemLevel >= {l}'] if l else []), 'Rarity Normal'], x, look('plain', 2))
     bases(True, 'drops of a special kind', ['Rarity Rare'], [b for b, r in odd.items() if 'Rare' in r], look('rare', 2)); bases(True, 'drops of a special kind', ['Rarity Normal Magic'], [b for b, r in odd.items() if 'Magic' in r], look('plain', 2)); bases(True, 'drops of a special kind', ['Rarity Normal'], [b for b, r in odd.items() if 'Normal' in r and 'Magic' not in r], look('plain', 2))
+    bases(True, 'yours to craft on, with strong lines already', [*whole, 'UnidentifiedItemTier >= 4', 'Rarity Magic'], mine['craft'], look('plain', 2))
+    bases(True, 'yours to craft on', [*whole, 'Rarity Normal Magic'], mine['craft'], look('plain', 1, 'coin', volume=looks.SOFT))
     # what this character looks for
     add(True, 'what the game itself says to show', ['AlwaysShow True', 'Rarity Normal Magic Rare', f'Class == {names(classes)}'], look('plain', 1))
     if n['points'] < 8 and not n.get('ascend_muted'):
@@ -484,12 +507,13 @@ def ground(n, names_known, text, book=None):
             if name in mine['hide'] or who and not who[0] and name not in mine['show'] and name not in n['orbs']: continue
             need = math.ceil(round(line / ex, 6))
             if need <= 20 or name in piles: heaps[need, ORB.get(kind, 'orb')].append(name)
+            if name in small: continue
         steps[max(s, 1) if name in piles or name in wished else s, ORB.get(kind, 'orb')].append(name)
     for (s, f), x in sorted(steps.items(), key=lambda x: (-x[0][0], x[0][1])):
         if s < 2: continue
         bases(True, f'sells, step {s}', [], x, look(f, s))
     for (need, f), x in sorted(heaps.items(), reverse=True): bases(True, f'a stack of that many brings {said}', [f'StackSize >= {need:d}'], x, look(f, 2))
-    bases(False, 'never shown, because the build profile says so', [], hide_other_bases)
+    bases(False, 'never shown, because the build profile says so', [], [*hide_other_bases, *(x for x in small if step_of(book['stack'][x][0], line, book['divine']) < 2)])
     for (s, f), x in sorted(steps.items(), key=lambda x: (-x[0][0], x[0][1])):
         if s < 2: bases(True, f'brings less, step {s}', [], x, look(f, s))
     bases(True, 'every orb shows, because the build profile says so', [], n['orbs'] - set(book['stack']), look('orb', 0))

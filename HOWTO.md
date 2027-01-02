@@ -206,6 +206,9 @@ and what the filter does not know. Every step from 2 up has a beam and a sound. 
   What one name brings by its rolls no price list tells: on Jan 1, 2027 a Wraeclast Besieged asked 2 Exalted, and 17 Chaos with its best lines. `--set show "Unique Tablet"` shows such ones all the same, for a class or for one base. "Rare Tablet" does it for the yellow ones and gives them yellow letters.
   `--set show Uniques` shows every orange one. Those that bring less than `least_gear` come small, with a small mark on the map. A soft sound says that one
   of that base can still bring `least`, so look at its price. Without a sound it is small change: a vendor gives a Chance Shard for each, and ten of them are an Orb of Chance. `--set show "Perfect Essence"` shows every one of those, also with `hide Essences`.
+- `--set craft "Gold Ring"` is for a base the player crafts on. White and blue ones show with a soft sound, blue ones of tier 4 and 5 with the usual one, because the tier takes the weak lines away.
+  White gear with an extra socket or a quality above 26 shows by itself on the bases NeverSink's filter rates highest, from item level 78 on, and louder from 82.
+- `--set hide "Idols under 3 exalted"` takes away the small change of one kind and keeps the rest. A stack that brings `least` shows all the same. It knows Idols, Soul Cores, Lineage Supports, Liquids, Flux, Omens, Runes and Essences.
 - Not identified gear needs the item level the market was asked about, and an extra socket or quality only counts on plain bases.
 - Twice as many have to be for sale for that price or more as for less.
 - Drops of a special kind and charms have to sell as well. About 60 more questions for `coach.py resale`, which keeps the answers for every bar.
